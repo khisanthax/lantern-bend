@@ -1,14 +1,30 @@
-// Full unaccelerated run against the same compiled build and origin as the launcher.
+// Full unaccelerated run. Defaults to loopback. The hosted option uses only the development site.
 // All actions use visible controls. Observation does not touch the simulation.
-import { chromium } from "playwright"
+import { chromium, webkit } from "playwright"
+import { previewOrigin, enterPreview } from "./access.mjs"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 fs.mkdirSync("evidence", { recursive: true })
 fs.mkdirSync(".work", { recursive: true })
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] })
+const hosted = process.argv.includes("hosted")
+const tablet = process.argv.includes("webkit")
+const desktop = process.argv.includes("chrome")
+const engine = tablet ? "tablet" : desktop ? "desktop" : "chromium"
+const origin = hosted ? previewOrigin() : "http://127.0.0.1:4177/"
+const prefix = hosted ? "hosted-" + engine + "-" : ""
+const browser = tablet
+  ? await webkit.launch()
+  : await chromium.launch({ channel: desktop ? "chrome" : undefined, args: ["--enable-unsafe-swiftshader"] })
+const viewport = tablet
+  ? { width: 1024, height: 768 }
+  : desktop
+    ? { width: 1366, height: 768 }
+    : { width: 1100, height: 750 }
 const context = await browser.newContext({
-  viewport: { width: 1100, height: 750 },
-  hasTouch: true,
+  viewport,
+  deviceScaleFactor: tablet ? 2 : 1,
+  isMobile: tablet,
+  hasTouch: !desktop,
   ...(process.argv.includes("video")
     ? { recordVideo: { dir: ".work", size: { width: 1100, height: 750 } } }
     : {}),
@@ -19,20 +35,30 @@ try {
   const errors = []
   page.on("pageerror", (e) => errors.push(e.message))
   page.on("response", (r) => {
-    if (!r.ok()) errors.push("Failed resource " + r.status())
+    if (
+      r.status() >= 400 &&
+      !(hosted && r.status() === 401 && [origin, origin + "favicon.ico"].includes(r.url()))
+    )
+      errors.push("Failed resource " + r.status())
   })
   const started = Date.now()
   const log = (text) => console.log(Math.floor((Date.now() - started) / 1000), text)
   const tap = async (id) => {
-    await page
-      .locator('[data-do="' + id + '"]:visible')
-      .first()
-      .tap()
+    const button = page.locator('[data-do="' + id + '"]:visible').first()
+    if (desktop) await button.click()
+    else await button.tap()
     log(id)
   }
   const wait = (text) => page.getByText(text, { exact: false }).first().waitFor()
-  const shot = (name) => page.screenshot({ path: "evidence/" + name + ".jpg", quality: 94 })
-  await page.goto("http://127.0.0.1:4177/")
+  const shot = (name) =>
+    page.screenshot({ path: "evidence/" + prefix + name + ".jpg", quality: 94, scale: "css" })
+  const arrival = await page.goto(origin)
+  if (hosted) {
+    assert.equal(arrival.status(), 401)
+    await enterPreview(page)
+    await page.locator("[data-do=practice]").first().waitFor()
+    log("Private page entered " + engine + " " + browser.version())
+  }
   await tap("practice")
   await wait("Ready for dusk")
   await tap("look")
@@ -77,15 +103,20 @@ try {
   await page.waitForTimeout(13000)
   await shot("live-defense")
   await tap("swap")
-  await wait("Storybook")
+  // The next hit may replace a toast. Inspect the lasting style choice below.
   await page.waitForTimeout(600)
   await shot("live-storybook")
   await tap("menu")
+  await page.locator("aside [data-do=swap]").filter({ hasText: "Storybook" }).waitFor()
+  log("Confirmed Storybook in Menu")
   await tap("save")
   await wait("Saved")
   const before = await page.locator(".time small").innerText()
   await page.reload()
   await wait("Wave ·")
+  await tap("menu")
+  await page.locator("aside [data-do=swap]").filter({ hasText: "Storybook" }).waitFor()
+  await tap("close")
   log("Reload " + before + " to " + (await page.locator(".time small").innerText()))
   await page.waitForTimeout(14500)
   await shot("breach")
@@ -104,7 +135,7 @@ try {
   log("Natural clock route passed")
 } finally {
   const p = context.pages()[0]
-  if (p) await p.screenshot({ path: "evidence/last-run.jpg" }).catch(() => {})
+  if (p) await p.screenshot({ path: "evidence/" + prefix + "last-run.jpg" }).catch(() => {})
   await context.close()
   if (p?.video()) fs.writeFileSync(".work/real-video.txt", await p.video().path())
   await browser.close()

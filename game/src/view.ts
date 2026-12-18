@@ -89,11 +89,7 @@ export class View {
     const gl = this.renderer.getContext(),
       debug = gl.getExtension("WEBGL_debug_renderer_info")
     this.driver = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ""
-    this.renderer.setPixelRatio(
-      /SwiftShader|Software/i.test(this.driver)
-        ? Math.min(1, Math.max(0.64, 790 / innerWidth))
-        : Math.min(devicePixelRatio, 1.5),
-    )
+    this.software = /SwiftShader|Software|llvmpipe/i.test(this.driver)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.scene.background = new THREE.Color("#8fab74")
@@ -125,8 +121,32 @@ export class View {
     this.scene.add(this.world, this.house, ...this.floors, this.hero)
     this.resize()
   }
+  private software = false
+  private resolution = 1
+  private sampleSeconds = 0
+  private frames = 0
   resize() {
-    this.renderer.setSize(innerWidth, innerHeight, false)
+    // High-density tablets can otherwise allocate several million shaded pixels per frame.
+    const pixels = Math.max(1, innerWidth * innerHeight)
+    const budget = this.software ? 460000 : 1650000
+    const scale = Math.min(this.software ? 1 : Math.min(devicePixelRatio, 1.5), Math.sqrt(budget / pixels))
+    this.renderer.setDrawingBufferSize(innerWidth, innerHeight, Math.max(0.4, scale * this.resolution))
+  }
+  private adapt(dt: number) {
+    this.sampleSeconds += dt
+    this.frames++
+    if (this.sampleSeconds < 3) return
+    const fps = this.frames / this.sampleSeconds
+    this.sampleSeconds = this.frames = 0
+    const next =
+      fps < 27
+        ? Math.max(0.74, this.resolution - 0.13)
+        : fps > 46
+          ? Math.min(1, this.resolution + 0.13)
+          : this.resolution
+    if (next === this.resolution) return
+    this.resolution = next
+    this.resize()
   }
   swap(s: State) {
     const style = this.style === "Blocky" ? "Storybook" : "Blocky"
@@ -186,6 +206,7 @@ export class View {
     return { id: hit?.object.userData.id as string | undefined, to: pos(v.x, v.z) }
   }
   draw(s: State, dt: number, t: number) {
+    this.adapt(dt)
     const p = s.p,
       f = p.f,
       seat = get(s, p.seat),
