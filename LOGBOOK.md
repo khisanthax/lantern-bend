@@ -31,3 +31,9 @@ Append entries in chronological order. Record observed outcomes separately from 
 - Started from the latest main on the approved milestone branch. Checked the private handoff, all six concept views and data against the reference snapshot. Reused this game's original local-only prototype from before service integration. No private history, online code, evidence or private illustrations accompany it.
 - Added narrow runtime media exceptions. Verified representative paths with Git and passed 13 repository checks. The Windows launcher serves only the built game on loopback port 4177, keeping older local origins isolated.
 - Chromium touch input changed the top, switched the moon lights on, refreshed the room, confirmed the star sweater and entered the independent practice slot. Shared the playable checkpoint. Next checks cover furniture safety, downstairs interactions, cooking, patrols, art, touch guidance and full defense.
+
+## 2026-12-18 · A · Survival and home
+
+- Added a shared cupboard and trunks, well, berries, timed meals, water, jam, hand recipes, workbench furniture, repair and neighborhood patrols. Kept stable prop IDs and added default values for earlier local saves. Commands go through a local actor and world port.
+- An adjacent stone pickup failed directly after berry gathering. The player now holds the interaction until the tool cooldown expires. All eight new house checks passed, including cancellation and one-time completion across a load, collision, patrol investigation, single and group breaches, early victory and save compatibility.
+- Tested the existing full route and the seven replay checkpoints. Presentation and touch refinements remain in progress.
