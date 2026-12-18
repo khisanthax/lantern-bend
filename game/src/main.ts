@@ -848,6 +848,7 @@ const quick = [
   ["swing", "Swing", "Swords"],
 ] as const
 function update() {
+  hud.toggleAttribute("data-defense", s.wave > 0 && s.p.f === 0)
   const p = s.p,
     night = s.time >= day,
     next = s.day + ((3 - (s.day % 3)) % 3) + (night && s.day % 3 === 0 ? 3 : 0)

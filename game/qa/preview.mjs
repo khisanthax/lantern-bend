@@ -121,6 +121,29 @@ try {
     await tap("dusk")
     await flush(260)
     await snap("defense")
+    for (const [w, h] of [
+      [1280, 768],
+      [1024, 768],
+      [390, 844],
+      [844, 390],
+    ]) {
+      await p.setViewportSize({ width: w, height: h })
+      await p.waitForTimeout(550)
+      const overlap = await p.evaluate(() => {
+        const toast = document.querySelector("#toast")
+        const label = [...document.querySelectorAll("#labels span")].find((el) =>
+          el.textContent.includes("Glass"),
+        )
+        if (toast.hidden || !label) return "missing status"
+        const t = toast.getBoundingClientRect(),
+          b = label.getBoundingClientRect()
+        return t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top
+      })
+      assert.equal(overlap, false, "Read the window status during attack feedback at " + w)
+    }
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(600)
+    console.log("Window status and wave notifications stay separate")
     // Compare within a single event-loop task so a real game tick cannot intervene.
     const unchanged = await p.evaluate(() => {
       const previous = JSON.stringify(lb.g.s)

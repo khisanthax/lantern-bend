@@ -707,3 +707,26 @@ aside {
     display: none;
   }
 }
+
+/* Leave the floating glass and shelf meters clear while under attack. */
+#hud[data-defense] ~ #toast {
+  top: 108px;
+  left: var(--edge);
+  transform: none;
+  max-width: min(230px, 25vw);
+  padding: 9px 12px;
+}
+@media (max-height: 520px) {
+  #hud[data-defense] ~ #toast {
+    top: 91px;
+    max-width: 162px;
+  }
+}
+@media (max-width: 620px) {
+  #hud[data-defense] ~ #toast {
+    top: auto;
+    bottom: 138px;
+    width: fit-content;
+    max-width: calc(100vw - 132px);
+  }
+}
