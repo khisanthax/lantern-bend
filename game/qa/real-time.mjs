@@ -54,7 +54,7 @@ try {
     else await button.tap()
     log(id)
   }
-  const wait = (text) => page.getByText(text, { exact: false }).first().waitFor()
+  const wait = (text) => page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor()
   const shot = (name) =>
     page.screenshot({ path: "evidence/" + prefix + name + ".jpg", quality: 94, scale: "css" })
   const arrival = await page.goto(origin)
@@ -97,7 +97,7 @@ try {
   await page.waitForTimeout(1300)
   await shot("practice-bedroom")
   await tap("shelf")
-  await wait("Rotate")
+  await page.locator('[data-do="rotate"]:visible').first().waitFor()
   await tap("stairs")
   await wait("Barricade")
   await tap("window")
