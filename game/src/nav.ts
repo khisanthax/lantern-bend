@@ -44,14 +44,33 @@ function hasDestination(f: Floor, end: Point, boxes: Box[], range: number) {
 export function route(f: Floor, start: Point, end: Point, boxes: Box[], range = 0.32): Point[] | null {
   if (dist(start, end) <= range) return []
   if (!hasDestination(f, end, boxes, range)) return null
+  // The first edge can move 0.75 m per axis, later edges at most 0.5 m.
+  // Include every box touching the tile plus that margin and the 0.4 m radius.
+  // Buckets live for just this search so moved furniture and broken doors stay current.
+  const tiles = new Map<number, Box[]>()
+  function nearby(x: number, z: number) {
+    if (boxes.length < 32) return boxes
+    const tx = Math.floor(x / 6),
+      tz = Math.floor(z / 6)
+    const key = tx * 1000 + tz
+    let list = tiles.get(key)
+    if (!list) {
+      const center = pos(tx * 6 + 3, tz * 6 + 3)
+      list = boxes.filter((box) => near(center, box, 4.25))
+      tiles.set(key, list)
+    }
+    return list
+  }
   type Node = Point & { cost: number; score: number; prev?: Node }
   const queue: Node[] = [],
     seen = new Map<number, number>()
   const test = (x: number, z: number, cost: number, prev?: Node) => {
     const key = x * 1000 + z
-    if ((seen.get(key) ?? Infinity) <= cost || !valid(f, { x, z }, boxes)) return
+    if ((seen.get(key) ?? Infinity) <= cost) return
+    const local = nearby(x, z)
+    if (!valid(f, { x, z }, local)) return
     const p = { x, z, prev, cost, score: cost + dist({ x, z }, end) * 1.06 }
-    if (!clear(prev || start, p, boxes)) return
+    if (!clear(prev || start, p, local)) return
     seen.set(key, cost)
     let l = 0,
       h = queue.length

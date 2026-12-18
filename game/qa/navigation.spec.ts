@@ -97,3 +97,31 @@ test("every waypoint and rejection matches the original search across floors and
     "ca4bb4fdc85979a8de37c62336c83d9138dd087d6cedc3f5e01808d8c56e40b3",
   )
 })
+
+test("tile filtering matches exhaustive collision checks at seams and fractional starts", () => {
+  // Pad with distant obstacles to engage the index on otherwise identical terrain.
+  const far = Array.from({ length: 32 }, (_, i) => ({ x: 200 + i, z: 200, w: 2, d: 1 }))
+  const crossings: Box[] = [
+    { x: 0, z: -1, w: 0.21, d: 5.3 },
+    { x: 6.2, z: 4, w: 1.1, d: 6 },
+    { x: -6.4, z: 6.1, w: 4.5, d: 0.2 },
+    { x: 2, z: 7, w: 19, d: 0.3 },
+    { x: 5.21, z: -5.7, w: 0.1, d: 2 },
+  ]
+  let accepted = 0,
+    refused = 0
+  for (const x of [-6, 0, 6])
+    for (const z of [-6, 0, 6]) {
+      for (const delta of [-0.249, 0.25])
+        for (const r of [0.36, 1.5]) {
+          for (const dir of [-1, 1]) {
+            const start = pos(x + delta, z - delta),
+              end = pos(x + dir * 3, z + dir * 2)
+            const expected = route(1, start, end, crossings, r)
+            assert.deepEqual(route(1, start, end, [...crossings, ...far], r), expected)
+            expected ? accepted++ : refused++
+          }
+        }
+    }
+  assert(accepted > 0 && refused > 0)
+})
