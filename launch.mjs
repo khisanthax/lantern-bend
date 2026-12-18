@@ -1,7 +1,7 @@
 // Local preview. Serve the compiled assets only. Never serve the checkout.
 import { createHash } from "node:crypto"
 import { createServer } from "node:http"
-import { spawn, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { existsSync, statSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
@@ -80,8 +80,15 @@ function welcome() {
     process.platform === "win32" &&
     !process.argv.includes("--no-open") &&
     process.env.LANTERN_NO_OPEN !== "1"
-  )
-    spawn("cmd.exe", ["/d", "/c", "start", "", url], { windowsHide: true, stdio: "ignore" }).unref()
+  ) {
+    // A second launch exits immediately. Wait until Windows has handed the URL to the browser.
+    const opened = spawnSync("cmd.exe", ["/d", "/c", "start", "", url], {
+      windowsHide: true,
+      stdio: "ignore",
+      timeout: 8000,
+    })
+    if (opened.status !== 0) console.warn("Please open " + url + " in your browser.")
+  }
 }
 const server = createServer(async (req, res) => {
   try {
