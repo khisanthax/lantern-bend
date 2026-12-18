@@ -37,3 +37,9 @@ Append entries in chronological order. Record observed outcomes separately from 
 - Added a shared cupboard and trunks, well, berries, timed meals, water, jam, hand recipes, workbench furniture, repair and neighborhood patrols. Kept stable prop IDs and added default values for earlier local saves. Commands go through a local actor and world port.
 - An adjacent stone pickup failed directly after berry gathering. The player now holds the interaction until the tool cooldown expires. All eight new house checks passed, including cancellation and one-time completion across a load, collision, patrol investigation, single and group breaches, early victory and save compatibility.
 - Tested the existing full route and the seven replay checkpoints. Presentation and touch refinements remain in progress.
+
+## 2026-12-18 · A · Bedroom, block and defense presentation
+
+- Integrated the wardrobe preview, wearable pieces, stride and swing animation, lighting, wider woodland, guidance, synthesized sound and optional music. Scoped geometry around the current lot for software rendering. Kept stable game IDs across both looks.
+- Screen review found a blank wardrobe preview on a narrow phone and a covered map button in short landscape. Adjusted canvas composition and compact spacing. Rechecked phone and tablet captures, tested actual touch input and measured visible HUD targets. Fixed the landscape overlap.
+- A real-clock touch run of the compiled game reached dusk, switched styles mid-wave, reloaded, sheltered, earned 18 house gold, slept to Day 4 and returned to the untouched normal slot. Captures are retained locally. No changes to cloud infrastructure. Remaining work is packaging, clean installation and draft review.
