@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### 2026-12-18 · Milestone A performance
+
+- Reduced long-route collision work and shared repeated scenery buffers while preserving independent objects and both art styles.
+- Smoothed automatic 3D quality changes. Added a local FPS and frame-time readout under Menu. Reused icons and skipped unchanged label updates.
+- Added [desktop and simulated tablet results](docs/playtesting/performance-deployment.md) and a player-login rollback procedure. Deployed the reviewed assets to private development. Signed-out checks passed. A new signed-in hosted playthrough and physical Safari acceptance are pending.
+
+### 2026-12-18 · Local performance review
+
+- Reject taps with no legal destination nearby before searching the whole floor. Preserve reachable paths, solid interactions and the existing feedback.
+- Build exact-size mesh buffers and share walker geometry within each active group. Keep individual animation, picking and both visual styles.
+- Added [repeatable local measurements](docs/playtesting/performance.md), path and replay checks, and a local option for device recovery tests. No changes to hosted play, save data or the Windows launcher.
+
 ### 2026-12-18 · Private player access
 
 - Added Google sign-in for approved accounts, managed player access with three words, setup passes, session and device controls, and backup recovery.

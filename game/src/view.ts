@@ -1,13 +1,12 @@
+import { FrameQuality } from "./quality"
 import { woodland } from "./woodland"
 import * as THREE from "three"
-import { avatar, model, gait, tool, type Style } from "./art"
-import { firstLook, label, pos, dist, day, type Point, type Look } from "./content"
+import { avatar, model, gait, tool, WalkerModels, Scenery, releaseGeometry, type Style } from "./art"
+import { label, pos, dist, day, type Point, type Look } from "./content"
 import { get, home, type State } from "./sim"
 import { interior, exterior, landscape } from "./environment"
 function dispose(m: THREE.Object3D) {
-  m.traverse((o) => {
-    if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose()
-  })
+  releaseGeometry(m)
   m.removeFromParent()
 }
 export class View {
@@ -26,6 +25,8 @@ export class View {
   renderer: THREE.WebGLRenderer
   items = new Map<string, THREE.Mesh>()
   actors = new Map<string, THREE.Mesh>()
+  private walkers?: WalkerModels
+  private scenery: Scenery
   border: THREE.Group
   lot: THREE.Mesh
   world: THREE.Mesh
@@ -72,6 +73,7 @@ export class View {
     s: State,
     public style: Style,
   ) {
+    this.scenery = new Scenery(style)
     const test = document.createElement("canvas").getContext("webgl2")
     const debugInfo = test?.getExtension("WEBGL_debug_renderer_info")
     const cpu =
@@ -122,31 +124,16 @@ export class View {
     this.resize()
   }
   private software = false
-  private resolution = 1
-  private sampleSeconds = 0
-  private frames = 0
+  readonly quality = new FrameQuality()
   resize() {
     // High-density tablets can otherwise allocate several million shaded pixels per frame.
     const pixels = Math.max(1, innerWidth * innerHeight)
     const budget = this.software ? 460000 : 1650000
     const scale = Math.min(this.software ? 1 : Math.min(devicePixelRatio, 1.5), Math.sqrt(budget / pixels))
-    this.renderer.setDrawingBufferSize(innerWidth, innerHeight, Math.max(0.4, scale * this.resolution))
+    this.renderer.setDrawingBufferSize(innerWidth, innerHeight, Math.max(0.4, scale * this.quality.scale))
   }
   private adapt(dt: number) {
-    this.sampleSeconds += dt
-    this.frames++
-    if (this.sampleSeconds < 3) return
-    const fps = this.frames / this.sampleSeconds
-    this.sampleSeconds = this.frames = 0
-    const next =
-      fps < 27
-        ? Math.max(0.74, this.resolution - 0.13)
-        : fps > 46
-          ? Math.min(1, this.resolution + 0.13)
-          : this.resolution
-    if (next === this.resolution) return
-    this.resolution = next
-    this.resize()
+    if (this.quality.sample(dt)) this.resize()
   }
   swap(s: State) {
     const style = this.style === "Blocky" ? "Storybook" : "Blocky"
@@ -167,8 +154,10 @@ export class View {
     dispose(this.lot)
     this.lot = landscape(style, s, true)
     this.scene.add(this.lot)
-    for (const o of [...this.floors, this.world, this.house, ...this.items.values(), ...this.actors.values()])
-      dispose(o)
+    for (const o of [...this.floors, this.world, this.house]) dispose(o)
+    for (const obj of this.items.values()) this.scenery.remove(obj)
+    this.scenery.dispose()
+    this.scenery = new Scenery(style)
     if (this.carry) {
       dispose(this.carry)
       this.carry = null
@@ -181,12 +170,18 @@ export class View {
     this.actionTool = null
     this.style = style
     this.items.clear()
+    for (const actor of this.actors.values()) actor.removeFromParent()
     this.actors.clear()
+    this.releaseWalkers()
     this.key = ""
     this.world = env
     this.house = house
     this.floors = floors
     this.scene.add(env, house, ...floors)
+  }
+  private releaseWalkers() {
+    this.walkers?.dispose()
+    this.walkers = undefined
   }
   screen(p: Point, h = 0) {
     const v = new THREE.Vector3(p.x, h, p.z).project(this.camera)
@@ -254,7 +249,7 @@ export class View {
     this.house.visible =
       this.span > 50 || (!f && !home(p) && dist(p, pos(0, 0)) > 17 && !s.wave && !this.focus)
     this.floors.forEach((o, j) => (o.visible = j === f && !this.house.visible))
-    this.sun.castShadow = !this.house.visible && !/SwiftShader|Software|llvmpipe/i.test(this.driver)
+    this.sun.castShadow = !this.house.visible && !this.software
     const look = this.preview || p.look,
       key = JSON.stringify(look) + !!seat
     if (key !== this.key) {
@@ -334,8 +329,8 @@ export class View {
       }
       const key = i.kind + ":" + i.hp + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)
       if (!m || m.userData.key !== key) {
-        if (m) dispose(m)
-        m = model(i, this.style, s.day)
+        if (m) this.scenery.remove(m)
+        m = this.scenery.create(i, s.day)
         m.userData = { id: i.id, key, fallback: !label[i.kind] }
         this.items.set(i.id, m)
         this.scene.add(m)
@@ -350,19 +345,20 @@ export class View {
     const existing = new Set(s.items.map((o) => o.id))
     for (const [id, m] of this.items)
       if (!existing.has(id)) {
-        dispose(m)
+        this.scenery.remove(m)
         this.items.delete(id)
       }
     for (const [id, m] of this.actors)
       if (!s.units.some((u) => u.id === id)) {
-        dispose(m)
+        m.removeFromParent()
         this.actors.delete(id)
       }
+    if (!s.units.length && this.walkers) this.releaseWalkers()
     for (const u of s.units) {
       let m = this.actors.get(u.id)
       if (!m) {
-        m = avatar(this.style, firstLook, false, true)
-        m.userData.id = u.id
+        this.walkers ??= new WalkerModels(this.style)
+        m = this.walkers.create(u.id)
         this.actors.set(u.id, m)
         this.scene.add(m)
       }

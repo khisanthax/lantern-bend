@@ -46,6 +46,18 @@ try {
     }, n)
     await p.waitForTimeout(420)
   }
+  assert.equal(await p.locator("#frame-rate").isVisible(), false)
+  await tap("menu")
+  await tap("fps")
+  await tap("close")
+  await p
+    .locator("#frame-rate")
+    .filter({ hasText: /FPS · p95/ })
+    .waitFor()
+  await tap("menu")
+  await tap("fps")
+  await tap("close")
+  assert.equal(await p.locator("#frame-rate").isVisible(), false)
   await tap("look")
   await tap("cycle-top")
   await tap("set-shirt-4")
@@ -90,6 +102,11 @@ try {
     await tap("shelf")
     await flush()
     assert.equal((await state()).carry, "shelf")
+    for (const style of ["Storybook", "Blocky"]) {
+      await tap("swap")
+      await p.waitForFunction((style) => lb.view.style === style && lb.view.carry?.visible, style)
+      assert.equal((await state()).carry, "shelf")
+    }
     await tap("stairs")
     await flush()
     await check(() => lb.g.s.p.f === 0)

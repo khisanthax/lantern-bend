@@ -51,6 +51,7 @@ import {
 } from "lucide"
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
 import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
+import { FrameReadout } from "./quality"
 import { View } from "./view"
 import { importPreview, store } from "./store"
 import { guardPlayer, player, prefix } from "./player"
@@ -103,7 +104,15 @@ const icons = {
   Undo2,
 }
 type Icon = keyof typeof icons
-const ico = (i: Icon) => createElement(icons[i]).outerHTML
+const iconMarkup: Partial<Record<Icon, string>> = {}
+const ico = (i: Icon) => (iconMarkup[i] ??= createElement(icons[i]).outerHTML)
+const labels = $("#labels")
+let previousLabels = ""
+const meter = new FrameReadout()
+const readout = document.createElement("span")
+readout.id = "frame-rate"
+readout.hidden = true
+document.body.append(readout)
 const btn = (id: string, name: string, icon?: Icon, css = "") =>
   '<button class="' + css + '" data-do="' + id + '">' + (icon ? ico(icon) : "") + name + "</button>"
 const square = (id: string, name: string, i: Icon) =>
@@ -332,6 +341,7 @@ function renderPanel() {
       btn("quiet", "Sounds · " + (sound.silent ? "Off" : "On"), "Volume2") +
       btn("music", "Music · " + (sound.playing ? "On" : "Off"), "Music2") +
       btn("tips", "Helpful hints · " + (tips ? "On" : "Off"), "Star") +
+      btn("fps", "Frame rate · " + (readout.hidden ? "Off" : "On")) +
       btn("reduced", "Reduced motion · " + (view.reduced ? "On" : "Off")) +
       "<p>Tap to walk or use an object. WASD or arrows to walk, Shift to run, E to interact, Space to swing. R rotates furniture. Esc cancels.</p>"
   if (panel === "recovery")
@@ -633,6 +643,12 @@ function doAction(key: string) {
       sound.toggleMusic()
       renderPanel()
       break
+    case "fps":
+      readout.hidden = !readout.hidden
+      meter.reset()
+      readout.textContent = "Measuring FPS…"
+      renderPanel()
+      break
     case "tips":
       tips = !tips
       localStorage.lbTips = +tips
@@ -869,6 +885,8 @@ function suspend() {
 function resume() {
   last = performance.now()
   if (document.hidden || graphicsPaused) return
+  meter.reset()
+  view.quality.reset()
   view.resize()
   sound.resume()
 }
@@ -1065,7 +1083,11 @@ function update() {
     for (const m of view.items.values())
       if (m.visible && m.userData.fallback) tag(m.position, 1.4, "Missing model")
   }
-  $("#labels").innerHTML = tags.join("")
+  const nextLabels = tags.join("")
+  if (nextLabels !== previousLabels) {
+    labels.innerHTML = nextLabels
+    previousLabels = nextLabels
+  }
 }
 function frame(t: number) {
   if (document.hidden || graphicsPaused) {
@@ -1095,6 +1117,10 @@ function frame(t: number) {
   view.ghost = ghost
   view.rot = rot
   view.draw(s, dt, t)
+  if (!readout.hidden) {
+    const text = meter.sample(t)
+    if (text) readout.textContent = text
+  }
   if (t - lastHUD > 80) {
     update()
     lastHUD = t

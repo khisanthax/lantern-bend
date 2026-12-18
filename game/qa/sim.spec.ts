@@ -216,6 +216,16 @@ test("seeded replay with both art adapters, switch mid-wave then reload", () => 
     return hashes
   }
   const plain = run()
+  // Full reference digests from the unchanged player-login preview (27aab58).
+  assert.deepEqual(plain, [
+    "3adb41c74813edee4e02c59f82f9f78b259694b6ae28297b16a979c37b8b6550",
+    "73ce8a6cd87c5cf64aca5d3de761cec5f11fc3aaee79ae2155643c43260abbc1",
+    "f876b44d801a012d4f9d33dfde32cf686f22f58f946cd6bbd1df44901414fe42",
+    "068347da5aaeb56e63539ed656898dd8750c5f2eb0579bb68219bd2a9879aa20",
+    "2f7214bb1232339388da6475dcec19c6cc76f58888e08cabf9363c3d644bbeda",
+    "e70763de71ca550d22a2beb122376eba8ec14f03a801dc058ff726a2be90b054",
+    "2870105250099389a5f1920950a39443449548922a759a02716ad20808c1b97d",
+  ])
   assert.deepEqual(run("Blocky"), plain)
   assert.deepEqual(run("Storybook"), plain)
   assert.deepEqual(run("Blocky", true), plain)
