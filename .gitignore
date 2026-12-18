@@ -60,3 +60,35 @@ backups/
 playwright-report/
 test-results/
 browser-profiles/
+*.mp3
+*.ogg
+*.flac
+*.aac
+*.opus
+*.avif
+*.svg
+*.glb
+*.gltf
+# Only reviewed, direct children of these runtime folders may enter Git.
+!/game/assets/images/*.png
+!/game/assets/images/*.webp
+!/game/assets/images/*.svg
+!/game/assets/audio/*.mp3
+!/game/assets/audio/*.ogg
+!/game/assets/audio/*.wav
+!/game/assets/models/*.glb
+# Privacy exclusions take priority even inside runtime folders.
+*.private.*
+*.local.*
+*[Ss]creenshot*
+*[Rr]ecording*
+*[Cc]apture.*
+screenshots/
+evidence/
+.work/
+*.save.json
+Lantern-Bend-*.json
+*.save
+*.webmanifest.local
+*.heic
+*.mkv

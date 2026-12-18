@@ -2,7 +2,9 @@
 
 A family-friendly cooperative survival game about making a home and defending a neighborhood. Hang moon lights, gather supplies in the woods and turn an upstairs bookcase into a kitchen barricade before dusk.
 
-**Current milestone** · Infrastructure and design handoff. This checkout contains no playable build. The next milestone is the private, local [family preview](ROADMAP.md).
+**Milestone A is playable locally.** On Windows, extract the checkout, install Node.js 24 if needed and double-click **Play Lantern Bend.cmd**. Keep its window open. The first run installs pinned dependencies and builds the game. The browser opens at `http://127.0.0.1:4177/`. Elsewhere run `npm start` and open that address in a WebGL 2 browser.
+
+A new player wakes upstairs on Day 1. Choose **Try Night 3** for a separately saved four-minute preparation period and your first defense. **Look** and **Room** pause the clock while safe at home. Follow the prompts to carry the shelf downstairs, barricade the window, gather wood and make a slow mat. Use **Ready for dusk** to start early. See the [playing guide](game/README.md) and [roadmap](ROADMAP.md).
 
 | Start here | What it covers |
 | --- | --- |
@@ -13,9 +15,9 @@ A family-friendly cooperative survival game about making a home and defending a 
 | [Playtesting](docs/playtesting/README.md) | Evidence and private test practice |
 | [Logbook](LOGBOOK.md) and [changes](CHANGELOG.md) | Verified progress and remaining work |
 
-## Verify the foundation
+## Verify the checkout
 
-Use Node.js 24 and Git from the repository root. Run `node --test`. The checks use built-in modules, synthetic fixtures and local files. No provider login, installation or network access is needed.
+Use Node.js 24 and Git from the repository root. Run `npm ci`, `npm test` and `npm run build`. Run `node --test` alone for the dependency-free governance, asset and infrastructure checks. See the [browser checks](docs/playtesting/milestone-a.md). Playing locally needs no service account.
 
 ## Ownership
 

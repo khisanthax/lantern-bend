@@ -1,0 +1,924 @@
+import { recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
+import { z } from "zod"
+import {
+  B,
+  T,
+  day,
+  cycle,
+  initial,
+  spawn,
+  landing,
+  label,
+  point,
+  floor,
+  look,
+  firstLook,
+  item,
+  prop,
+  bounds,
+  near,
+  pos,
+  dist,
+  socket,
+  target,
+  door,
+  approach,
+  type Point,
+  type Item,
+  type Floor,
+} from "./content"
+import { obstacles, route, valid, follow, clear } from "./nav"
+export type Slot = "normal" | "practice" | "test"
+export type Membership = { player: string; world: string; role: "owner" | "builder" | "helper" }
+export const bag = z.record(z.string().regex(/^[a-z_]{1,32}$/), z.int().nonnegative())
+const count = z.int().nonnegative()
+const cupboard = () => ({ sugar: 2, berry: 3, raw_water: 2 })
+export const player = point.extend({
+  id: z.string(),
+  f: floor,
+  look,
+  hp: count.max(100),
+  energy: z.number(),
+  food: z.number(),
+  water: z.number(),
+  bag,
+  gold: count,
+  xp: bag,
+  seat: z.string(),
+  shield: count,
+  dead: count,
+  tired: count,
+  cool: count,
+  path: point.array(),
+  intent: z.string(),
+  angle: z.number(),
+  dressed: z.boolean(),
+})
+export const enemy = point.extend({
+  id: z.string(),
+  hp: count,
+  max: count,
+  path: point.array(),
+  lane: z.string(),
+  hitAt: count,
+  focus: z.string(),
+  slow: count,
+  wave: z.boolean(),
+  credit: z.string().array(),
+  hurt: count,
+  investigate: count,
+  noise: point,
+})
+export type Enemy = z.infer<typeof enemy>
+const edit = z.object({ items: item.array(), look })
+export const schema = z.object({
+  version: z.literal(1),
+  id: z.string(),
+  slot: z.enum(["normal", "practice", "test"]),
+  tick: count,
+  seq: count,
+  time: count.max(cycle - 1),
+  day: count.min(1),
+  seed: count,
+  p: player,
+  items: item.array().max(1000),
+  carry: z.string(),
+  paused: z.boolean(),
+  undo: edit.nullable(),
+  house: count,
+  craft: count,
+  order: z.string().default("slow_mat"),
+  storage: bag.default(cupboard),
+  explored: z.boolean().default(false),
+  paid: z.string().array(),
+  cursor: count,
+  bosses: count.max(5),
+  wave: count,
+  reserve: count,
+  waveHP: count,
+  units: enemy.array(),
+  held: count,
+  last: z.string(),
+  noise: point,
+  heard: count,
+  radius: count,
+})
+export type State = z.infer<typeof schema>
+export const action = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("make"), id: z.string() }),
+  z.object({ type: z.literal("transfer"), key: z.string(), take: z.boolean() }),
+  z.object({ type: z.literal("furnish"), id: z.enum(["chair", "table"]) }),
+  z.object({ type: z.literal("walk"), to: point }),
+  z.object({ type: z.literal("use"), id: z.string() }),
+  z.object({ type: z.literal("carry"), id: z.string() }),
+  z.object({ type: z.literal("place"), to: point, rot: count.max(3) }),
+  z.object({ type: z.literal("equip"), look }),
+  z.object({ type: z.literal("toggle"), id: z.string() }),
+  z.object({
+    type: z.enum([
+      "pause",
+      "resume",
+      "undo",
+      "cancel",
+      "swing",
+      "sleep",
+      "dusk",
+      "craft",
+      "mat",
+      "eat",
+      "drink",
+      "repair",
+      "stand",
+    ]),
+  }),
+])
+export type Action = z.infer<typeof action>
+export const get = (s: State, id: string) => s.items.find((i) => i.id === id)!
+export const home = (p: Point) => Math.abs(p.x) < 10 && Math.abs(p.z) < 7
+export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State =>
+  schema.parse({
+    version: 1,
+    id,
+    slot,
+    seq: 0,
+    tick: 0,
+    time: slot === "practice" ? B.clock.previewStartDayElapsed * T : 0,
+    day: slot === "practice" ? 3 : 1,
+    seed: 134218,
+    p: {
+      id: playerId,
+      ...spawn,
+      f: 1,
+      look: firstLook,
+      hp: 100,
+      energy: 100,
+      food: 100,
+      water: 100,
+      bag: {
+        ...B.starterPlayer,
+        wood: 0,
+        fiber: slot === "practice" ? 1 : 0,
+        slow_mat: 0,
+        stone: 0,
+        berry: 0,
+        raw_water: 0,
+      },
+      xp: {},
+      gold: 0,
+      seat: "",
+      shield: 0,
+      dead: 0,
+      tired: 0,
+      cool: 0,
+      path: [],
+      intent: "",
+      angle: 0.8,
+      dressed: false,
+    },
+    items: initial(),
+    carry: "",
+    paused: false,
+    undo: null,
+    house: 0,
+    craft: 0,
+    paid: [],
+    cursor: 0,
+    bosses: 0,
+    wave: 0,
+    reserve: 0,
+    waveHP: 0,
+    units: [],
+    held: 0,
+    last: "",
+    noise: pos(0, 0),
+    heard: 0,
+    radius: 0,
+  })
+export function validate(data: unknown, slot: Slot) {
+  const s = schema.parse(data)
+  if (
+    s.slot !== slot ||
+    new Set(s.items.map((i) => i.id)).size !== s.items.length ||
+    (s.carry && !get(s, s.carry)) ||
+    (s.p.seat && !get(s, s.p.seat)) ||
+    (s.wave && s.time < day)
+  )
+    throw Error("Slot or item links invalid")
+  const order = recipeFor(s.order)
+  if (
+    !order ||
+    s.craft > order.seconds * T ||
+    s.wave > B.clock.waveLimit * T ||
+    s.units.length > 30 ||
+    s.p.energy < 0 ||
+    s.p.energy > 100
+  )
+    throw Error("Invalid simulation state")
+  for (const k of ["bat", "axe", "cup", "wood", "fiber", "stone", "meal", "clean_water", "slow_mat"])
+    if (!Object.hasOwn(s.p.bag, k)) throw Error("Missing bag entry")
+  const defaults = initial()
+  const checkItems = (items: Item[]) => {
+    const added = /^(berries\d*|stream|kitchen-chair|board|coffee|cabinet|study|bathroom|toybox|locker)$/
+    for (const i of defaults) {
+      const a = items.find((v) => v.id === i.id)
+      if (!a && added.test(i.id)) {
+        items.push({ ...i })
+        continue
+      }
+      if (!a || a.kind !== i.kind || a.w !== i.w || a.d !== i.d) throw Error("Incomplete world")
+    }
+    if (items.some((v) => !/^[-a-zA-Z0-9_]+$/.test(v.id) || !/^\w+$/.test(v.kind)))
+      throw Error("Invalid item")
+  }
+  checkItems(s.items)
+  if (s.undo) checkItems(s.undo.items)
+  if (s.p.seat && get(s, s.p.seat).kind !== "seat") throw Error("Invalid seat")
+  s.p.bag.berry ??= 0
+  s.p.bag.raw_water ??= 0
+  if (!s.p.f && s.p.x === 1.5 && s.p.z === 0) Object.assign(s.p, landing[0])
+  return s
+}
+export const deployed = (s: State) =>
+  s.items.filter(
+    (i) =>
+      i.on && i.gone < 0 && i.id !== s.carry && ["workbench", "stove", "slow_mat", "bumper"].includes(i.kind),
+  ).length
+export const boost = (n: number) => Math.min(B.waves.extraHpCap, n * B.waves.extraHpPerPlacedCraftOrDefense)
+export const range = (i: Item) => Math.max(1.45, Math.max(i.w, i.d) / 2 + 0.91)
+export const ids = ["lamp", "rug", "moon", "stars"]
+export type Input = { x: number; z: number; sprint?: boolean }
+export class Game {
+  constructor(public s: State) {}
+  events: { text: string; panel?: string }[] = []
+  changed = false
+  note(text: string, panel?: string) {
+    this.events.push({ text, panel })
+  }
+  random() {
+    return (this.s.seed = (Math.imul(this.s.seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  }
+  remember() {
+    const s = this.s
+    s.undo = { items: structuredClone(s.items), look: { ...s.p.look } }
+  }
+  sound(r: number, p: Point) {
+    Object.assign(this.s, { heard: this.s.tick + T, radius: r, noise: pos(p.x, p.z) })
+  }
+  go(to: Point, id = "", radius = 0.36) {
+    const s = this.s,
+      p = s.p
+    if (s.paused) return this.note("Finish your makeover to walk")
+    if (p.seat) this.stand()
+    const path = route(p.f, p, to, obstacles(s, p.f), radius)
+    if (!path) {
+      p.path = []
+      p.intent = ""
+      return this.note("No clear path. Try a spot nearby.")
+    }
+    p.path = path
+    p.intent = id
+    if (!path.length && id) this.arrive()
+  }
+  stand() {
+    const p = this.s.p
+    if (p.seat) {
+      get(this.s, p.seat).owner = ""
+      p.seat = ""
+    }
+  }
+  arrive() {
+    const s = this.s,
+      p = s.p,
+      id = p.intent
+    p.intent = ""
+    const i = get(s, id)
+    if (!i || i.f !== p.f || dist(p, i) > range(i) + 0.15 || s.carry === id) return
+    this.changed = true
+    if (i.kind === "stairs") {
+      p.f = p.f ? 0 : 1
+      Object.assign(p, landing[p.f])
+      this.note(
+        p.f
+          ? "Upstairs · Tap your bed to sleep"
+          : s.carry === "shelf"
+            ? "Kitchen · Tap Barricade to fit your shelf"
+            : "Downstairs · Kitchen to the left",
+      )
+    } else if (i.kind === "seat") {
+      if (i.owner) return this.note("This seat is taken")
+      p.seat = id
+      i.owner = p.id
+      this.note("All cozy! Move to get up.")
+    } else if (i.kind === "wardrobe") {
+      this.command({ type: "pause" })
+      this.note("", "look")
+    } else if (i.kind === "bed") this.command({ type: "sleep" })
+    else if (i.kind === "bookcase") this.command({ type: "carry", id })
+    else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") this.note("", "storage")
+    else if (i.kind === "stove" || i.kind === "workbench") this.note("", i.kind)
+    else if (i.kind === "well" || i.kind === "sink") {
+      if (!s.craft && p.bag.cup && fits(p.bag, "raw_water", 1)) {
+        p.bag.raw_water++
+        this.note("Cup filled · Boil at the stove")
+      } else this.note("You need your cup and space in your bag")
+    } else if (["tree", "fiber", "stone", "berry"].includes(i.kind)) {
+      if (i.gone >= 0) return this.note("Growing back soon")
+      if (s.craft) return this.note("Finish crafting first")
+      if (s.carry) return this.note("Put the furniture down first")
+      if (p.cool) {
+        p.intent = id
+        return
+      }
+      if (i.hp === 1) {
+        const trial = { ...p.bag }
+        if (i.kind === "tree") {
+          trial.wood += 4
+          trial.resin = (trial.resin || 0) + 1
+        } else trial[i.kind] = (trial[i.kind] || 0) + 4
+        if (slots(trial) > B.player.basePackSlots) return this.note("Your bag is full · Visit a cupboard")
+      }
+      p.cool = 9
+      this.sound(i.kind === "tree" ? 14 : 3, p)
+      if (--i.hp > 0) return this.note("Chop! " + i.hp + " more")
+      i.gone = s.day
+      p.xp.gathering = (p.xp.gathering || 0) + 1
+      if (i.kind === "tree") {
+        p.bag.wood += 4
+        p.bag.resin = (p.bag.resin || 0) + 1
+        this.note("+4 wood  ·  +1 resin")
+      } else {
+        const n = i.kind === "stone" ? 3 : 2 + Math.floor(this.random() * 3)
+        p.bag[i.kind] += n
+        this.note("+" + n + " " + i.kind)
+      }
+    } else if (i.kind === "slow_mat") {
+      if (i.charges > 0) this.note(i.charges + " uses left")
+      else if (p.bag.wood) {
+        p.bag.wood--
+        i.charges = 10
+        this.note("Slow mat recharged!")
+      } else this.note("Bring 1 wood to recharge")
+    } else if (i.kind === "door" || i.kind === "gate") {
+      const dir = i.z > 0 ? 1 : -1
+      const out = i.kind === "gate" ? p.z < i.z : home(p)
+      this.go(pos(0, i.z + dir * (out ? 1.5 : -1.5)))
+    } else if (i.id === "window" && s.carry === "shelf") {
+      this.command({ type: "place", to: socket, rot: 1 })
+    } else if (i.id === "window") this.note("Glass " + i.hp + "/60 · Carry the bookcase here to block it")
+    else if (i.kind === "locked") this.note("This house is locked")
+    else this.note(label[i.kind] || "Home")
+  }
+  command(a: Action) {
+    const s = this.s,
+      p = s.p
+    if (p.dead) return
+    if (s.paused && !["equip", "toggle", "carry", "place", "undo", "cancel", "resume"].includes(a.type))
+      return this.note("Time paused · Finish your makeover first")
+    s.seq++
+    this.changed = true
+    switch (a.type) {
+      case "pause":
+        if (!home(p) || s.wave || s.units.some((u) => dist(u, p) < 10))
+          return this.note("Stay safe · Time is still running")
+        s.paused = true
+        p.path = []
+        p.intent = ""
+        s.undo = null
+        break
+      case "resume":
+        s.paused = false
+        s.undo = null
+        break
+      case "equip":
+        if (s.paused) {
+          this.remember()
+          p.look = look.parse(a.look)
+          p.dressed = true
+        }
+        break
+      case "toggle":
+        if (s.paused && ids.includes(a.id)) {
+          this.remember()
+          const i = get(s, a.id)
+          i.on = !i.on
+        }
+        break
+      case "undo":
+        if (s.paused && s.undo) {
+          s.items = s.undo.items
+          p.look = s.undo.look
+          s.undo = null
+          s.carry = ""
+        }
+        break
+      case "walk":
+        this.go(a.to)
+        break
+      case "use": {
+        const i = get(s, a.id)
+        if (!i || i.f !== p.f || i.id === s.carry) return
+        if (i.kind === "locked") return this.note("Locked home · Bluebell Lane")
+        if (i.id === "window") this.go(pos(-8.5, 3.5), i.id, 0.2)
+        else this.go(i, i.id, range(i))
+        break
+      }
+      case "stand":
+        this.stand()
+        break
+      case "carry": {
+        const i = get(s, a.id)
+        if (
+          !i ||
+          i.f !== p.f ||
+          i.gone >= 0 ||
+          s.carry ||
+          i.owner ||
+          !["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
+            i.kind,
+          ) ||
+          (!s.paused && dist(p, i) > range(i))
+        )
+          return this.note("Move closer or choose an empty seat")
+        if (!i.on || s.craft) return this.note("Finish your task first")
+        p.path = []
+        p.intent = ""
+        s.carry = i.id
+        this.note("Carrying " + label[i.kind] + " · Tap a spot or use stairs")
+        break
+      }
+      case "place":
+        this.place(a.to, a.rot)
+        break
+      case "cancel": {
+        const held = get(s, s.carry)
+        if (held?.id.startsWith("made_") && !held.on) {
+          const key = held.kind === "seat" ? "chair" : "table"
+          p.bag[key]++
+          s.items.splice(s.items.indexOf(held), 1)
+        }
+        if (held?.on && held.w && held.f === p.f && near(p, bounds(held))) Object.assign(p, landing[p.f])
+        s.carry = ""
+        p.path = []
+        p.intent = ""
+        if (s.craft && !s.paused) this.note(settle(s, true))
+        break
+      }
+      case "transfer":
+        this.note(transfer(s, a.key, a.take), "storage")
+        break
+      case "make":
+        this.note(startOrder(s, a.id))
+        break
+      case "furnish": {
+        if (s.carry || s.craft || !home(p) || !p.bag[a.id])
+          return this.note("Use this inside with empty hands")
+        const i = prop(
+          "made_" + s.seq,
+          a.id === "chair" ? "seat" : "table",
+          p.f,
+          p.x,
+          p.z,
+          a.id === "chair" ? 0.94 : 2.3,
+          a.id === "chair" ? 0.94 : 1.3,
+        )
+        i.on = false
+        s.items.push(i)
+        p.bag[a.id]--
+        if (!i.on || s.craft) return this.note("Finish your task first")
+        s.carry = i.id
+        this.note("Tap a spot, then Place")
+        break
+      }
+      case "sleep":
+        if (!s.items.some((i) => i.f === p.f && i.kind === "bed" && dist(p, i) <= range(i)))
+          return this.note("Head to a bed upstairs")
+        if (s.time < day || s.wave) return this.note(s.wave ? "Wait until the wave ends" : "Sleep after dusk")
+        this.dawn(true)
+        break
+      case "dusk":
+        if (s.slot === "practice" && s.day === 3 && s.time < day) {
+          if (s.craft || s.carry) return this.note("Finish carrying or crafting first")
+          s.time = day
+          this.startWave()
+        }
+        break
+      case "craft":
+        this.note(startOrder(s, "slow_mat"))
+        break
+      case "mat":
+        if (
+          p.bag.slow_mat &&
+          !p.f &&
+          dist(p, approach) < 4.6 &&
+          !s.items.some((i) => i.kind === "slow_mat")
+        ) {
+          const i = prop("mat" + s.seq, "slow_mat", 0, approach.x, approach.z)
+          i.charges = 10
+          s.items.push(i)
+          p.bag.slow_mat--
+          this.note("Mat placed outside the kitchen window")
+        } else this.note("Stand by the kitchen window with a new mat")
+        break
+      case "eat":
+        if (p.bag.meal) {
+          p.bag.meal--
+          p.hp = Math.min(100, p.hp + 25)
+          p.food = Math.min(100, p.food + 45)
+          this.note("Yum! +25 health")
+        }
+        break
+      case "drink":
+        if (p.bag.clean_water) {
+          p.bag.clean_water--
+          p.water = Math.min(100, p.water + 50)
+          this.note("Refreshing! +50 water")
+        }
+        break
+      case "repair": {
+        const max: Record<string, number> = { window: 60, shelf: 120, back: 100, front: 100 }
+        const i = Object.keys(max)
+          .map((k) => get(s, k))
+          .find((i) => !p.f && i.f === 0 && dist(p, i) < 2.7 && i.hp < max[i.id] && i.id !== s.carry)
+        if (!i || !p.bag.wood) return this.note("Bring 1 wood near damaged glass, door or shelf")
+        if (
+          !i.hp &&
+          [p, ...s.units].some((q) =>
+            near(
+              q,
+              i.w
+                ? bounds(i)
+                : { x: i.x, z: i.z, w: i.id === "window" ? 0.2 : 2, d: i.id === "window" ? 2 : 0.2 },
+            ),
+          )
+        )
+          return this.note("Wait for the opening to clear")
+        i.hp = Math.min(max[i.id], i.hp + 30)
+        i.gone = -1
+        i.on = true
+        p.bag.wood--
+        this.note(label[i.kind] + " repaired · " + i.hp + " HP")
+        break
+      }
+      case "swing":
+        this.swing()
+        break
+    }
+  }
+  place(q: Point, rot: number) {
+    const s = this.s,
+      p = s.p,
+      i = get(s, s.carry)
+    if (!i) return
+    let x = Math.round(q.x * 4) / 4,
+      z = Math.round(q.z * 4) / 4
+    const snap = i.id === "shelf" && !p.f && dist({ x, z }, socket) < 1.2
+    if (snap) {
+      x = socket.x
+      z = socket.z
+      rot = 1
+    }
+    const b = bounds({ ...i, x, z, rot }),
+      boxes = obstacles(s, p.f)
+    if (
+      Math.abs(x) + b.w / 2 > 9.9 ||
+      Math.abs(z) + b.d / 2 > 6.9 ||
+      (!s.paused && dist(p, b) > 3) ||
+      (i.w &&
+        (boxes.some(
+          (t) => Math.abs(x - t.x) < (t.w + b.w) / 2 - 0.001 && Math.abs(z - t.z) < (t.d + b.d) / 2 - 0.001,
+        ) ||
+          near(p, b) ||
+          near(landing[p.f], b) ||
+          near(spawn, b) ||
+          Math.abs(x) < 1 + b.w / 2))
+    )
+      return this.note("Leave a clear path and stand nearby")
+    if (i.w) {
+      const test = [...boxes, b]
+      if (
+        !route(p.f, p, landing[p.f], test) ||
+        (p.f &&
+          (!route(1, spawn, landing[1], test) ||
+            s.items.some((bed) => bed.kind === "bed" && !route(1, landing[1], bed, test, range(bed))))) ||
+        (!p.f && (!route(0, landing[0], pos(0, 6), test) || s.units.some((u) => near(u, b))))
+      )
+        return this.note("Keep the stairs and exits clear")
+    }
+    if (s.paused) this.remember()
+    p.path = []
+    p.intent = ""
+    Object.assign(i, { x, z, rot, f: p.f, on: true })
+    s.carry = ""
+    this.note(snap ? "Window barricaded · " + i.hp + " shelf HP" : "Placed " + label[i.kind])
+  }
+  dawn(slept = false) {
+    const s = this.s
+    s.day++
+    s.time = 0
+    this.changed = true
+    if (slept) s.p.hp = 100
+    for (const i of s.items)
+      if (
+        i.gone >= 0 &&
+        s.day - i.gone >= (i.kind === "tree" ? 10 : i.kind === "stone" ? 5 : 2) &&
+        !near(s.p, bounds(i)) &&
+        i.kind !== "bookcase"
+      ) {
+        i.gone = -1
+        i.hp = i.kind === "tree" ? 3 : 1
+      }
+    this.note("Day " + s.day + " · " + (s.day % 3 === 0 ? "Wave at dusk!" : s.last || "Good morning!"))
+    s.last = ""
+  }
+  startWave(members = 1) {
+    const s = this.s,
+      w = B.waves
+    if (s.wave || s.paid.includes(s.id + "-" + s.day)) return
+    s.wave = B.clock.waveLimit * T
+    s.held = 0
+    s.reserve = Math.round(w.soloBaseByBossesCleared[s.bosses] * (1 + 0.35 * (members - 1)))
+    s.waveHP = Math.round(30 * (1 + 0.1 * s.bosses) * (1 + boost(deployed(s))))
+    this.fill()
+    this.changed = true
+    this.note("Knock knock! Watch the kitchen window and back door.")
+  }
+  fill() {
+    const s = this.s
+    while (s.reserve && s.units.filter((u) => u.wave).length < 8) {
+      const n = s.units.filter((u) => u.wave && u.lane === "window").length,
+        lane = n < 3 ? "window" : "back"
+      const q =
+        lane === "window" ? pos(-19, n * 3 + this.random()) : pos(s.reserve * 2 - 4, 17 + this.random())
+      s.units.push({
+        ...q,
+        id: s.day + "-" + s.reserve--,
+        hp: s.waveHP,
+        max: s.waveHP,
+        path: [],
+        lane,
+        hitAt: 0,
+        focus: "",
+        slow: 0,
+        wave: true,
+        credit: [],
+        hurt: 0,
+        investigate: 0,
+        noise: pos(0, 0),
+      })
+    }
+  }
+  swing() {
+    const s = this.s,
+      p = s.p
+    if (p.cool || s.carry) return
+    p.cool = 14
+    p.shield = 0
+    this.sound(8, p)
+    const u = s.units
+      .filter((u) => !p.f && dist(p, u) <= 2 && clear(p, u, obstacles(s, 0, true), 0.05))
+      .sort((a, b) => dist(a, p) - dist(b, p))[0]
+    if (!u) return this.note("Swing! Get within 2 m")
+    p.angle = Math.atan2(u.x - p.x, u.z - p.z)
+    this.damage(u, 12, p.id)
+  }
+  damage(u: Enemy, n: number, actor?: string) {
+    const s = this.s
+    if (!s.units.includes(u) || u.hp <= 0) return
+    if (actor && !u.credit.includes(actor)) u.credit.push(actor)
+    u.hp -= n
+    u.hurt = 5
+    this.changed = true
+    if (u.hp > 0) return this.note("Bonk! −" + n)
+    s.units.splice(s.units.indexOf(u), 1)
+    const credit = u.credit.length ? 7 : 0
+    s.house += 10 - credit
+    for (let j = 0; j < credit; j++) {
+      if (u.credit[s.cursor++ % u.credit.length] === s.p.id) s.p.gold++
+    }
+    s.p.xp.combat = (s.p.xp.combat || 0) + 1
+    this.note(credit ? "+7 pocket · +3 house" : "+10 house gold")
+    this.changed = true
+  }
+  finish() {
+    const s = this.s,
+      key = s.id + "-" + s.day
+    if (s.paid.includes(key)) return
+    s.paid.push(key)
+    s.house += B.economy.waveBonusToHouse
+    s.wave = 0
+    s.reserve = 0
+    s.units = s.units.filter((u) => !u.wave)
+    s.last = s.held ? "Your shelf held for " + Math.round(s.held / T) + " s!" : "You defended Bluebell Lane!"
+    this.note(s.last + " +18 house gold · Sleep upstairs")
+    this.changed = true
+  }
+  tick(input: Input = { x: 0, z: 0 }) {
+    const s = this.s,
+      p = s.p
+    if (s.paused) return
+    s.tick++
+    s.time++
+    if (s.time === cycle) this.dawn()
+    else if (s.day % 3 === 0) {
+      if (s.time === day) {
+        this.startWave()
+        return
+      } else if (B.clock.waveWarningsBeforeDusk.includes((day - s.time) / T))
+        this.note("Wave in " + (day - s.time) / T / 60 + " min · Come home!")
+    }
+    if (s.craft && !--s.craft) {
+      this.note(settle(s))
+      this.changed = true
+    }
+    if (p.cool) p.cool--
+    if (p.shield) p.shield--
+    if (p.dead) {
+      if (!--p.dead) {
+        Object.assign(p, spawn, { f: 1, hp: 100, shield: 200 })
+        this.note("Home safe · Protected for 10 s")
+      }
+    } else {
+      p.food = Math.max(0, p.food - 1 / 1200)
+      p.water = Math.max(0, p.water - 1.5 / 1200)
+      const n = Math.hypot(input.x, input.z),
+        run = (n || p.path.length) && input.sprint && !s.carry && p.energy >= 0.5
+      if (!run && (n || p.path.length) && s.tick % 6 === 0) this.sound(3, p)
+      if (run) {
+        p.tired = 30
+        p.energy -= 0.5
+        this.sound(16, p)
+      } else if (p.tired) p.tired--
+      else p.energy = Math.min(100, p.energy + 0.6 * (p.food < 10 || p.water < 10 ? 0.75 : 1))
+      const speed = (s.carry ? 1.8 : run ? 4.2 : 2.4) / T
+      if (n) {
+        this.stand()
+        p.path = []
+        p.intent = ""
+        p.angle = Math.atan2(input.x, input.z)
+        const boxes = obstacles(s, p.f)
+        for (const axis of ["x", "z"] as const) {
+          const v = p[axis] + (input[axis] * speed) / n
+          if (valid(p.f, { ...p, [axis]: v }, boxes)) p[axis] = v
+        }
+      } else if (p.path.length) {
+        const a = p.path[0]
+        p.angle = Math.atan2(a.x - p.x, a.z - p.z)
+        follow(p, p.path, speed)
+        if (!p.path.length && p.intent) this.arrive()
+      } else if (p.intent && !p.cool) this.arrive()
+    }
+    if (!s.explored && !p.f && (p.z > 15 || p.z < -14 || Math.abs(p.x) > 17)) this.explore()
+    if (s.units.length) this.ai()
+    if (s.wave) {
+      if (!--s.wave || (!s.reserve && !s.units.some((u) => u.wave))) this.finish()
+      else this.fill()
+    }
+  }
+  explore() {
+    const s = this.s
+    s.explored = true
+    const terrain = obstacles(s, 0, true)
+    for (const [j, spot] of [pos(-8, 22), pos(14, 29), pos(-17, -20), pos(30, -22), pos(56, 20)].entries()) {
+      if (!valid(0, spot, terrain) || dist(spot, s.p) < 5) continue
+      s.units.push({
+        ...spot,
+        id: "patrol" + j,
+        hp: 30,
+        max: 30,
+        path: [],
+        lane: "patrol",
+        hitAt: 0,
+        focus: "",
+        slow: 0,
+        wave: false,
+        credit: [],
+        hurt: 0,
+        investigate: 0,
+        noise: spot,
+      })
+    }
+    this.changed = true
+    this.note("Wild walkers ahead · Keep your bat handy")
+  }
+  ai() {
+    const s = this.s,
+      p = s.p,
+      boxes = obstacles(s, 0, true),
+      glass = get(s, "window"),
+      shelf = get(s, "shelf")
+    const blocked = shelf.f === 0 && dist(shelf, socket) < 0.1 && s.carry !== shelf.id && shelf.hp > 0
+    if (blocked && !glass.hp && s.units.some((u) => u.lane === "window" && dist(u, target) < 1.8)) s.held++
+    let wi = 0,
+      bi = 0
+    for (const u of s.units) {
+      if (u.hurt) u.hurt--
+      if (u.slow) u.slow--
+
+      const win = u.lane === "window",
+        idx = win ? wi++ : bi++
+      const obstacle = !u.wave
+        ? null
+        : win
+          ? glass.hp
+            ? glass
+            : blocked
+              ? shelf
+              : null
+          : get(s, "back").hp
+            ? get(s, "back")
+            : null
+      const aim = win ? pos(-11, 3 + (idx % 3) * 0.5) : pos(((idx % 3) - 1) * 0.5, 8)
+      if (s.heard > s.tick && dist(u, s.noise) <= s.radius && !p.f && (!home(s.noise) || !u.wave)) {
+        u.investigate = s.tick + 120
+        u.noise = { ...s.noise }
+      }
+      const sees = !p.f && !p.dead && dist(p, u) < 12 && clear(u, p, boxes, 0.1)
+      if (!sees && u.focus === "player") {
+        u.noise = { ...u.noise, x: p.x, z: p.z }
+        u.investigate = s.tick + 6 * T
+      }
+      if (!u.wave && !sees && u.investigate <= s.tick) {
+        u.hitAt = 0
+        u.focus = "patrol"
+        if (!u.path.length && (s.tick + u.id.length) % 180 === 0) {
+          const q = pos(u.x + this.random() * 9 - 4.5, u.z + this.random() * 9 - 4.5)
+          if (!home(q) && valid(0, q, boxes)) u.path = route(0, u, q, boxes, 0.5) || []
+        }
+        follow(u, u.path, 0.7 / T)
+        continue
+      }
+      const dest = sees ? p : u.investigate > s.tick ? u.noise : obstacle ? aim : pos(-3, 1)
+      const focus = sees ? "player" : dest === aim ? obstacle!.id : "search"
+      const close = sees ? dist(p, u) <= 1.35 : dest === aim && dist(u, aim) < 0.24
+      if (focus !== u.focus) {
+        u.path = []
+        u.focus = focus
+        u.hitAt = 0
+      }
+      for (const i of s.items)
+        if (i.kind === "slow_mat" && i.charges && dist(i, u) < 1.1 && !u.slow) {
+          i.charges--
+          u.slow = 100
+          this.note("Slowed for 5 seconds")
+        }
+      if (!close) {
+        u.hitAt = 0
+        if (u.path[0] && !valid(0, u.path[0], boxes)) u.path = []
+        if (
+          (!u.path.length && dist(u, dest) > 0.4 && (s.tick % 10 === 0 || s.wave >= 3599)) ||
+          (sees && s.tick % 10 === 0)
+        )
+          u.path = route(0, u, dest, boxes, sees ? 0.8 : dest === aim ? 0.18 : 0.45) || []
+        follow(u, u.path, (1.35 / T) * (u.slow ? 0.5 : 1))
+        continue
+      }
+      if (!u.hitAt) u.hitAt = s.tick + 40
+      if (s.tick < u.hitAt) continue
+      u.hitAt = s.tick + 40
+      this.changed = true
+      if (sees && !p.shield && !p.dead) {
+        p.hp = Math.max(0, p.hp - 6)
+        this.note("Ouch! −6 HP")
+        if (!p.hp) {
+          this.stand()
+          p.dead = 100
+          p.path = []
+          p.intent = ""
+          const held = get(s, s.carry)
+          if (held && !held.on && held.id.startsWith("made_")) {
+            p.bag[held.kind === "seat" ? "chair" : "table"]++
+            s.items.splice(s.items.indexOf(held), 1)
+          }
+          s.carry = ""
+          this.note("Home in 5 seconds")
+        }
+      } else if (!sees && obstacle && obstacle.hp) {
+        obstacle.hp = Math.max(0, obstacle.hp - 2)
+        if (!obstacle.hp && obstacle === shelf) {
+          shelf.gone = s.day
+          shelf.on = false
+        }
+        this.note(
+          obstacle.hp
+            ? "Knock! " + label[obstacle.kind] + " · " + obstacle.hp + " HP"
+            : label[obstacle.kind] + " gave way",
+        )
+      }
+    }
+  }
+}
+export interface SaveStore {
+  load(slot: Slot, previous?: boolean): Promise<State | undefined>
+  save(state: State): Promise<void>
+}
+export type Stamp = { tick: number; seq: number; actor: string; action: Action }
+export function apply(g: Game, c: Stamp) {
+  if (c.tick !== g.s.tick || c.seq !== g.s.seq + 1 || g.s.p.id !== c.actor) return false
+  const result = action.safeParse(c.action)
+  if (!result.success) {
+    g.note("Choose a spot closer to home")
+    return false
+  }
+  g.command(result.data)
+  return g.s.seq === c.seq
+}

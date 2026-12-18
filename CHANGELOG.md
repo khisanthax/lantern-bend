@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 2026-12-18 · Local family preview
+
+- Added the Windows launcher, two local saves, autosave, recovery and export.
+- Furnished two floors, seven locked neighbors and the walkable woods. Added outfit changes, furniture moves, safe decorating, gathering, cooking, traps and defense.
+- Added Try Night 3 with the regular world clock, wave rewards and a route to Day 4.
+- Added Blocky and Storybook rendering, independent of the saved game. Included replay, placement, account boundary, asset and browser regression checks.
+- Kept game captures, generated builds, private references and provider configuration outside version control.
+
 ### 2026-12-18 · Project setup
 
 - Established the development record, ownership rules and milestone checks.

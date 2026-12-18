@@ -25,3 +25,38 @@ Append entries in chronological order. Record observed outcomes separately from 
 - Resolved the initial CLI limitation with a separate configuration directory and a project-only Wrangler profile. The first login lacked the native Windows keyring dependency. Installed the pinned dependency in the isolated directory, repeated the same account selection and confirmed the stored login works. Verified the previous default login retained its original scope.
 - Added a rejection test for credentials spanning multiple accounts. All 12 checks passed with `node --test`. Ran `node infrastructure/check.mjs profile development` and `node infrastructure/check.mjs profile production` against the live account. Both verified one accessible account, the namespace and the expected D1 name and identifier. The Worker list was empty.
 - The foundation is ready for milestone A. No active setup blocker remains. Next work is the private local preview. Hosted identity, server secrets, room bindings, migrations, backup recovery testing and release approval remain future work. Reverting the verification helper has no cloud or save effect. Keep infrastructure in place.
+
+## 2026-12-18 · A · Bedroom checkpoint
+
+- Started from the latest main on the approved milestone branch. Checked the private handoff, all six concept views and data against the reference snapshot. Reused this game's original local-only prototype from before service integration. No private history, online code, evidence or private illustrations accompany it.
+- Added narrow runtime media exceptions. Verified representative paths with Git and passed 13 repository checks. The Windows launcher serves only the built game on loopback port 4177, keeping older local origins isolated.
+- Chromium touch input changed the top, switched the moon lights on, refreshed the room, confirmed the star sweater and entered the independent practice slot. Shared the playable checkpoint. Next checks cover furniture safety, downstairs interactions, cooking, patrols, art, touch guidance and full defense.
+
+## 2026-12-18 · A · Survival and home
+
+- Added a shared cupboard and trunks, well, berries, timed meals, water, jam, hand recipes, workbench furniture, repair and neighborhood patrols. Kept stable prop IDs and added default values for earlier local saves. Commands go through a local actor and world port.
+- An adjacent stone pickup failed directly after berry gathering. The player now holds the interaction until the tool cooldown expires. All eight new house checks passed, including cancellation and one-time completion across a load, collision, patrol investigation, single and group breaches, early victory and save compatibility.
+- Tested the existing full route and the seven replay checkpoints. Presentation and touch refinements remain in progress.
+
+## 2026-12-18 · A · Bedroom, block and defense presentation
+
+- Integrated the wardrobe preview, wearable pieces, stride and swing animation, lighting, wider woodland, guidance, synthesized sound and optional music. Scoped geometry around the current lot for software rendering. Kept stable game IDs across both looks.
+- Screen review found a blank wardrobe preview on a narrow phone and a covered map button in short landscape. Adjusted canvas composition and compact spacing. Rechecked phone and tablet captures, tested actual touch input and measured visible HUD targets. Fixed the landscape overlap.
+- A real-clock touch run of the compiled game reached dusk, switched styles mid-wave, reloaded, sheltered, earned 18 house gold, slept to Day 4 and returned to the untouched normal slot. Captures are retained locally. No changes to cloud infrastructure. Remaining work is packaging, clean installation and draft review.
+
+## 2026-12-18 · A · Local verification and packaging
+
+- On the presentation revision and launcher checkpoint `df1189e`, ran `npm test`, `npm run build`, Chromium desktop and phone, WebKit tablet, control gestures, real-clock recording and frame sampling. See [results](docs/playtesting/milestone-a.md). All 28 checks passed. All seven replay hashes matched and a live browser comparison across the palette change was byte-identical.
+- The exported world filename could evade generic save exclusions. Added the exact filename family and verified normal, practice and duplicate downloads with Git. Verified the compiled ZIP after extraction on a separate loopback port. All ten built files matched. Launched the Windows command from the project to install, build and reuse the game on port 4177. The server rejected requests for source and private paths.
+- Assumptions for this preview are one solo tab, local IndexedDB, a starter block with a scenic outer tree line, and preparation time measured while playing. No hosted endpoint, online account or shared world. Still pending are a clean branch installation, physical iPad measurement and family feedback. Export both slots before any rollback. To roll back locally, close the launcher and switch to a known good checkout, keeping browser data intact. No database migration or cloud rollback is needed.
+
+## 2026-12-18 · A · Public checkout and review
+
+- Pushed only the milestone branch and opened draft PR #1. At `41ec200` cloned anonymously with the credential helper disabled, ran `git fsck --full` and matched all 60 checked-in files by SHA-256. On Windows the command file performed a clean install and built the game. All 28 checks passed again. Every compiled asset matched, and Chromium loaded the clean build, kept an outfit through reload, entered the wave and changed art. The server rejected requests for source and Git files. No account or deployment changes.
+- On reviewing the real-clock recording, noticed the attack message could cover the glass meter. Moved it away from the meter during combat. The new overlap assertion passed at desktop, tablet and both phone aspect ratios. Reran the full Chromium route through Day 4 and all 28 tests. Rebuilt the private package and checked all ten runtime files after extraction. The recording predates the message relocation.
+- Ready for local family review. No merge or release. Keep the outstanding physical-device and child usability checks visible. Milestone B remains separately scoped.
+
+## 2026-12-18 · A · Windows relaunch verification
+
+- Repeated the anonymous clean install at `c34c9bd` after the meter fix. All 60 tracked files, startup marker and ten compiled files matched. All 28 checks and the clean Chromium play check passed again.
+- An already-running server returned success but the initial relaunch did not leave a visible game tab. Changed the Windows launcher to wait for the URL to be passed to the default browser before exiting. Ran the command again and verified the matching browser tab with the saved Day 1 room, full health and Try Night 3. This change affects the launcher only.
