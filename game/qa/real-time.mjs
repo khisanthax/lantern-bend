@@ -11,7 +11,11 @@ if (hosted && process.argv.includes("video")) throw Error("Keep player access ou
 const tablet = process.argv.includes("webkit")
 const desktop = process.argv.includes("chrome")
 const engine = tablet ? "tablet" : desktop ? "desktop" : "chromium"
-const origin = hosted ? previewOrigin() : "http://127.0.0.1:4177/"
+const origin = hosted
+  ? previewOrigin()
+  : process.argv.includes("review")
+    ? "http://127.0.0.1:4277/"
+    : "http://127.0.0.1:4177/"
 const prefix = hosted ? "hosted-" + engine + "-" : ""
 const browser = tablet
   ? await webkit.launch()
@@ -60,8 +64,26 @@ try {
     await page.locator("[data-do=practice]").first().waitFor()
     log("Private page entered " + engine + " " + browser.version())
   }
+  // Inspect only this local test context. Hosted player storage remains private.
+  const readSlot = (slot) =>
+    page.evaluate(
+      (key) =>
+        new Promise((resolve, reject) => {
+          const db = indexedDB.open("lantern-bend-v1")
+          db.onerror = () => reject(db.error)
+          db.onsuccess = () => {
+            const read = db.result.transaction("worlds").objectStore("worlds").get(key)
+            read.onerror = () => reject(read.error)
+            read.onsuccess = () => resolve(read.result)
+            db.result.close()
+          }
+        }),
+      slot,
+    )
   await tap("practice")
   await wait("Ready for dusk")
+  const personal = hosted ? undefined : await readSlot("normal")
+  if (!hosted) assert.equal(personal?.day, 1)
   await tap("look")
   await tap("cycle-top")
   await tap("set-shirt-4")
@@ -98,10 +120,40 @@ try {
   await wait("Glass 60/60")
   await tap("mat")
   await wait("Mat placed")
+  // Measure real foreground frame cadence without altering the simulation or storing input.
+  const watch = () =>
+    page.evaluate(() => {
+      let last
+      const intervals = []
+      const frame = (now) => {
+        if (last !== undefined) intervals.push(now - last)
+        last = now
+        request = requestAnimationFrame(frame)
+      }
+      let request = requestAnimationFrame(frame)
+      window.finishSample = () => {
+        cancelAnimationFrame(request)
+        intervals.sort((a, b) => a - b)
+        const n = intervals.length
+        const canvas = document.querySelector("canvas")
+        return {
+          n,
+          buffer: [canvas.width, canvas.height],
+          fps: Math.round((n * 10000) / intervals.reduce((a, b) => a + b, 0)) / 10,
+          p50: intervals[Math.ceil(0.5 * n) - 1],
+          p95: intervals[Math.ceil(0.95 * n) - 1],
+          stalls: intervals.filter((dt) => dt > 100).length,
+        }
+      }
+    })
+  const report = async (label) =>
+    log(label + " " + JSON.stringify(await page.evaluate(() => window.finishSample())))
   await tap("dusk")
   await wait("Wave · 6 left")
   const dusk = Date.now()
+  await watch()
   await page.waitForTimeout(13000)
+  await report("Blocky downstairs")
   await shot("live-defense")
   await tap("swap")
   // The next hit may replace a toast. Inspect the lasting style choice below.
@@ -119,16 +171,31 @@ try {
   await page.locator("aside [data-do=swap]").filter({ hasText: "Storybook" }).waitFor()
   await tap("close")
   log("Reload " + before + " to " + (await page.locator(".time small").innerText()))
+  await watch()
   await page.waitForTimeout(14500)
+  await report("Storybook downstairs")
   await shot("breach")
   await tap("stairs")
   await page.locator(".time").filter({ hasText: "Upstairs" }).waitFor()
+  await watch()
   await page.locator(".time").filter({ hasText: "Dawn" }).waitFor({ timeout: 250000 })
+  await report("Storybook upstairs")
   log("Wave elapsed " + ((Date.now() - dusk) / 1000).toFixed(1) + " s")
   await tap("bed")
   await page.locator(".time").filter({ hasText: "Day 4" }).waitFor()
   await shot("morning")
   assert.ok((await page.locator(".stats").innerText()).includes("18"))
+  if (!hosted) {
+    await tap("menu")
+    await tap("save")
+    await wait("Saved")
+    const practice = await readSlot("practice")
+    assert.equal(practice.day, 4)
+    assert.equal(practice.house, 18)
+    assert.deepEqual(practice.paid, [practice.id + "-3"])
+    assert.deepEqual(await readSlot("normal"), personal)
+    log("Verified a single reward and unchanged personal save")
+  }
   await tap("menu")
   await tap("return")
   await wait("Day 1")

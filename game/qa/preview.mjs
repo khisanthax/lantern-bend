@@ -90,6 +90,11 @@ try {
     await tap("shelf")
     await flush()
     assert.equal((await state()).carry, "shelf")
+    for (const style of ["Storybook", "Blocky"]) {
+      await tap("swap")
+      await p.waitForFunction((style) => lb.view.style === style && lb.view.carry?.visible, style)
+      assert.equal((await state()).carry, "shelf")
+    }
     await tap("stairs")
     await flush()
     await check(() => lb.g.s.p.f === 0)
