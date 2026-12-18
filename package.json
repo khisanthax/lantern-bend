@@ -1,0 +1,29 @@
+{
+  "name": "lantern-bend",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite game --host 127.0.0.1 --port 5177 --strictPort",
+    "build": "tsc -p game && vite build game",
+    "test": "node --test && tsx --test game/qa/*.spec.ts",
+    "start": "node launch.mjs",
+    "qa": "node game/qa/preview.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0",
+    "zod": "^4.1.11",
+    "@fontsource/nunito": "^5.2.7",
+    "@fontsource/fraunces": "^5.2.7",
+    "lucide": "^0.545.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2",
+    "playwright": "1.66.1",
+    "tsx": "^4.20.6",
+    "prettier": "^3.6.2"
+  }
+}

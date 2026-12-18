@@ -1,0 +1,78 @@
+import {chromium,webkit} from "playwright"
+import assert from "node:assert/strict"
+import {createHash} from "node:crypto"
+import fs from "node:fs"
+const engine=process.argv[2]||"chromium",phone=process.argv.includes("phone")
+const browser=await (engine==="webkit"?webkit:chromium).launch({args:engine==="webkit"?[]:["--enable-unsafe-swiftshader"]})
+try{
+const width=phone?390:engine==="webkit"?1024:1280,height=phone?844:768
+const context=await browser.newContext({viewport:{width,height},hasTouch:true,...(process.argv.includes("video")?{recordVideo:{dir:".work",size:{width:960,height:576}}}:{})})
+const p=await context.newPage(),errors=[]
+p.setDefaultTimeout(16000)
+p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+await p.goto("http://127.0.0.1:5177")
+await p.waitForFunction(()=>window.lb?.view.items.size>0)
+console.log(engine,width,height,await p.evaluate(()=>lb.view.driver))
+const tap=async id=>{const button=p.locator('[data-do="'+id+'"]:visible').first();await button.tap();console.log(id)}
+const state=()=>p.evaluate(()=>lb.g.s)
+const check=async(fn)=>p.waitForFunction(fn,null,{timeout:20000})
+const snap=async id=>{await p.waitForTimeout(550);await p.screenshot({path:'evidence/'+id+'.jpg',quality:90})}
+const flush=async(n=0)=>{await p.evaluate(n=>{const {g}=lb;for(let j=0;j<n||g.s.p.path.length&&j<900;j++)g.tick()},n);await p.waitForTimeout(420)}
+await tap("look");await tap("cycle-top");await tap("set-shirt-4")
+if(phone||engine==="webkit")await snap(engine+"-wardrobe")
+await tap("wear")
+await tap("room");await tap("toggle-moon");await tap("close");await tap("menu");await tap("save")
+await p.waitForTimeout(500)
+await p.reload()
+await check(()=>lb.g.s.p.look.top===1&&lb.g.s.items.find(i=>i.id==='moon').on)
+await snap(phone?"phone":engine==="webkit"?"tablet":"bedroom")
+if(!phone&&engine==="chromium"){
+ const pick=()=>p.evaluate(()=>{const {view,g}=lb;const obj=g.s.items.find(i=>i.id==="shelf");const xy=view.screen(obj,1.55);return view.pick(xy.x,xy.y).id})
+ assert.equal(await pick(),"shelf")
+ await tap("swap");await check(()=>lb.view.style==="Storybook");await snap("storybook")
+ assert.equal(await pick(),"shelf")
+ await tap("swap")
+ for(const [key,id] of [["floor","upstairs"],["block","block"]]){
+ await tap("map");await tap(key);await p.waitForTimeout(1100);await snap(id);await tap("map");await tap("center")
+ }
+ await tap("practice")
+ await check(()=>lb.g.s.slot==="practice")
+ await tap("shelf");await flush()
+ assert.equal((await state()).carry,"shelf")
+ await tap("stairs");await flush()
+ await check(()=>lb.g.s.p.f===0)
+ await tap("window");await flush()
+ assert.equal((await state()).items.find(i=>i.id==="shelf").f,0)
+ await tap("map");await tap("floor");await p.waitForTimeout(1000);await snap("downstairs");await tap("map");await tap("center")
+ for(let i=0;i<3;i++){await tap("tree");await flush(15)}
+ assert.equal((await state()).p.bag.wood,4)
+ await tap("map");await tap("fiber");await flush()
+ await snap("yard")
+ await tap("craftMenu");await tap("craft");await flush(60)
+ await tap("window");await flush();await tap("mat")
+ await check(()=>lb.g.s.items.some(i=>i.kind==="slow_mat"))
+ await tap("dusk");await flush(260);await snap("defense")
+ await tap("swap");await snap("defense-storybook")
+ const before=await state()
+ assert(before.wave>0)
+ await p.evaluate(()=>lb.save());await p.reload()
+ await check(()=>window.lb?.g.s.wave>0)
+ const after=await state()
+ assert(after.wave<=before.wave&&after.wave>before.wave-250);assert.equal(after.units.length,before.units.length)
+ console.log("reload remaining ticks",before.wave,after.wave)
+ await flush(3600)
+ if(!(await state()).p.f){await tap("stairs");await flush()}
+ await tap("bed");await flush()
+ const done=await state();assert.equal(done.day,4);assert.equal(done.house,18)
+ await snap("dawn")
+ await tap("menu");await tap("return")
+ await check(()=>lb.g.s.slot==="normal"&&lb.g.s.p.look.top===1)
+ await p.evaluate(()=>{const {g}=lb;g.s.items.push({...g.s.items[0],id:"lost",kind:"unknown",x:-4,z:-2})})
+ await check(()=>document.body.innerText.includes("Missing model"))
+ console.log("practice and normal independent, fallback pass")
+}
+assert.deepEqual(errors,[])
+await context.close()
+if(p.video())fs.writeFileSync(".work/video.txt",await p.video().path())
+console.log("PASS")
+}finally{await browser.close()}

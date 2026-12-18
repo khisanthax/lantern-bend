@@ -1,0 +1,287 @@
+{
+  "revision": 1,
+  "units": "Seconds of active world time, meters, integer gold. Rates and counts are first-playtest defaults.",
+  "clock": {
+    "day": 1800,
+    "night": 1200,
+    "waveEveryNights": 3,
+    "waveLimit": 180,
+    "waveWarningsBeforeDusk": [
+      300,
+      60
+    ],
+    "normalStartDay": 1,
+    "normalStartDayElapsed": 0,
+    "previewStartDay": 3,
+    "previewStartDayElapsed": 1560
+  },
+  "player": {
+    "hp": 100,
+    "stamina": 100,
+    "walk": 2.4,
+    "sprint": 4.2,
+    "sneak": 1.5,
+    "sprintDrainPerSecond": 10,
+    "regenDelay": 1.5,
+    "regenPerSecond": 12,
+    "basePackSlots": 16,
+    "upgradedPackSlots": [
+      24,
+      32
+    ],
+    "hotbarLinks": 6,
+    "stack": 20,
+    "carryOneBulkySpeed": 1.8,
+    "respawnDelay": 5,
+    "respawnShield": 10,
+    "foodCapacity": 100,
+    "waterCapacity": 100,
+    "foodDrainPerActiveMinute": 1,
+    "waterDrainPerActiveMinute": 1.5,
+    "rawDrinksForDebuff": 3,
+    "rawWindow": 600,
+    "upsetDuration": 180
+  },
+  "stealth": {
+    "vision": 12,
+    "nearReveal": 2,
+    "sneakVisionFactor": 0.6,
+    "camouflageVisionFactor": 0.65,
+    "paintDuration": 300,
+    "hearingByAction": {
+      "sneak": 1,
+      "walk": 3,
+      "sprint": 16,
+      "chop": 14,
+      "windowHit": 22,
+      "noise_maker": 28
+    },
+    "lostSightSearch": 6
+  },
+  "house": {
+    "storageSlots": [
+      48,
+      96,
+      192,
+      384
+    ],
+    "storageUpgradeGold": [
+      40,
+      100,
+      200
+    ],
+    "packUpgradeGold": [
+      35,
+      90
+    ],
+    "deedGoldByOwnedAfterPurchase": {
+      "2": 240,
+      "3": 440,
+      "4-32": 600
+    },
+    "thirdFloor": {
+      "gold": 300,
+      "wood": 30,
+      "stone": 15
+    },
+    "basement": {
+      "gold": 450,
+      "stone": 40,
+      "scrap": 10
+    },
+    "repairRuined": {
+      "wood": 12,
+      "stone": 6
+    },
+    "guestNights": 2,
+    "guestRentPerDawn": 6,
+    "residentFoodPerDawn": 0.2,
+    "residentCleanWaterPerDawn": 0.2
+  },
+  "regrowth": {
+    "saplingDawns": 2,
+    "youngDawns": 5,
+    "matureDawns": 10,
+    "stoneDawns": 5,
+    "plantsDawns": 2,
+    "forestChestDawns": 3
+  },
+  "skills": {
+    "names": [
+      "gathering",
+      "gardening",
+      "cooking",
+      "building",
+      "tailoring",
+      "smithing",
+      "defense",
+      "stealth",
+      "combat"
+    ],
+    "cumulativeXp": [
+      0,
+      10,
+      25,
+      45,
+      70,
+      100,
+      140,
+      190,
+      250,
+      325,
+      425
+    ],
+    "simpleXp": 1,
+    "recipeXp": 3,
+    "meaningfulProjectXp": 8
+  },
+  "economy": {
+    "reservePerPlayerPerShopPerDawn": 20,
+    "sharedPerShopPerDawn": 20,
+    "featureEveryDawns": 3,
+    "killPlayerPercent": 70,
+    "killHousePercent": 30,
+    "waveBonusToHouse": 18,
+    "chapterBossFirstHouseGold": 60
+  },
+  "waves": {
+    "soloBaseByBossesCleared": [
+      6,
+      8,
+      10,
+      12,
+      14,
+      16
+    ],
+    "additionalFractionPerExtraPlayer": 0.35,
+    "maxConcurrentSolo": 8,
+    "extraConcurrentPerExtraPlayer": 2,
+    "healthBonusPerTier": 0.1,
+    "extraHpPerPlacedCraftOrDefense": 0.0025,
+    "extraHpCap": 0.05,
+    "maxAttackersPerWindow": 3
+  },
+  "structuresHp": {
+    "glass": 60,
+    "bars": 90,
+    "bookcase": 120,
+    "door": 100,
+    "wall": 200
+  },
+  "enemies": {
+    "walker": {
+      "hp": 30,
+      "speed": 1.35,
+      "hit": 6,
+      "structureHit": 2,
+      "interval": 2,
+      "gold": 10
+    },
+    "sprinter": {
+      "hp": 24,
+      "speed": 2.8,
+      "hit": 5,
+      "structureHit": 1,
+      "interval": 1.5,
+      "gold": 10
+    },
+    "padded": {
+      "hp": 60,
+      "speed": 1.1,
+      "hit": 7,
+      "structureHit": 3,
+      "interval": 2,
+      "gold": 20
+    },
+    "thumper": {
+      "hp": 80,
+      "speed": 0.95,
+      "hit": 9,
+      "structureHit": 6,
+      "interval": 2,
+      "gold": 30
+    },
+    "caller": {
+      "hp": 40,
+      "speed": 1.3,
+      "hit": 4,
+      "structureHit": 2,
+      "interval": 2,
+      "gold": 20
+    }
+  },
+  "weapons": {
+    "bat": {
+      "damage": 12,
+      "reach": 2,
+      "interval": 0.7
+    },
+    "sling": {
+      "damage": 16,
+      "reach": 10,
+      "interval": 1.1
+    },
+    "mallet": {
+      "damage": 23,
+      "reach": 2,
+      "interval": 1
+    }
+  },
+  "tools": {
+    "slow_mat": {
+      "speedFactor": 0.5,
+      "duration": 5,
+      "charges": 10
+    },
+    "frost_pad": {
+      "freeze": 3,
+      "immuneAfter": 6,
+      "charges": 5
+    },
+    "spring_pad": {
+      "pushMeters": 3,
+      "cooldown": 4,
+      "charges": 8
+    },
+    "bumper": {
+      "damage": 12,
+      "cooldown": 2,
+      "charges": 12
+    },
+    "noise_maker": {
+      "duration": 8,
+      "charges": 1
+    }
+  },
+  "starterPlayer": {
+    "bat": 1,
+    "axe": 1,
+    "cup": 1,
+    "meal": 2,
+    "clean_water": 2
+  },
+  "starterHouse": {
+    "bed": 4,
+    "seat": 4,
+    "stove": 1,
+    "workbench": 1,
+    "cupboard": 1,
+    "bookcase": 1,
+    "bucket": 1,
+    "wardrobe": 1,
+    "desk": 1
+  },
+  "previewOnly": {
+    "day": 3,
+    "secondsBeforeDusk": 240,
+    "slot": "preview",
+    "inventoryExtras": {
+      "fiber": 1
+    },
+    "nearestHarvestTreeMaxMetersFromDoor": 8,
+    "starterYardWalkersBeforeWave": 0,
+    "waveTarget": "marked kitchen window",
+    "waveSizeSolo": 6,
+    "allowRestart": true
+  }
+}

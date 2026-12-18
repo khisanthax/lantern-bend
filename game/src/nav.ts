@@ -1,0 +1,52 @@
+import {type Item,type Point,type Floor,near,dist,walls,bounds,pos,type Box} from "./content"
+export type Terrain={items:Item[],carry:string}
+export function obstacles(s:Terrain,f:Floor,enemy=false){
+ const boxes=walls[f].slice()
+ for(const i of s.items)if(i.f===f&&i.id!==s.carry&&i.gone<0&&i.on){
+ if(i.w)boxes.push(bounds(i))
+ if(i.kind==="window"&&i.hp>0)boxes.push({x:i.x,z:i.z,w:.2,d:2})
+ if(i.kind==="door"&&i.hp>0&&enemy)boxes.push({x:i.x,z:i.z,w:2,d:.2})
+ }
+ return boxes
+}
+export const valid=(f:Floor,p:Point,boxes:Box[])=> (f?Math.abs(p.x)<=9.5&&Math.abs(p.z)<=6.5:p.x>=-54&&p.x<=90&&p.z>=-57&&p.z<=42)&&!boxes.some(b=>near(p,b))
+export function clear(a:Point,b:Point,boxes:Box[],r=.38){
+ const n=Math.ceil(dist(a,b)*5)
+ for(let j=1;j<n;j++)if(boxes.some(box=>near(pos(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n),box,r)))return false
+ return true
+}
+// Half-meter A* with checked diagonals. Targets may be solid, so approach to interaction range.
+export function route(f:Floor,start:Point,end:Point,boxes:Box[],range=.32):Point[]|null{
+ if(dist(start,end)<=range)return []
+ type Node=Point&{cost:number,score:number,prev?:Node}
+ const queue:Node[]=[],seen=new Map<number,number>()
+ const test=(x:number,z:number,cost:number,prev?:Node)=>{
+ const key=x*1000+z
+ if((seen.get(key)??Infinity)<=cost||!valid(f,{x,z},boxes))return
+ const p={x,z,prev,cost,score:cost+dist({x,z},end)*1.06}
+ if(!clear(prev||start,p,boxes))return
+ seen.set(key,cost)
+ let l=0,h=queue.length
+ while(l<h){const m=(l+h)>>1;if(queue[m].score>p.score)l=m+1;else h=m}
+ queue.splice(l,0,p)
+ }
+ const x=Math.round(start.x*2)/2,z=Math.round(start.z*2)/2
+ for(let i=-.5;i<=.5;i+=.5)for(let j=-.5;j<=.5;j+=.5)test(x+i,z+j,dist(start,pos(x+i,z+j)))
+ while(queue.length&&seen.size<15000){
+ const p=queue.pop()!
+ if(dist(p,end)<=range){
+ const path:Point[]=[]
+ for(let n:Node|undefined=p;n;n=n.prev)path.unshift(pos(n.x,n.z))
+ return path
+ }
+ for(let i=-.5;i<=.5;i+=.5)for(let j=-.5;j<=.5;j+=.5)if(i||j)test(p.x+i,p.z+j,p.cost+Math.hypot(i,j),p)
+ }
+ return null
+}
+export function follow(p:Point,path:Point[],budget:number){
+ while(path.length&&budget>0){
+ const q=path[0],length=dist(p,q)
+ if(length<=budget){Object.assign(p,q);path.shift();budget-=length}
+ else {p.x+=(q.x-p.x)*budget/length;p.z+=(q.z-p.z)*budget/length;break}
+ }
+}
