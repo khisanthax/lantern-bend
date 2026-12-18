@@ -92,3 +92,27 @@ Open the development site in normal Safari in landscape. Sign in as usual. Open 
 1. Recheck the private operator profile and live status with `node infrastructure/check.mjs profile development` and `node infrastructure/preview/inspect.mjs status development`. Verify the exact pinned account, permissions, Worker, deployment, binding inventory and routing flags before every operation. For an exposure follow the [emergency shutdown](../../infrastructure/preview/README.md#rollback) first.
 2. Use the private pre-performance receipt to select the **immediately preceding player-login version**. Match the Worker hash, directory namespace and migration tag, inherited login bindings, save namespace, player mode, Worker-first asset policy and host. Reject any mismatch. Never select a historical shared-code version or a dormant template.
 3. Switch 100% of development traffic back to that immutable version with the guarded operator. Preserve the route flags, credentials, directory and data. Reconcile the new deployment receipt, rerun both checks and repeat anonymous denials and disposable-player verification. Keep emergency shutdown in effect if access controls fail. A rollback does not require clearing browser data or restoring a database.
+
+### Final isolated playthrough
+
+The clean build and all 51 automated checks passed. The fixture uses a synthetic Google identity with a local signing key, the bundled account Worker and an isolated player directory. It created a managed player in the old build, exercised the first setup and remembered login, wrote both slots and backups, and swapped the game assets without changing the origin. The manager retained the roster and the managed player retained the same ID. The old practice world and its backup matched before further play.
+
+Using visible Chrome controls, the returning player changed clothes, placed the moon, moved and rotated a beanbag, carried the bookcase downstairs, barricaded the window, gathered wood and fiber and placed a crafted slow mat. The player started Night 3, switched styles and reloaded with six attackers and 2:46 remaining. The save recorded attack credit after the breach. The 180.7-second defense paid a single Day 3 reward of 18 house gold. The player slept, reached Day 4 and returned to Day 1 after a deep equality check of the personal world. Switching back to the prior assets let that build open the Day 4 save and sign in again using the remembered browser.
+
+| Chrome at 1366×768 | FPS | p50 ms | p95 ms | Intervals above 100 ms |
+| --- | --- | --- | --- | --- |
+| Blocky downstairs | 101.6 | 9.9 | 10.7 | 0 |
+| Storybook downstairs after reload | 102.8 | 9.8 | 10.7 | 0 |
+| Storybook upstairs until dawn | 101.9 | 9.9 | 10.8 | 0 |
+
+Samples cover the three foreground observation windows. The switch, navigation and reload fall outside them. Device checks also passed in Edge and simulated WebKit with browser restart and recovery. Audio and simulated suspension were verified in Chrome and Edge. Physical sleep, mobile audio and real iPad frame pacing remain open.
+
+### Private development rollout
+
+The player-login Worker bundle was rebuilt byte-for-byte. The private operator checked the account, operator, development target, original receipt, permission scope, exact version and player namespace before updating assets. Of ten files in the manifest, only the entry document, game script and stylesheet required upload. The operator used [versioned asset uploads](https://developers.cloudflare.com/workers/static-assets/direct-upload/) and [inherited bindings](https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/#inherit-bindings). The staged version passed a comparison of runtime, bindings, directory and Worker-first routing before traffic changed.
+
+The provider confirmed the approved version at 100% on the existing development origin. Both documented profile and status checks passed before and after. Version previews stayed disabled. The immediately previous player-login version passed the read-only rollback check after activation. Live traffic was never rolled back. There was no new subscription, resource, database write, production change or secret rotation.
+
+Before and after the change, the root returned the sign-in screen with HTTP 401. All 12 distinct prior and current game paths denied anonymous GET, HEAD and range requests with a synthetic retired cookie. The former entry endpoint returned 405. The sign-in scripts matched across deployments. Chrome, Edge and simulated WebKit each rendered the managed login and setup controls, completed the signed-out profile and challenge requests and loaded the Google provider frame.
+
+**Still outstanding** — The browser was signed out and the previous disposable test player was paused after earlier QA. A manager must sign in through the normal interface to enable a fresh synthetic test. Repeat [hosted acceptance](login.md#repeat-hosted-qa), including approved Google sign-in, managed return, comparison of authenticated asset bytes, slot recovery, gameplay and performance. Do not use a family world for these tests. Provider acceptance and signed-out checks cannot establish signed-in session continuity.

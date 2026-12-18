@@ -6,7 +6,7 @@
 
 - Reduced long-route collision work and shared repeated scenery buffers while preserving independent objects and both art styles.
 - Smoothed automatic 3D quality changes. Added a local FPS and frame-time readout under Menu. Reused icons and skipped unchanged label updates.
-- Added [desktop and simulated tablet results](docs/playtesting/performance-deployment.md) and a player-login rollback procedure. The game keeps the same local save formats and account protections.
+- Added [desktop and simulated tablet results](docs/playtesting/performance-deployment.md) and a player-login rollback procedure. Deployed the reviewed assets to private development. Signed-out checks passed. A new signed-in hosted playthrough and physical Safari acceptance are pending.
 
 ### 2026-12-18 · Local performance review
 
