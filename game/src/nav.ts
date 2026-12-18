@@ -20,9 +20,30 @@ export function clear(a: Point, b: Point, boxes: Box[], r = 0.38) {
       return false
   return true
 }
+
+// Every possible last waypoint is a legal grid point in the action radius.
+// This only disproves reachability. Even a solid target may have a usable neighbor.
+function hasDestination(f: Floor, end: Point, boxes: Box[], range: number) {
+  // Only preflight small disks. Round outward, then apply the exact A* predicate.
+  if (!(range >= 0 && range <= 2.5)) return true
+  const left = Math.floor(2 * (end.x - range)),
+    right = Math.ceil(2 * (end.x + range))
+  const top = Math.floor(2 * (end.z - range)),
+    bottom = Math.ceil(2 * (end.z + range))
+  if (![left, right, top, bottom].every(Number.isSafeInteger)) return true
+  for (let x = left; x <= right; x++) {
+    for (let z = top; z <= bottom; z++) {
+      const p = pos(x / 2, z / 2)
+      if (dist(p, end) <= range && valid(f, p, boxes)) return true
+    }
+  }
+  return false
+}
+
 // Half-meter A* with checked diagonals. Targets may be solid, so approach to interaction range.
 export function route(f: Floor, start: Point, end: Point, boxes: Box[], range = 0.32): Point[] | null {
   if (dist(start, end) <= range) return []
+  if (!hasDestination(f, end, boxes, range)) return null
   type Node = Point & { cost: number; score: number; prev?: Node }
   const queue: Node[] = [],
     seen = new Map<number, number>()
