@@ -1,0 +1,201 @@
+id,collection,display_name,type,slot,shop,stock,gold
+collection_01_bed,Firefly Camp,Canvas canopy bed,furnishing,bed,furniture,regular,40
+collection_01_seat,Firefly Camp,Log stool,furnishing,seat,furniture,regular,12
+collection_01_table,Firefly Camp,Trail map table,furnishing,table,furniture,regular,22
+collection_01_shelf,Firefly Camp,Crate bookshelf,furnishing,shelf,furniture,regular,32
+collection_01_lamp,Firefly Camp,Jar of fireflies,furnishing,lamp,decor,regular,8
+collection_01_rug,Firefly Camp,Compass rug,furnishing,rug,decor,regular,8
+collection_01_wall_art,Firefly Camp,Trail pennants,furnishing,wall_art,decor,regular,6
+collection_01_wallpaper,Firefly Camp,Pine silhouettes,furnishing,wallpaper,decor,regular,16
+collection_01_ceiling,Firefly Camp,Lantern garland,furnishing,ceiling,decor,regular,12
+collection_01_plush,Firefly Camp,Sleepy fox,furnishing,plush,decor,featured,60
+collection_01_ornament,Firefly Camp,Tent planter,furnishing,ornament,decor,regular,18
+collection_01_curtain,Firefly Camp,Canvas roll shade,furnishing,curtain,decor,regular,10
+collection_01_head,Firefly Camp,Scout cap,wearable,head,tailor,regular,12
+collection_01_top,Firefly Camp,Camp hoodie,wearable,top,tailor,regular,16
+collection_01_bottom,Firefly Camp,Trail shorts,wearable,bottom,tailor,regular,14
+collection_01_feet,Firefly Camp,Hiking boots,wearable,feet,tailor,regular,8
+collection_01_back,Firefly Camp,Rolled bedroll,wearable,back,tailor,featured,60
+collection_01_neck,Firefly Camp,Compass pendant,wearable,neck,tailor,regular,6
+collection_01_face,Firefly Camp,Round glasses,wearable,face,tailor,regular,10
+collection_01_hands,Firefly Camp,Leaf wristband,wearable,hands,tailor,regular,6
+collection_02_bed,Midnight Sky,Moon cradle bed,furnishing,bed,furniture,regular,40
+collection_02_seat,Midnight Sky,Cloud beanbag,furnishing,seat,furniture,regular,12
+collection_02_table,Midnight Sky,Star table,furnishing,table,furniture,regular,22
+collection_02_shelf,Midnight Sky,Crescent shelf,furnishing,shelf,furniture,regular,32
+collection_02_lamp,Midnight Sky,Moon lamp,furnishing,lamp,decor,regular,8
+collection_02_rug,Midnight Sky,Orbit rug,furnishing,rug,decor,regular,8
+collection_02_wall_art,Midnight Sky,Glow stars,furnishing,wall_art,decor,regular,6
+collection_02_wallpaper,Midnight Sky,Constellation paper,furnishing,wallpaper,decor,regular,16
+collection_02_ceiling,Midnight Sky,Planet mobile,furnishing,ceiling,decor,regular,12
+collection_02_plush,Midnight Sky,Cloud pillow,furnishing,plush,decor,featured,60
+collection_02_ornament,Midnight Sky,Stargazer telescope,furnishing,ornament,decor,regular,18
+collection_02_curtain,Midnight Sky,Midnight drapes,furnishing,curtain,decor,regular,10
+collection_02_head,Midnight Sky,Star beret,wearable,head,tailor,regular,12
+collection_02_top,Midnight Sky,Moon sweater,wearable,top,tailor,regular,16
+collection_02_bottom,Midnight Sky,Comet skirt,wearable,bottom,tailor,regular,14
+collection_02_feet,Midnight Sky,Cloud slippers,wearable,feet,tailor,regular,8
+collection_02_back,Midnight Sky,Star cape,wearable,back,tailor,featured,60
+collection_02_neck,Midnight Sky,Moon pendant,wearable,neck,tailor,regular,6
+collection_02_face,Midnight Sky,Star specs,wearable,face,tailor,regular,10
+collection_02_hands,Midnight Sky,Glow bracelets,wearable,hands,tailor,regular,6
+collection_03_bed,Berry Picnic,Strawberry bed,furnishing,bed,furniture,regular,40
+collection_03_seat,Berry Picnic,Mushroom stool,furnishing,seat,furniture,regular,12
+collection_03_table,Berry Picnic,Picnic bench table,furnishing,table,furniture,regular,22
+collection_03_shelf,Berry Picnic,Basket shelf,furnishing,shelf,furniture,regular,32
+collection_03_lamp,Berry Picnic,Berry lantern,furnishing,lamp,decor,regular,8
+collection_03_rug,Berry Picnic,Check picnic blanket,furnishing,rug,decor,regular,8
+collection_03_wall_art,Berry Picnic,Picnic basket print,furnishing,wall_art,decor,regular,6
+collection_03_wallpaper,Berry Picnic,Daisy paper,furnishing,wallpaper,decor,regular,16
+collection_03_ceiling,Berry Picnic,Hanging baskets,furnishing,ceiling,decor,regular,12
+collection_03_plush,Berry Picnic,Berry bee,furnishing,plush,decor,featured,60
+collection_03_ornament,Berry Picnic,Berry cart,furnishing,ornament,decor,regular,18
+collection_03_curtain,Berry Picnic,Gingham curtains,furnishing,curtain,decor,regular,10
+collection_03_head,Berry Picnic,Strawberry hat,wearable,head,tailor,regular,12
+collection_03_top,Berry Picnic,Picnic cardigan,wearable,top,tailor,regular,16
+collection_03_bottom,Berry Picnic,Gingham pants,wearable,bottom,tailor,regular,14
+collection_03_feet,Berry Picnic,Berry clogs,wearable,feet,tailor,regular,8
+collection_03_back,Berry Picnic,Basket pack,wearable,back,tailor,featured,60
+collection_03_neck,Berry Picnic,Daisy scarf,wearable,neck,tailor,regular,6
+collection_03_face,Berry Picnic,Heart shades,wearable,face,tailor,regular,10
+collection_03_hands,Berry Picnic,Berry bangles,wearable,hands,tailor,regular,6
+collection_04_bed,Little Haunts,Cottage loft bed,furnishing,bed,furniture,regular,40
+collection_04_seat,Little Haunts,Pumpkin pouf,furnishing,seat,furniture,regular,12
+collection_04_table,Little Haunts,Cauldron table,furnishing,table,furniture,regular,22
+collection_04_shelf,Little Haunts,Crooked bookcase,furnishing,shelf,furniture,regular,32
+collection_04_lamp,Little Haunts,Ghost nightlight,furnishing,lamp,decor,regular,8
+collection_04_rug,Little Haunts,Cobweb mat,furnishing,rug,decor,regular,8
+collection_04_wall_art,Little Haunts,Friendly bat clock,furnishing,wall_art,decor,regular,6
+collection_04_wallpaper,Little Haunts,Haunted houses paper,furnishing,wallpaper,decor,regular,16
+collection_04_ceiling,Little Haunts,Ghost lights,furnishing,ceiling,decor,regular,12
+collection_04_plush,Little Haunts,Ghost plushie,furnishing,plush,decor,featured,60
+collection_04_ornament,Little Haunts,Smiling pumpkin,furnishing,ornament,decor,regular,18
+collection_04_curtain,Little Haunts,Bat lace curtains,furnishing,curtain,decor,regular,10
+collection_04_head,Little Haunts,Bat hood,wearable,head,tailor,regular,12
+collection_04_top,Little Haunts,Ghost sweater,wearable,top,tailor,regular,16
+collection_04_bottom,Little Haunts,Patchwork overalls,wearable,bottom,tailor,regular,14
+collection_04_feet,Little Haunts,Pumpkin boots,wearable,feet,tailor,regular,8
+collection_04_back,Little Haunts,Tiny bat wings,wearable,back,tailor,featured,60
+collection_04_neck,Little Haunts,Candy scarf,wearable,neck,tailor,regular,6
+collection_04_face,Little Haunts,Pumpkin specs,wearable,face,tailor,regular,10
+collection_04_hands,Little Haunts,Cobweb gloves,wearable,hands,tailor,regular,6
+collection_05_bed,River Club,Rowboat bed,furnishing,bed,furniture,regular,40
+collection_05_seat,River Club,Life ring seat,furnishing,seat,furniture,regular,12
+collection_05_table,River Club,Oar leg desk,furnishing,table,furniture,regular,22
+collection_05_shelf,River Club,Boat hull shelf,furnishing,shelf,furniture,regular,32
+collection_05_lamp,River Club,Dock lamp,furnishing,lamp,decor,regular,8
+collection_05_rug,River Club,Wave rug,furnishing,rug,decor,regular,8
+collection_05_wall_art,River Club,Fish print,furnishing,wall_art,decor,regular,6
+collection_05_wallpaper,River Club,Water lily paper,furnishing,wallpaper,decor,regular,16
+collection_05_ceiling,River Club,Kite fish mobile,furnishing,ceiling,decor,regular,12
+collection_05_plush,River Club,River otter,furnishing,plush,decor,featured,60
+collection_05_ornament,River Club,Birdbath,furnishing,ornament,decor,regular,18
+collection_05_curtain,River Club,Reed blinds,furnishing,curtain,decor,regular,10
+collection_05_head,River Club,Captain cap,wearable,head,tailor,regular,12
+collection_05_top,River Club,Sailor jacket,wearable,top,tailor,regular,16
+collection_05_bottom,River Club,Cuffed jeans,wearable,bottom,tailor,regular,14
+collection_05_feet,River Club,Rain boots,wearable,feet,tailor,regular,8
+collection_05_back,River Club,Duck float pack,wearable,back,tailor,featured,60
+collection_05_neck,River Club,Sailor scarf,wearable,neck,tailor,regular,6
+collection_05_face,River Club,Swim goggles,wearable,face,tailor,regular,10
+collection_05_hands,River Club,Rope bracelet,wearable,hands,tailor,regular,6
+collection_06_bed,Garden Party,Petal bed,furnishing,bed,furniture,regular,40
+collection_06_seat,Garden Party,Tulip chair,furnishing,seat,furniture,regular,12
+collection_06_table,Garden Party,Potting desk,furnishing,table,furniture,regular,22
+collection_06_shelf,Garden Party,Trellis shelf,furnishing,shelf,furniture,regular,32
+collection_06_lamp,Garden Party,Bellflower lamp,furnishing,lamp,decor,regular,8
+collection_06_rug,Garden Party,Lilypad rug,furnishing,rug,decor,regular,8
+collection_06_wall_art,Garden Party,Pressed flowers,furnishing,wall_art,decor,regular,6
+collection_06_wallpaper,Garden Party,Climbing rose paper,furnishing,wallpaper,decor,regular,16
+collection_06_ceiling,Garden Party,Hanging ivy,furnishing,ceiling,decor,regular,12
+collection_06_plush,Garden Party,Bumblebee pillow,furnishing,plush,decor,featured,60
+collection_06_ornament,Garden Party,Garden gnome,furnishing,ornament,decor,regular,18
+collection_06_curtain,Garden Party,Leaf curtains,furnishing,curtain,decor,regular,10
+collection_06_head,Garden Party,Flower crown,wearable,head,tailor,regular,12
+collection_06_top,Garden Party,Gardener apron,wearable,top,tailor,regular,16
+collection_06_bottom,Garden Party,Petal skirt,wearable,bottom,tailor,regular,14
+collection_06_feet,Garden Party,Tulip boots,wearable,feet,tailor,regular,8
+collection_06_back,Garden Party,Butterfly wings,wearable,back,tailor,featured,60
+collection_06_neck,Garden Party,Flower lei,wearable,neck,tailor,regular,6
+collection_06_face,Garden Party,Petal sunglasses,wearable,face,tailor,regular,10
+collection_06_hands,Garden Party,Garden mitts,wearable,hands,tailor,regular,6
+collection_07_bed,Clockwork,Train bed,furnishing,bed,furniture,regular,40
+collection_07_seat,Clockwork,Gear stool,furnishing,seat,furniture,regular,12
+collection_07_table,Clockwork,Blueprint desk,furnishing,table,furniture,regular,22
+collection_07_shelf,Clockwork,Parts cabinet,furnishing,shelf,furniture,regular,32
+collection_07_lamp,Clockwork,Brass task light,furnishing,lamp,decor,regular,8
+collection_07_rug,Clockwork,Track rug,furnishing,rug,decor,regular,8
+collection_07_wall_art,Clockwork,Pendulum clock,furnishing,wall_art,decor,regular,6
+collection_07_wallpaper,Clockwork,Blueprint paper,furnishing,wallpaper,decor,regular,16
+collection_07_ceiling,Clockwork,Airship mobile,furnishing,ceiling,decor,regular,12
+collection_07_plush,Clockwork,Clockwork owl,furnishing,plush,decor,featured,60
+collection_07_ornament,Clockwork,Pinwheel,furnishing,ornament,decor,regular,18
+collection_07_curtain,Clockwork,Striped awning,furnishing,curtain,decor,regular,10
+collection_07_head,Clockwork,Engineer cap,wearable,head,tailor,regular,12
+collection_07_top,Clockwork,Tool vest,wearable,top,tailor,regular,16
+collection_07_bottom,Clockwork,Cargo pants,wearable,bottom,tailor,regular,14
+collection_07_feet,Clockwork,Cog sneakers,wearable,feet,tailor,regular,8
+collection_07_back,Clockwork,Windup key,wearable,back,tailor,featured,60
+collection_07_neck,Clockwork,Copper scarf,wearable,neck,tailor,regular,6
+collection_07_face,Clockwork,Pilot goggles,wearable,face,tailor,regular,10
+collection_07_hands,Clockwork,Work gloves,wearable,hands,tailor,regular,6
+collection_08_bed,Paws and Claws,Cat nook bed,furnishing,bed,furniture,regular,40
+collection_08_seat,Paws and Claws,Paw chair,furnishing,seat,furniture,regular,12
+collection_08_table,Paws and Claws,Kennel table,furnishing,table,furniture,regular,22
+collection_08_shelf,Paws and Claws,Cat tower shelf,furnishing,shelf,furniture,regular,32
+collection_08_lamp,Paws and Claws,Fishbowl light,furnishing,lamp,decor,regular,8
+collection_08_rug,Paws and Claws,Paw rug,furnishing,rug,decor,regular,8
+collection_08_wall_art,Paws and Claws,Puppy portrait,furnishing,wall_art,decor,regular,6
+collection_08_wallpaper,Paws and Claws,Paw print paper,furnishing,wallpaper,decor,regular,16
+collection_08_ceiling,Paws and Claws,Yarn mobile,furnishing,ceiling,decor,regular,12
+collection_08_plush,Paws and Claws,Patchwork puppy,furnishing,plush,decor,featured,60
+collection_08_ornament,Paws and Claws,Cat statue,furnishing,ornament,decor,regular,18
+collection_08_curtain,Paws and Claws,Paw tiebacks,furnishing,curtain,decor,regular,10
+collection_08_head,Paws and Claws,Kitten ears,wearable,head,tailor,regular,12
+collection_08_top,Paws and Claws,Paw hoodie,wearable,top,tailor,regular,16
+collection_08_bottom,Paws and Claws,Tail joggers,wearable,bottom,tailor,regular,14
+collection_08_feet,Paws and Claws,Paw slippers,wearable,feet,tailor,regular,8
+collection_08_back,Paws and Claws,Cat backpack,wearable,back,tailor,featured,60
+collection_08_neck,Paws and Claws,Bell collar,wearable,neck,tailor,regular,6
+collection_08_face,Paws and Claws,Whisker glasses,wearable,face,tailor,regular,10
+collection_08_hands,Paws and Claws,Paw mittens,wearable,hands,tailor,regular,6
+collection_09_bed,Frost Festival,Sleigh bed,furnishing,bed,furniture,regular,40
+collection_09_seat,Frost Festival,Snowball chair,furnishing,seat,furniture,regular,12
+collection_09_table,Frost Festival,Ice desk,furnishing,table,furniture,regular,22
+collection_09_shelf,Frost Festival,Snow fort shelf,furnishing,shelf,furniture,regular,32
+collection_09_lamp,Frost Festival,Aurora lamp,furnishing,lamp,decor,regular,8
+collection_09_rug,Frost Festival,Snowflake rug,furnishing,rug,decor,regular,8
+collection_09_wall_art,Frost Festival,Ice skate wreath,furnishing,wall_art,decor,regular,6
+collection_09_wallpaper,Frost Festival,Frosted forest paper,furnishing,wallpaper,decor,regular,16
+collection_09_ceiling,Frost Festival,Icicle lights,furnishing,ceiling,decor,regular,12
+collection_09_plush,Frost Festival,Snowy seal,furnishing,plush,decor,featured,60
+collection_09_ornament,Frost Festival,Snow lantern,furnishing,ornament,decor,regular,18
+collection_09_curtain,Frost Festival,Frost curtains,furnishing,curtain,decor,regular,10
+collection_09_head,Frost Festival,Pom hat,wearable,head,tailor,regular,12
+collection_09_top,Frost Festival,Puffer coat,wearable,top,tailor,regular,16
+collection_09_bottom,Frost Festival,Snow pants,wearable,bottom,tailor,regular,14
+collection_09_feet,Frost Festival,Fur boots,wearable,feet,tailor,regular,8
+collection_09_back,Frost Festival,Snowflake cape,wearable,back,tailor,featured,60
+collection_09_neck,Frost Festival,Striped muffler,wearable,neck,tailor,regular,6
+collection_09_face,Frost Festival,Snow goggles,wearable,face,tailor,regular,10
+collection_09_hands,Frost Festival,Knit mittens,wearable,hands,tailor,regular,6
+collection_10_bed,Festival of Lights,Lantern bunk,furnishing,bed,furniture,regular,40
+collection_10_seat,Festival of Lights,Starburst stool,furnishing,seat,furniture,regular,12
+collection_10_table,Festival of Lights,Parade desk,furnishing,table,furniture,regular,22
+collection_10_shelf,Festival of Lights,Ticket booth shelf,furnishing,shelf,furniture,regular,32
+collection_10_lamp,Festival of Lights,Ribbon lamp,furnishing,lamp,decor,regular,8
+collection_10_rug,Festival of Lights,Confetti rug,furnishing,rug,decor,regular,8
+collection_10_wall_art,Festival of Lights,Festival banner,furnishing,wall_art,decor,regular,6
+collection_10_wallpaper,Festival of Lights,Firework paper,furnishing,wallpaper,decor,regular,16
+collection_10_ceiling,Festival of Lights,Paper lanterns,furnishing,ceiling,decor,regular,12
+collection_10_plush,Festival of Lights,Glow dragon,furnishing,plush,decor,featured,60
+collection_10_ornament,Festival of Lights,Wishing tree,furnishing,ornament,decor,regular,18
+collection_10_curtain,Festival of Lights,Ribbon blinds,furnishing,curtain,decor,regular,10
+collection_10_head,Festival of Lights,Lantern crown,wearable,head,tailor,regular,12
+collection_10_top,Festival of Lights,Parade coat,wearable,top,tailor,regular,16
+collection_10_bottom,Festival of Lights,Ribbon culottes,wearable,bottom,tailor,regular,14
+collection_10_feet,Festival of Lights,Light up shoes,wearable,feet,tailor,regular,8
+collection_10_back,Festival of Lights,Dragon kite,wearable,back,tailor,featured,60
+collection_10_neck,Festival of Lights,Festival sash,wearable,neck,tailor,regular,6
+collection_10_face,Festival of Lights,Sunburst shades,wearable,face,tailor,regular,10
+collection_10_hands,Festival of Lights,Ribbon cuffs,wearable,hands,tailor,regular,6

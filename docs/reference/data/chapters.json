@@ -1,0 +1,247 @@
+[
+  {
+    "site": "Berry Hollow",
+    "boss": "Bramble Buttons",
+    "tell": "Leaves spiral around a berry patch before roots rise.",
+    "counter": "Step into a clear gap. Cut a glowing vine or lure the charge into a stump.",
+    "unlock": "A berry patch for home, a leaf headband and the second deed option.",
+    "waveAddition": "Sprinter",
+    "projects": [
+      {
+        "id": "c1-01",
+        "goal": "Find the chest by the split stump. Open any shop, then light the first blue trail lamp with 2 wood."
+      },
+      {
+        "id": "c1-02",
+        "goal": "Follow the berry trail to the lost picnic. Return a basket with 4 berries and clean water to the playground."
+      },
+      {
+        "id": "c1-03",
+        "goal": "Repair the hollow gate with 6 wood or sew its 2 signal pennants. Follow the lights to the arch."
+      }
+    ],
+    "chapter": 1,
+    "bossId": "boss-1",
+    "bossHpSolo": 260
+  },
+  {
+    "site": "Reed Flats",
+    "boss": "Captain Ripple",
+    "tell": "A ripple widens and a strip of reeds bends.",
+    "counter": "Step onto a raised stone. Turn the two sluice wheels between splashes to expose the bell.",
+    "unlock": "Water filter recipe, river scarf and the home’s third floor option.",
+    "waveAddition": "Padded walker",
+    "projects": [
+      {
+        "id": "c2-01",
+        "goal": "Follow the south bank to the stranded ferry and mark both shallow landings."
+      },
+      {
+        "id": "c2-02",
+        "goal": "Trace the floating bottles to a broken dock. Mend it with 8 wood and 2 scrap."
+      },
+      {
+        "id": "c2-03",
+        "goal": "Bring 3 clean water and 2 herbs to the dock chest. Fill the new drinking barrel."
+      },
+      {
+        "id": "c2-04",
+        "goal": "Collect the ferry pennant from the orchard side. Cross Reed Bridge to hang it by the dock."
+      },
+      {
+        "id": "c2-05",
+        "goal": "Guide a stranded visitor to the blue porch using a light or a quiet route."
+      },
+      {
+        "id": "c2-06",
+        "goal": "Find the two bell halves in separate reed beds and fit them together at the workbench."
+      },
+      {
+        "id": "c2-07",
+        "goal": "Hang the bell. Protect the sluice for 90 seconds or divert the patrol with 2 noise makers."
+      }
+    ],
+    "chapter": 2,
+    "bossId": "boss-2",
+    "bossHpSolo": 420
+  },
+  {
+    "site": "Slate Ridge",
+    "boss": "Pebbleback",
+    "tell": "Three stones light up in sequence and it rolls toward the last one.",
+    "counter": "Sidestep behind a cracked pillar. When it rolls into the pillar the shell opens.",
+    "unlock": "Stonework, a geode lamp and the third deed option.",
+    "waveAddition": "Thumper",
+    "projects": [
+      {
+        "id": "c3-01",
+        "goal": "Climb the garden trail and open the ridge lookout with a rope made from 4 fiber."
+      },
+      {
+        "id": "c3-02",
+        "goal": "Find the fallen cart by its wheel tracks and recover the missing handles."
+      },
+      {
+        "id": "c3-03",
+        "goal": "Build a 6 wood cart brace and fit the handles to clear the path."
+      },
+      {
+        "id": "c3-04",
+        "goal": "Mine 3 bright seams. Bring a sample from each to the survey bench."
+      },
+      {
+        "id": "c3-05",
+        "goal": "Follow the reflected light to the trapped surveyor. Clear the rubble or supply a rope."
+      },
+      {
+        "id": "c3-06",
+        "goal": "Bring a warm meal and a lamp to the lookout. The surveyor reveals the old quarry path."
+      },
+      {
+        "id": "c3-07",
+        "goal": "Test a slowing mat against a rolling boulder or guide it into the empty sand pit."
+      },
+      {
+        "id": "c3-08",
+        "goal": "Repair two quarry lamps with 2 scrap each and aim them at the rock face."
+      },
+      {
+        "id": "c3-09",
+        "goal": "Copy the pattern on the wall with stones at the summit. The arch rises."
+      }
+    ],
+    "chapter": 3,
+    "bossId": "boss-3",
+    "bossHpSolo": 600
+  },
+  {
+    "site": "Old Mill",
+    "boss": "The Ticktock Crow",
+    "tell": "The mill clacks twice, then three floorboards glow.",
+    "counter": "Move off the marked boards. Pull the brake after the third beat to ground the crow.",
+    "unlock": "Basement option, clockwork outfit and an upgrade to resident tools.",
+    "waveAddition": "Caller",
+    "projects": [
+      {
+        "id": "c4-01",
+        "goal": "Map the old supply run from the ridge to the water wheel. Find the mill ledger."
+      },
+      {
+        "id": "c4-02",
+        "goal": "Match the ledger stamp to a front door on Mill Lane. Get inspection access from the clock."
+      },
+      {
+        "id": "c4-03",
+        "goal": "Search the marked cupboard and bring the gear sketch to hardware or the home bench."
+      },
+      {
+        "id": "c4-04",
+        "goal": "Recover the axle from under Mill Bridge by following the bank path."
+      },
+      {
+        "id": "c4-05",
+        "goal": "Make a replacement gear using 4 scrap and the sketch. Seat the axle at the wheel."
+      },
+      {
+        "id": "c4-06",
+        "goal": "Patch the sail with 3 cloth or use 8 wood for replacement paddles."
+      },
+      {
+        "id": "c4-07",
+        "goal": "Clear the blocked millrace from the upstream side and let water reach the wheel."
+      },
+      {
+        "id": "c4-08",
+        "goal": "Follow flour footprints to a missing helper. Guide them to the lit landing."
+      },
+      {
+        "id": "c4-09",
+        "goal": "Bring the mill crew 3 meals or build 2 stools and a work light for the restart."
+      },
+      {
+        "id": "c4-10",
+        "goal": "Find two missing chimes by their pulsing outlines along the east and west trails."
+      },
+      {
+        "id": "c4-11",
+        "goal": "Set the chimes to match the wheel and restart the mill."
+      },
+      {
+        "id": "c4-12",
+        "goal": "Hold the brake during a 90-second swarm or distract the flock by sounding the far chime."
+      }
+    ],
+    "chapter": 4,
+    "bossId": "boss-4",
+    "bossHpSolo": 850
+  },
+  {
+    "site": "Hushwood",
+    "boss": "Keeper of the Lanterns",
+    "tell": "Five colored shapes light up in order before a fog ring sweeps the clearing.",
+    "counter": "Walk through a marked gap. Relight a matching shape to reveal the keeper. Repeat with generous checkpoints.",
+    "unlock": "Permanent lantern festival collection pattern and recurring little portals.",
+    "waveAddition": "Mixed patrols",
+    "projects": [
+      {
+        "id": "c5-01",
+        "goal": "Follow the violet fireflies from the warehouse to the broken arch and sketch the five sockets."
+      },
+      {
+        "id": "c5-02",
+        "goal": "Use the restored mill to make a prism from one ridge crystal. Fit it into the clock."
+      },
+      {
+        "id": "c5-03",
+        "goal": "Return to the hollow gate and retrieve its leaf light by tracing the root pattern."
+      },
+      {
+        "id": "c5-04",
+        "goal": "Carry the river light from the ferry along the south trail. Refill it at the landing if it fades."
+      },
+      {
+        "id": "c5-05",
+        "goal": "Reflect the ridge lamps through the prism to recover the stone light."
+      },
+      {
+        "id": "c5-06",
+        "goal": "Set the mill brake at the marked beat to free the brass light."
+      },
+      {
+        "id": "c5-07",
+        "goal": "Follow the east loop to the abandoned camp. Find the fifth light beneath the canvas."
+      },
+      {
+        "id": "c5-08",
+        "goal": "Help the camp by sewing a 4 cloth shelter or building a 10 wood shelter."
+      },
+      {
+        "id": "c5-09",
+        "goal": "Light both forest approaches to the arch. They stay lit as a route home."
+      },
+      {
+        "id": "c5-10",
+        "goal": "Repair the bridge signal at each crossing so the town can answer the arch."
+      },
+      {
+        "id": "c5-11",
+        "goal": "Make 5 lantern frames from 10 wood and 5 scrap or stitch 5 shades from 5 cloth and 5 fiber."
+      },
+      {
+        "id": "c5-12",
+        "goal": "Set the five lights in their matching frames or shades at Clock Square."
+      },
+      {
+        "id": "c5-13",
+        "goal": "Test the beacon by defending the square for 120 seconds or routing the patrol into three decoy lanes."
+      },
+      {
+        "id": "c5-14",
+        "goal": "Carry the beacon to Hushwood with the five sockets lit. Activate the return marker before the fight."
+      }
+    ],
+    "chapter": 5,
+    "bossId": "boss-5",
+    "bossHpSolo": 1100
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "development": {
+    "name": "lantern-bend-development",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [],
+    "vars": {
+      "LB_ENVIRONMENT": "development",
+      "LB_SAVE_NAMESPACE": "lantern-bend/development"
+    },
+    "d1_databases": [{ "binding": "WORLD_DB", "database_name": "lantern-bend-development" }],
+    "secrets": { "required": ["LB_LOGIN_KEY", "LB_CODE_KEY"] }
+  },
+  "production": {
+    "name": "lantern-bend-production",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [],
+    "vars": {
+      "LB_ENVIRONMENT": "production",
+      "LB_SAVE_NAMESPACE": "lantern-bend/production"
+    },
+    "d1_databases": [{ "binding": "WORLD_DB", "database_name": "lantern-bend-production" }],
+    "secrets": { "required": ["LB_LOGIN_KEY", "LB_CODE_KEY"] }
+  }
+}

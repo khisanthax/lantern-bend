@@ -1,0 +1,30 @@
+# Account and world contract
+
+The owner requested continuity with an existing private system. This independent specification carries forward the approved behavior. No source, player records, provider clients, sessions, keys, account links or service dependencies cross the project boundary. The real-time room is a proposed extension.
+
+## Sign-in and recovery
+
+- Offer **Continue with Google**, **Managed Player Login** and recovery. Use a dedicated client per environment and exact allowed origins. Verify the signature, issuer, audience, expiry, recent issuance and one-time nonce on the server. Resolve the verified subject to one stable local identity and create its personal world exactly once. Never merge by email or alias.
+- Backup access is optional. Require explicit confirmation and fresh verification of the same subject bound to the session, purpose and a single-use three-minute challenge. Issue a high-entropy backup key once. Permit replacement or revocation with fresh verification. Without a configured key, recovery goes through the provider. No account claim through a friend or world code.
+- A specifically authorized manager assigns an approved alias and three private words. A new or cleared browser must also present a single-use setup pass valid up to 24 hours. The manager or an authenticated device can issue a replacement, invalidating the old pass. Returning browsers need the words and a secure device proof. Keep that proof separate from the session.
+- Temporary sessions last at most eight hours, remembered sessions up to 30 days and browser approvals up to one year. Sign-out, expiry, suspension and revocation preserve the player record. Replacing words revokes all old words, sessions, browser approvals and unused passes without resetting progress. Reserve retired verifiers against reuse.
+- Separate purpose-bound verifiers, session material and lookup keys. Keep recoverable share codes encrypted and bind ciphertext to owner and purpose. Use secure HttpOnly cookies, origin checks, one-time challenges, persistent rate limits, progressive cooldowns and generic errors. Never log secrets, codes, identities or saves.
+- No age prompt, inferred age, real name, contacts, public directory, chat, advertising or tracking. Google sign-in grants no manager role. Complete any required private notice and permission process before enrollment and separately before social sharing. Keep records outside Git.
+
+## Membership and authority
+
+One personal world and at most one active shared membership per account. Four shared seats include the owner. Keep last successful world, saved status, world switcher, menu and sign-out accessible independently.
+
+1. **Create World** assigns one owner. **Copy Code** shares a reusable private join code until disabled or rotated. Owners may view or regenerate it. Existing members retain access when joins close.
+2. **Join World** accepts a code, previews the name and seats, then commits only on confirmation. Recheck access and capacity in the same transaction, including competing claims on the final seat. Allow the owner to be offline.
+3. Friend codes have a different purpose. Require mutual acceptance. Friendship grants no admission. Support blocking, removal, leave and safe ownership transfer. Managed players start with only the assigned manager's world available. Hosting, other joins and friend features need separate grants.
+4. Recheck active account, manager grants, membership, world role and policy version at commit. Invalidate live access on revocation. Owners control property and approvals, builders manage shared structures, helpers use assigned spaces and personal items. Protect other members' belongings. Confirm shared spending and require owner approval above 20 gold for a non-owner. World rank conveys no account authority.
+5. Keep bag, skills, personal gold and equipped look per member per world. Share the clock, house funds, damage, chests and story. Keep account cosmetics separate from earned world furniture.
+
+## Real-time proposal and recovery
+
+Use an authenticated Worker with one authoritative room per active world, for example a SQLite-backed Durable Object with WebSockets. Keep the same simulation contract as local practice. D1 holds identities, grants, memberships and durable revisions. Select one writer for each record and avoid dual writes across uncoordinated stores. No room binding or hosted game is active yet.
+
+Assign a unique command ID and monotonic sequence. Allow one controller per account in a world. Serialize collisions, harvesting, placement, hits, rewards and sleep. Reject invalid actions. Atomically record the state change, receipt and revision conditional on the expected head. A retry returns its existing receipt. Reconnect with the last acknowledged sequence and a snapshot plus ordered tail. Remove stale voters and freeze empty worlds. Advance time once regardless of client count.
+
+Keep six confirmed rolling revisions plus a durable journal. Validate schema, checksum and ownership before restore. Preserve IDs and policy changes, test concurrent writers, restore into isolation and compare after a restart. Never roll back current permissions with an old gameplay snapshot. Confirm actual provider sign-in, device recovery and multiplayer only after separate live tests.

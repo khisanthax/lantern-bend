@@ -1,0 +1,24 @@
+# Cloudflare boundary
+
+Lantern Bend has a standalone Cloudflare account with a dedicated Workers subdomain and Workers Free. Both D1 databases are reserved for this game. No application is deployed. The [target definitions](targets.json) contain public names and binding declarations only.
+
+| Environment | Planned Worker | Existing D1 bound as WORLD_DB | Save prefix |
+| --- | --- | --- | --- |
+| Development | lantern-bend-development | lantern-bend-development | lantern-bend/development |
+| Production | lantern-bend-production | lantern-bend-production | lantern-bend/production |
+
+Each environment has its own Wrangler configuration, variables, secret values and D1 identifier. Automatic preview URLs, workers.dev routes and custom routes are disabled. A Worker name is a configuration choice until deployment. No entry point, deployment workflow or Google client is included.
+
+## Operator checks
+
+1. Use the private operator directory `~/.lantern-bend/infrastructure/`. Preserve the original account creation record and verified target together outside Git. Never source IDs from the current browser tab alone. The creation record holds the login and previous account IDs. The target pins the same login, new account, exact name, subdomain and distinct database IDs.
+2. `node infrastructure/check.mjs prepare development` creates a private Wrangler file exclusively on a configured machine. Repeat for `production` only with its verified pins. This never overwrites a file. There is no default target.
+3. `node infrastructure/check.mjs local development` and `node infrastructure/check.mjs local production` compare the full private files with the exact allowed definitions. Local success only checks configuration consistency.
+4. For API verification supply a dedicated user access credential through a protected process environment as `LANTERN_BEND_API_TOKEN`. Use `node infrastructure/check.mjs live development` or the explicit production equivalent. The credential needs user and membership visibility plus read access to the project Workers subdomain and D1 metadata. The check rejects wrong logins, incomplete membership lists, unexpected memberships for this name, conflicting account variables and mismatched resources. No default Wrangler profile is selected.
+5. Before **each** dashboard operation verify the login, full selected account ID against the private pin, name, environment and resource. Before **each** future automated operation perform the equivalent live checks in the same process, bind the exact account and resource and reject overrides. Never use a previous check as a deployment permit. A denied request stops the operation. Review the plan and costs before provisioning anything. This repository exposes no deploy command.
+
+## Secrets and hosting
+
+Keep independent random login and code keys per environment. Preserve protected backups outside Git. Do not put credentials in variables or echo them. The private setup uses Windows user protection for the initial local key copies. Insert keys into each respective Worker's secret store only when an authorized service exists. Never rotate verification keys during routine deployments. Document a recovery and re-encryption plan first.
+
+For hosted play, use a dedicated provider client, cookie scope, private origin and backups per environment. Establish access control before any remote preview. Check a disposable restore and role revocation before enabling persistent worlds. Add the real-time room binding and migration only with its tested service. See [Cloudflare environments](https://developers.cloudflare.com/workers/wrangler/environments/) and [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/).

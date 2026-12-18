@@ -1,0 +1,153 @@
+{
+  "grocery": {
+    "paysPlayerPerUnit": {
+      "berry": 1,
+      "herb": 2,
+      "tomato": 2,
+      "apple": 2
+    },
+    "chargesPlayerPerUnit": {
+      "flour": 2,
+      "sugar": 2,
+      "salt": 1,
+      "oil": 3,
+      "meal": 6,
+      "clean_water": 2
+    },
+    "featuredGold": {
+      "orchard_seed": 15,
+      "picnic_recipe": 18,
+      "spice_mix": 8
+    }
+  },
+  "cafe": {
+    "paysPlayerPerUnit": {
+      "bread": 4,
+      "jam": 7,
+      "pie": 12,
+      "soup": 8
+    },
+    "chargesPlayerPerUnit": {
+      "cup": 3,
+      "pot": 12,
+      "pan": 12,
+      "bowl": 5,
+      "stove": 35
+    },
+    "featuredGold": {
+      "kettle": 22,
+      "pie_recipe": 12,
+      "copper_pan": 24
+    }
+  },
+  "hardware": {
+    "paysPlayerPerUnit": {
+      "wood": 1,
+      "stone": 1,
+      "scrap": 2,
+      "axe": 4
+    },
+    "chargesPlayerPerUnit": {
+      "axe": 10,
+      "nails": 2,
+      "saw": 12,
+      "bucket": 6,
+      "workbench": 30,
+      "scrap": 5,
+      "pick": 10
+    },
+    "featuredGold": {
+      "tool_rack": 25,
+      "brass_saw": 30,
+      "tool_belt": 18
+    }
+  },
+  "garden": {
+    "paysPlayerPerUnit": {
+      "flower": 2,
+      "sapling": 3,
+      "compost": 1
+    },
+    "chargesPlayerPerUnit": {
+      "seed": 2,
+      "can": 8,
+      "trellis": 12,
+      "planter": 8
+    },
+    "featuredGold": {
+      "rare_rose": 20,
+      "wind_chime": 24,
+      "butterfly_bath": 28
+    }
+  },
+  "tailor": {
+    "paysPlayerPerUnit": {
+      "cloth": 2,
+      "hat": 6,
+      "scarf": 5
+    },
+    "chargesPlayerPerUnit": {
+      "thread": 2,
+      "dye": 3,
+      "cloth": 5,
+      "sewing_table": 30,
+      "camouflage_paint": 8
+    },
+    "featuredGold": {
+      "collection": "Wearable featured designs in collections.csv"
+    }
+  },
+  "furniture": {
+    "paysPlayerPerUnit": {
+      "chair": 6,
+      "table": 9,
+      "crate": 4
+    },
+    "chargesPlayerPerUnit": {
+      "bookcase": 24,
+      "cupboard": 20,
+      "locker": 25,
+      "sofa": 30
+    },
+    "featuredGold": {
+      "canopy_sofa": 40,
+      "loft_desk": 38,
+      "window_seat": 32
+    }
+  },
+  "decor": {
+    "paysPlayerPerUnit": {
+      "candle": 4,
+      "bouquet": 6,
+      "cushion": 7
+    },
+    "chargesPlayerPerUnit": {
+      "paint": 3,
+      "frame": 6
+    },
+    "featuredGold": {
+      "collection": "Furnishing featured designs in collections.csv"
+    }
+  },
+  "defense": {
+    "paysPlayerPerUnit": {
+      "bat": 5,
+      "slow_mat": 5,
+      "spring": 3,
+      "sling": 8
+    },
+    "chargesPlayerPerUnit": {
+      "bars": 25,
+      "bat": 12,
+      "slow_mat": 12,
+      "frost_pad": 26,
+      "spring": 6,
+      "forge": 40
+    },
+    "featuredGold": {
+      "alarm_bell": 24,
+      "frost_pattern": 28,
+      "glow_bat": 32
+    }
+  }
+}
