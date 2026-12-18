@@ -1,6 +1,6 @@
 # Playtesting
 
-Keep the [80-item reference](../reference/data/coverage.csv) unchanged. Record results separately by milestone. Start with [the family preview checks](milestone-a.md).
+Keep the [80-item reference](../reference/data/coverage.csv) unchanged. Record results separately by milestone. Start with [the local family preview checks](milestone-a.md) and [hosted checks](hosted-preview.md).
 
 For each run record the revision, setup, browser or device, viewport, inputs, expected behavior, observed outcome, failures, corrections and rerun. Label physical devices, emulators, synthetic identities and human observations separately. Keep raw captures, accounts, codes and saves private. Use only reviewed and redacted evidence in GitHub.
 

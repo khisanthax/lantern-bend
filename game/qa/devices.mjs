@@ -17,7 +17,7 @@ const opts = {
   headless: true,
   hasTouch: true,
   isMobile: tablet,
-  deviceScaleFactor: tablet ? 2 : 1,
+  deviceScaleFactor: tablet && !process.argv.includes("1x") ? 2 : 1,
   ...(tablet ? {} : { channel: target, args: ["--enable-unsafe-swiftshader"] }),
 }
 let c, p
