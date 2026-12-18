@@ -10,5 +10,6 @@ These decisions record the owner's setup requirements. Keep superseded entries a
 | 2026-12-18 | Reuse the approved private account, recovery and multiplayer methods. | Implement the [behavior](../architecture/accounts-and-worlds.md) independently with new data, origins and credentials. |
 | 2026-12-18 | Dedicate one free Cloudflare account to this game. | Keep development and production isolated, verify the account before each operation and protect all identifiers outside Git. |
 | 2026-12-18 | The owner authorized milestone A, scoped runtime asset exceptions, a Windows preview and a draft pull request. | Start at home with an isolated practice save and two looks on one simulation. Keep online identity and multiplayer for B. Leave merging and release to the owner. |
+| 2026-12-18 | The owner authorized a private, free, development-only hosted preview of A using Workers with Static Assets. Prefer email access where available. | Protect every asset before upload, disable alternate previews and preserve separate device saves and the launcher. Keep production and databases untouched. No merge or B work. See [implementation and limitations](../../infrastructure/preview/README.md). |
 
 The proposed implementation choices in [architecture](../architecture/README.md) can evolve within these constraints. Record product decisions here only after approval.

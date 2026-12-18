@@ -141,8 +141,20 @@ const g = new Game(s)
 let port = localSession(g)
 const sound = new Soundtrack()
 document.addEventListener("pointerdown", () => sound.unlock())
+document.addEventListener("pointerup", () => sound.unlock())
+document.addEventListener("touchend", () => sound.unlock(), { passive: true })
 document.addEventListener("keydown", () => sound.unlock())
-const view = new View(canvas, s, style === "Storybook" ? style : "Blocky")
+const view = (() => {
+  try {
+    return new View(canvas, s, style === "Storybook" ? style : "Blocky")
+  } catch (error) {
+    aside.hidden = false
+    aside.innerHTML =
+      "<h1>Lantern Bend</h1><p>This browser couldn't start the 3D view. Try closing other tabs and reloading, or open this address in a browser with WebGL 2 enabled. Your saves are untouched.</p><button>Try again</button>"
+    aside.querySelector("button")!.onclick = () => location.reload()
+    throw error
+  }
+})()
 view.reduced = localStorage.lbReduced === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches
 const keys = new Set<string>()
 function cmd(action: Action) {
@@ -811,6 +823,7 @@ canvas.onwheel = (e) => {
   zoom(Math.exp(e.deltaY * 0.0015))
 }
 window.onresize = () => view.resize()
+window.visualViewport?.addEventListener("resize", () => view.resize())
 window.onkeydown = (e) => {
   if (e.code === "Escape") {
     if (!recovery) {
@@ -834,11 +847,35 @@ let last = performance.now(),
   acc = 0,
   html = "",
   lastHUD = 0
-document.addEventListener("visibilitychange", () => {
+let graphicsPaused = false
+function suspend() {
+  keys.clear()
+  touches.clear()
+  pinch = false
+  sound.pause()
+  void save()
+}
+function resume() {
   last = performance.now()
-  if (document.hidden) save()
+  if (document.hidden || graphicsPaused) return
+  view.resize()
+  sound.resume()
+}
+document.addEventListener("visibilitychange", () => (document.hidden ? suspend() : resume()))
+window.addEventListener("pagehide", suspend)
+window.addEventListener("pageshow", resume)
+canvas.addEventListener("webglcontextlost", (event) => {
+  event.preventDefault()
+  graphicsPaused = true
+  suspend()
+  say("Restoring the picture…")
+  clearTimeout(timeout)
 })
-window.addEventListener("pagehide", () => save())
+canvas.addEventListener("webglcontextrestored", () => {
+  graphicsPaused = false
+  resume()
+  say("Welcome back!")
+})
 const quick = [
   ["look", "Look", "Shirt"],
   ["room", "Room", "Armchair"],
@@ -1020,7 +1057,12 @@ function update() {
   $("#labels").innerHTML = tags.join("")
 }
 function frame(t: number) {
-  const dt = Math.min(0.5, (t - last) / 1000)
+  if (document.hidden || graphicsPaused) {
+    last = t
+    requestAnimationFrame(frame)
+    return
+  }
+  const dt = Math.max(0, Math.min(0.5, (t - last) / 1000))
   last = t
   const down = (...a: string[]) => +a.some((key) => keys.has(key))
   const dx = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),

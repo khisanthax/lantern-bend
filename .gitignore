@@ -22,6 +22,7 @@ wrangler*.toml
 *.private.*
 target.json
 bootstrap.json
+private-preview.*.json
 *.pem
 *.key
 *.pfx

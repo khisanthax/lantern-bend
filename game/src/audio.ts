@@ -11,11 +11,21 @@ export class Soundtrack {
   get playing() {
     return this.music
   }
+  pause() {
+    clearInterval(this.loop)
+    this.loop = undefined
+    if (this.audio?.state === "running") void this.audio.suspend().catch(() => {})
+  }
+  resume() {
+    if (this.audio && !document.hidden) this.unlock()
+  }
   unlock() {
     if (this.quiet && !this.music) return
     try {
       this.audio ??= new AudioContext()
-      if (this.audio.state === "suspended") void this.audio.resume().catch(() => {})
+      // iOS can also report "interrupted" after switching apps or an audio interruption.
+      if (this.audio.state !== "running" && this.audio.state !== "closed")
+        void this.audio.resume().catch(() => {})
       if (this.music && !this.loop) {
         const melody = [
           0, 4, 7, 12, 9, 7, 4, 2, 0, 4, 7, 14, 12, 7, 4, 2, 5, 9, 12, 16, 14, 12, 9, 7, 2, 7, 11, 14, 12, 7,
