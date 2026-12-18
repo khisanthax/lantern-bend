@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-18 · Private development preview
+
+- Protected the development site and every static asset with a family code and a seven-day session. Added an operator check and an emergency shutdown command.
+- Adjusted rendering resolution on slower displays, accounted for safe areas and improved audio, background tab and WebGL recovery.
+- Added hosted desktop and tablet checks for controls, a full defense, browser restart and recovery from a damaged save. The launcher, save format and simulation are unchanged.
+
 ### 2026-12-18 · Local family preview
 
 - Added the Windows launcher, two local saves, autosave, recovery and export.

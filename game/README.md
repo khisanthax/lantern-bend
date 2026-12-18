@@ -1,6 +1,8 @@
 # Playing Lantern Bend
 
-Use the [Windows launcher](../README.md) and keep one game tab open. Play on the same browser profile and address each time. Your bedroom opens immediately. Tap the floor to walk, a chair to sit or the wardrobe to dress up. **Look** and **Room** let you take your time at home outside danger. Tap the palette to try another art style.
+Open the private link in a regular tab, enter the family code and choose **Play Lantern Bend**. On iPad, use Safari in landscape. On Windows, use Chrome or Edge. The site remembers access for seven days. Reentering the code does not reset your world.
+
+You can also use the [Windows launcher](../README.md). The launcher and website each keep their own worlds. Keep one game tab open. Play on the same browser profile and address each time. Your bedroom opens immediately. Tap the floor to walk, a chair to sit or the wardrobe to dress up. **Look** and **Room** let you take your time at home outside danger. Tap the palette to try another art style.
 
 ## A first defense
 
