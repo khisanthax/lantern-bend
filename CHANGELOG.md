@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-18 · Private player access
+
+- Added Google sign-in for approved accounts, managed player access with three words, setup passes, session and device controls, and backup recovery.
+- Separated each player's local worlds. An optional one-time copy retains existing browser progress.
+- Verified both sign-in methods on the live development site before retiring the family code. Removed both old bindings and confirmed prior family sessions no longer grant access. No multiplayer changes.
+
 ### 2026-12-18 · Private development preview
 
 - Protected the development site and every static asset with a family code and a seven-day session. Added an operator check and an emergency shutdown command.

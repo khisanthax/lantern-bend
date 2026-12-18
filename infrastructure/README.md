@@ -1,13 +1,15 @@
 # Cloudflare boundary
 
-Lantern Bend has a standalone Cloudflare account with a dedicated Workers subdomain and Workers Free. Both D1 databases are reserved for this game. One [private development preview](preview/README.md) is deployed without database bindings. Production remains undeployed. The [target definitions](targets.json) contain public names and binding declarations only.
+Lantern Bend has a standalone Cloudflare account with a dedicated Workers subdomain and Workers Free. Both D1 databases are reserved for this game. One [private development preview](preview/README.md) is deployed without D1 bindings. Production remains undeployed. The [target definitions](targets.json) contain public names and binding declarations only.
 
 | Environment | Worker target | Reserved D1 for future WORLD_DB | Save prefix |
 | --- | --- | --- | --- |
 | Development | lantern-bend-development | lantern-bend-development | lantern-bend/development |
 | Production | lantern-bend-production | lantern-bend-production | lantern-bend/production |
 
-Each environment has its own Wrangler configuration, variables, secret values and D1 identifier. The dormant Wrangler templates disable all routes and reserve database bindings. The development preview uses a narrower runtime with only the stable development hostname enabled. Do not deploy the templates over it. There is no automatic deployment or provider client.
+Each environment has its own Wrangler configuration, variables, secret values and D1 identifier. The dormant Wrangler templates disable all routes and reserve database bindings. The development preview uses a narrower runtime with only the stable development hostname enabled. Do not deploy the templates over it. There is no automatic deployment.
+
+The [live login service](login/README.md) uses a dedicated development Google client and a SQLite-backed Durable Object for authentication. Both live paths have passed verification. Keep the Worker in `players` mode. No database in the table above is used for authentication.
 
 ## Operator checks
 
@@ -27,4 +29,4 @@ On a different authorized machine first verify the original private pins indepen
 
 Keep independent random login and code keys per environment. Preserve protected backups outside Git. Do not put credentials in variables or echo them. The private setup uses Windows user protection for the initial local key copies. Insert keys into each respective Worker's secret store only when an authorized service exists. Never rotate verification keys during routine deployments. Document a recovery and re-encryption plan first.
 
-For future hosted player accounts, use a dedicated provider client, cookie scope, private origin and backups per environment. Establish access control before any remote preview. Check a disposable restore and role revocation before enabling persistent worlds. Add the real-time room binding and migration only with its tested service. See [Cloudflare environments](https://developers.cloudflare.com/workers/wrangler/environments/) and [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
+For hosted player accounts, use a dedicated provider client, cookie scope, private origin and backups per environment. Establish access control before any remote preview. Check a disposable restore and role revocation before enabling persistent worlds. Add the real-time room binding and migration only with its tested service. See [Cloudflare environments](https://developers.cloudflare.com/workers/wrangler/environments/) and [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/).

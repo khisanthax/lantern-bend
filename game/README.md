@@ -1,8 +1,10 @@
 # Playing Lantern Bend
 
-Open the private link in a regular tab, enter the family code and choose **Play Lantern Bend**. On iPad, use Safari in landscape. On Windows, use Chrome or Edge. The site remembers access for seven days. Reentering the code does not reset your world.
+Open the private link in a regular tab. On iPad, use Safari in landscape. On Windows, use Chrome or Edge. Choose **Continue with Google** for an approved Google account, or enter your three words. On a new browser, open **New browser? Enter a setup pass** and add the one-time pass from your manager. Choose **Play Lantern Bend**.
 
 You can also use the [Windows launcher](../README.md). The launcher and website each keep their own worlds. Keep one game tab open. Play on the same browser profile and address each time. Your bedroom opens immediately. Tap the floor to walk, a chair to sit or the wardrobe to dress up. **Look** and **Room** let you take your time at home outside danger. Tap the palette to try another art style.
+
+The [player sign-in guide](../infrastructure/login/README.md#player-guide) describes Google sign-in and three private words for managed players. If the browser offers to copy earlier worlds, accept only for the intended player. Only one player can copy them. Sign out from **Menu → Player account** before handing over a shared device.
 
 ## A first defense
 

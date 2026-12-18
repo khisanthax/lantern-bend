@@ -1,0 +1,284 @@
+// Offline browser fixture. Only the simulated test origin and a local stand-in for
+// the Google SDK are reachable. No production test path, secrets or family IDs.
+import { chromium, webkit } from "playwright"
+import { generateKeyPair, exportJWK, SignJWT } from "jose"
+import { createServer } from "node:https"
+import { execFileSync } from "node:child_process"
+import { convertV4MiniflareOptions, Miniflare, Response as LocalResponse } from "miniflare"
+import { existsSync } from "node:fs"
+import { readFileSync, mkdirSync } from "node:fs"
+import { join } from "node:path"
+import { randomBytes, createHmac } from "node:crypto"
+import { build } from "esbuild"
+import assert from "node:assert/strict"
+import { mac } from "../../infrastructure/login/identity.mjs"
+
+const { outputFiles } = await build({
+  entryPoints: ["infrastructure/login/worker.mjs"],
+  bundle: true,
+  format: "esm",
+  target: "es2022",
+  write: false,
+})
+const mode = process.argv.includes("webkit") ? "webkit" : "chromium"
+// Generate an ephemeral loopback certificate entirely in memory. Only the
+// disposable, outbound-blocked context below accepts this test certificate.
+const bin = join(process.env.ProgramFiles || "", "Git", "usr", "bin", "openssl.exe")
+const pem = execFileSync(
+  existsSync(bin) ? bin : "openssl",
+  [
+    "req",
+    "-x509",
+    "-newkey",
+    "rsa:2048",
+    "-nodes",
+    "-keyout",
+    "-",
+    "-out",
+    "-",
+    "-days",
+    "1",
+    "-subj",
+    "/CN=127.0.0.1",
+  ],
+  { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+)
+const server = createServer({ key: pem, cert: pem }, async (req, res) => {
+  try {
+    assert.equal(req.headers.host, host)
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const result = await mf.dispatchFetch(origin + req.url, {
+      method: req.method,
+      headers: req.headers,
+      body: chunks.length ? Buffer.concat(chunks) : undefined,
+      redirect: "manual",
+    })
+    const headers = Object.fromEntries(result.headers.entries())
+    const cookies = result.headers.getSetCookie()
+    if (cookies.length) headers["set-cookie"] = cookies
+    delete headers["content-length"]
+    delete headers["content-encoding"]
+    delete headers["transfer-encoding"]
+    if (result.status >= 400 && req.url !== "/") console.log("Response", req.url, result.status)
+    res.writeHead(result.status, headers)
+    res.end(Buffer.from(await result.arrayBuffer()))
+  } catch {
+    res.writeHead(500)
+    res.end()
+  }
+})
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok))
+const host = "127.0.0.1:" + server.address().port,
+  origin = "https://" + host
+const dual = process.argv.includes("verify")
+const gateKey = randomBytes(32)
+const oldCode = "Z".repeat(20)
+const client = "test-only",
+  key = randomBytes(32).toString("hex")
+const email = "test" + String.fromCharCode(64) + "example.invalid"
+const permit = await mac(key, "permit", email)
+const { privateKey, publicKey } = await generateKeyPair("RS256")
+const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "RS256", use: "sig" }
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: outputFiles[0].text,
+    compatibilityDate: "2026-01-01",
+    durableObjects: { PLAYERS: { className: "PlayerDirectory", useSQLite: true } },
+    bindings: {
+      LB_PREVIEW_HOST: host,
+      LB_ENVIRONMENT: "development",
+      LB_MODE: dual ? "verify" : "players",
+      LB_GATE_KEY: gateKey.toString("hex"),
+      LB_CODE_MAC: createHmac("sha256", gateKey)
+        .update("family/" + oldCode)
+        .digest("hex"),
+      LB_LOGIN_KEY: key,
+      LB_GOOGLE_CLIENT: client,
+      LB_APPROVALS: JSON.stringify({ [permit]: "manager" }),
+    },
+    outboundService: async (req) => {
+      assert.equal(req.url, "https://www.googleapis.com/oauth2/v3/certs")
+      return LocalResponse.json({ keys: [jwk] })
+    },
+    serviceBindings: {
+      ASSETS: async (r) => {
+        const file = new URL(r.url).pathname
+        if (!/^\/(index\.html|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
+          return new LocalResponse(null, { status: 404 })
+        const type = {
+          js: "application/javascript",
+          css: "text/css",
+          svg: "image/svg+xml",
+          html: "text/html",
+          woff: "font/woff",
+          woff2: "font/woff2",
+        }[file.split(".").pop()]
+        return new LocalResponse(readFileSync(join("game/dist", file)), { headers: { "Content-Type": type } })
+      },
+    },
+  }),
+)
+const errors = []
+let browser
+const sdk =
+  "window.google={accounts:{id:{initialize(c){this.c=c},renderButton(el){const btn=document.createElement('button');btn.textContent='Fixture Google';btn.onclick=async()=>this.c.callback({credential:await window.fixture(this.c.nonce)});el.append(btn)}}}}"
+async function newPlayer() {
+  const c = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 1024, height: 768 },
+    hasTouch: true,
+    isMobile: mode === "webkit",
+  })
+  await c.exposeFunction("fixture", async (nonce) =>
+    new SignJWT({ sub: "fixture", email, hd: "example.invalid", email_verified: true, nonce })
+      .setProtectedHeader({ alg: "RS256", kid: jwk.kid })
+      .setAudience(client)
+      .setIssuer("https://accounts.google.com")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey),
+  )
+  await c.route("**/*", async (route) => {
+    const r = route.request(),
+      url = new URL(r.url())
+    if (r.url() === "https://accounts.google.com/gsi/client")
+      return route.fulfill({ contentType: "text/javascript", body: sdk })
+    if (url.origin !== origin) return route.abort()
+    return route.continue()
+  })
+  const page = await c.newPage()
+  page.setDefaultTimeout(15000)
+  page.on("pageerror", (e) => errors.push(e.message.slice(0, 100)))
+  page.on("console", (e) => {
+    if (e.type() === "error" && /refused|policy/i.test(e.text()))
+      console.log("Browser security policy error", e.text().slice(0, 120))
+  })
+  await page.goto(origin + "/players")
+  return page
+}
+const click = async (p, text) => p.getByText(text, { exact: true }).click()
+const button = (p, cmd) => p.locator('[data-do="' + cmd + '"]:visible').first()
+const signed = async (p) => button(p, "look").waitFor()
+async function account(p) {
+  await button(p, "menu").click()
+  await button(p, "account").click()
+  await p.getByText("Sign out", { exact: true }).waitFor()
+}
+async function enter(p, words, pass) {
+  await p.locator('input[name="words"]').fill(words)
+  if (pass) {
+    await click(p, "New browser? Enter a setup pass")
+    await p.locator('input[name="pass"]').fill(pass)
+  }
+  await click(p, "Play Lantern Bend")
+  await signed(p)
+}
+try {
+  await mf.ready
+  browser =
+    mode === "webkit"
+      ? await webkit.launch()
+      : await chromium.launch({ args: ["--enable-unsafe-swiftshader"] })
+  const a = await newPlayer()
+  await a.getByText("Managed Player Login", { exact: true }).waitFor()
+  mkdirSync("evidence", { recursive: true })
+  await a.screenshot({ path: "evidence/player-login-" + mode + ".png" })
+  if (dual) {
+    await a.goto(origin + "/")
+    await a.locator("#code").fill(oldCode)
+    await a.getByRole("button", { name: "Play Lantern Bend" }).click()
+    await signed(a)
+    await button(a, "look").click()
+    await button(a, "cycle-top").click()
+    await button(a, "wear").click()
+    await button(a, "menu").click()
+    await button(a, "save").click()
+    await a.locator(".menu small").filter({ hasText: "Saved" }).waitFor()
+    await a.goto(origin + "/players")
+    a.once("dialog", async (dialog) => {
+      assert.match(dialog.message(), /earlier family preview/)
+      await dialog.accept()
+    })
+  }
+  await click(a, "Continue with Google")
+  await click(a, "Fixture Google")
+  await signed(a)
+  console.log(mode, "signed Google fixture reached game via local Worker")
+  await button(a, "look").click()
+  if (dual) {
+    assert.match(await button(a, "cycle-top").innerText(), /star/i)
+    console.log(mode, "original family sign-in and one-time import passed")
+  } else await button(a, "cycle-top").click()
+  await button(a, "wear").click()
+  await account(a)
+  await click(a, "Managed players")
+  await a.locator("form input[type=checkbox]").check()
+  const alias = await a.locator("select").inputValue()
+  await click(a, "Create managed player")
+  await a.locator("code").nth(1).waitFor()
+  const [words, pass] = await a.locator("code").allTextContents()
+  await click(a, "I’ve saved it")
+  const child = await newPlayer()
+  await enter(child, words, pass)
+  await account(child)
+  await click(child, "Sign out")
+  await enter(child, words)
+  console.log(mode, "managed setup and remembered browser passed")
+  await click(a, "Managed players")
+  await click(a, alias)
+  a.on("dialog", (d) => d.accept())
+  await click(a, "Replace words")
+  await a.locator("code").nth(1).waitFor()
+  const [updated, setup] = await a.locator("code").allTextContents()
+  assert.notEqual(updated, words)
+  await child.reload()
+  if (dual) await click(child, "Player sign-in")
+  await child.getByText("Managed Player Login", { exact: true }).waitFor()
+  await enter(child, updated, setup)
+  console.log(mode, "revoked old login and returned to managed profile")
+  await click(a, "I’ve saved it")
+  await click(a, "Sign out")
+  await enter(
+    a,
+    updated,
+    await (async () => {
+      await account(child)
+      child.once("dialog", (d) => d.accept())
+      await click(child, "New setup pass")
+      return child.locator("code").innerText()
+    })(),
+  )
+  await button(a, "look").click()
+  assert.doesNotMatch(await button(a, "cycle-top").innerText(), /star/i)
+  await button(a, "close").click()
+  await account(a)
+  await click(a, "Sign out")
+  await click(a, "Continue with Google")
+  await click(a, "Fixture Google")
+  await signed(a)
+  await button(a, "look").click()
+  assert.match(await button(a, "cycle-top").innerText(), /star/i)
+  console.log(mode, "shared browser kept both players separate")
+  await button(a, "close").click()
+  await account(a)
+  await click(a, "Google backup access")
+  await click(a, "Create backup key")
+  await click(a, "Fixture Google")
+  const recovery = await a.locator("code").innerText()
+  await click(a, "I’ve saved it")
+  await click(a, "Sign out")
+  await click(a, "Google backup key")
+  await a.locator("input[name=key]").fill(recovery)
+  await click(a, "Use backup key")
+  await signed(a)
+  await button(a, "look").click()
+  assert.match(await button(a, "cycle-top").innerText(), /star/i)
+  assert.deepEqual(errors, [])
+  console.log(mode, "fresh Google fixture and backup key recovered original account")
+} finally {
+  await browser?.close()
+  server.close()
+  await mf.dispose()
+}

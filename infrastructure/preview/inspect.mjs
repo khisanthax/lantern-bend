@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import assert from "node:assert/strict"
+import { inspectBindings } from "../login/rollout.mjs"
 import { profileToken } from "../profile.mjs"
 import { compareConfig, resolveTarget, verifyCloud } from "../targets.mjs"
 
@@ -22,7 +23,7 @@ async function run() {
     compareConfig(read("wrangler.development"), target)
     compareConfig(resolveTarget(env, read("target"), read("bootstrap")), target)
     assert(receipt.account === pin.account && receipt.name === name && receipt.host === host && receipt.etag)
-    assert(["game", "probe"].includes(receipt.stage))
+    assert(["game", "probe", "verify", "players"].includes(receipt.stage))
   }
   local()
   const token = profileToken()
@@ -55,20 +56,7 @@ async function run() {
     await scoped(path + "/subdomain", true)
   } else {
     const settings = await scoped(path + "/settings")
-    assert.deepEqual(settings.bindings.map((b) => b.type + "/" + b.name).sort(), [
-      "assets/ASSETS",
-      "plain_text/LB_ENVIRONMENT",
-      "plain_text/LB_PREVIEW_HOST",
-      "plain_text/LB_SAVE_NAMESPACE",
-      "secret_text/LB_CODE_MAC",
-      "secret_text/LB_GATE_KEY",
-    ])
-    const value = (k) => settings.bindings.find((b) => b.name === k).text
-    assert(
-      value("LB_ENVIRONMENT") === env &&
-        value("LB_PREVIEW_HOST") === host &&
-        value("LB_SAVE_NAMESPACE") === target.vars.LB_SAVE_NAMESPACE,
-    )
+    inspectBindings(settings, receipt.stage, host, target)
   }
   const route = await scoped(path + "/subdomain")
   assert(route.previews_enabled === false && typeof route.enabled === "boolean")

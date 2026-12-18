@@ -1,4 +1,4 @@
-// Opt-in operator QA only. Never send the code to an argument, an alternate origin or a redirect.
+// One approved disposable managed player and a fresh setup pass per browser. Never use a real player's login.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -16,21 +16,46 @@ export function previewOrigin() {
 export async function enterPreview(page) {
   const origin = previewOrigin()
   assert.equal(page.url(), origin)
-  await page.locator("#code").waitFor()
-  assert.equal(await page.locator("form").getAttribute("action"), "/enter")
+  await page.getByText("Managed Player Login", { exact: true }).waitFor()
   const ps =
-    "$ErrorActionPreference='Stop'; $file=Join-Path $HOME '.lantern-bend/infrastructure/family.development.dpapi'; $v=ConvertTo-SecureString (Get-Content -Raw -LiteralPath $file).Trim();[Console]::Write(([pscredential]::new('preview',$v)).GetNetworkCredential().Password)"
-  const input = execFileSync("pwsh.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
-    encoding: "utf8",
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim()
-  assert.equal(page.url(), origin)
-  await page
-    .locator("#code")
-    .fill(input)
-    .catch(() => {
-      throw Error("Access field not usable")
+    "$ErrorActionPreference='Stop'; $file=Join-Path $HOME '.lantern-bend/infrastructure/disposable-login.development.dpapi'; $v=ConvertTo-SecureString (Get-Content -Raw -LiteralPath $file).Trim();[Console]::Write(([pscredential]::new('qa',$v)).GetNetworkCredential().Password)"
+  let step = "loading the disposable player's protected settings"
+  try {
+    const test = JSON.parse(
+      execFileSync("pwsh.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
+        encoding: "utf8",
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      }),
+    )
+    assert(test.origin === origin && page.url() === origin && test.words && test.pass && test.alias)
+    step = "filling the managed player form"
+    const form = page.locator("form").filter({ hasText: "Managed Player Login" })
+    await form.locator('input[name="words"]').fill(test.words)
+    await form.getByText("New browser? Enter a setup pass", { exact: true }).click()
+    await form.locator('input[name="pass"]').fill(test.pass)
+    await form.getByRole("checkbox").check()
+    assert(page.url() === origin)
+    step = "submitting the one-time setup pass"
+    const [result] = await Promise.all([
+      page.waitForResponse((r) => r.url() === origin + "access/words"),
+      form.getByRole("button", { name: "Play Lantern Bend" }).click(),
+    ])
+    if (result.status() !== 200) {
+      step += " (HTTP " + result.status() + ")"
+      throw Error()
+    }
+    step = "loading the private game document"
+    await page.locator('meta[name="lb-player"]').waitFor({ state: "attached", timeout: 20000 })
+    step = "checking the signed-in test player"
+    const profile = await page.request.post(origin + "access/profile", {
+      data: {},
+      headers: { Origin: new URL(origin).origin },
+      maxRedirects: 0,
     })
-  await page.getByRole("button", { name: "Play Lantern Bend" }).click()
+    const info = await profile.json()
+    assert(info.managed && !info.manager && info.alias === test.alias)
+  } catch {
+    throw Error("Hosted QA stopped while " + step + ". Use one fresh pass per browser.")
+  }
 }

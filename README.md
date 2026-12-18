@@ -2,9 +2,11 @@
 
 A family-friendly cooperative survival game about making a home and defending a neighborhood. Hang moon lights, gather supplies in the woods and turn an upstairs bookcase into a kitchen barricade before dusk.
 
-**Milestone A is playable on the private development site and locally.** Families with the link and code can open the hosted game in a regular browser tab. Start with the [playing guide](game/README.md). The Windows launcher and the website keep separate saves. See [hosted checks](docs/playtesting/hosted-preview.md) and [operator instructions](infrastructure/preview/README.md).
+**Milestone A is playable on the private development site and locally.** Open the private link in a regular browser tab and use an approved Google account or a managed player login. Start with the [playing guide](game/README.md). The Windows launcher and the website keep separate saves. See [hosted checks](docs/playtesting/hosted-preview.md) and [operator instructions](infrastructure/preview/README.md).
 
 **Local play.** On Windows, extract the checkout, install Node.js 24 if needed and double-click **Play Lantern Bend.cmd**. Keep its window open. The first run installs pinned dependencies and builds the game. The browser opens at `http://127.0.0.1:4177/`. Elsewhere run `npm start` and open that address in a WebGL 2 browser.
+
+**Player access.** An approved manager can create a managed player in **Menu → Player account → Managed players**. New browsers need a one-time setup pass along with the three words. See the [sign-in guide](infrastructure/login/README.md#player-guide). The old family code has been retired.
 
 A new player wakes upstairs on Day 1. Choose **Try Night 3** for a separately saved four-minute preparation period and your first defense. **Look** and **Room** pause the clock while safe at home. Follow the prompts to carry the shelf downstairs, barricade the window, gather wood and make a slow mat. Use **Ready for dusk** to start early. See the [playing guide](game/README.md) and [roadmap](ROADMAP.md).
 
@@ -19,7 +21,7 @@ A new player wakes upstairs on Day 1. Choose **Try Night 3** for a separately sa
 
 ## Verify the checkout
 
-Use Node.js 24 and Git from the repository root. Run `npm ci`, `npm test` and `npm run build`. Run `node --test` alone for the dependency-free governance, asset and infrastructure checks. See the [browser checks](docs/playtesting/milestone-a.md). Playing locally needs no service account.
+Use Node.js 24 and Git from the repository root. Run `npm ci`, `npm test` and `npm run build`. Run `node --test` alone after installation for the governance, asset, infrastructure and login checks. See the [browser checks](docs/playtesting/milestone-a.md). Playing locally needs no service account.
 
 ## Ownership
 
