@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-18 · Local performance review
+
+- Reject taps with no legal destination nearby before searching the whole floor. Preserve reachable paths, solid interactions and the existing feedback.
+- Build exact-size mesh buffers and share walker geometry within each active group. Keep individual animation, picking and both visual styles.
+- Added [repeatable local measurements](docs/playtesting/performance.md), path and replay checks, and a local option for device recovery tests. No changes to hosted play, save data or the Windows launcher.
+
 ### 2026-12-18 · Private player access
 
 - Added Google sign-in for approved accounts, managed player access with three words, setup passes, session and device controls, and backup recovery.
