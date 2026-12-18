@@ -4,6 +4,8 @@ Keep the [80-item reference](../reference/data/coverage.csv) unchanged. Record r
 
 For each run record the revision, setup, browser or device, viewport, inputs, expected behavior, observed outcome, failures, corrections and rerun. Label physical devices, emulators, synthetic identities and human observations separately. Keep raw captures, accounts, codes and saves private. Use only reviewed and redacted evidence in GitHub.
 
+See the [login checks](login.md) for the controlled switch from the family gate to individual accounts.
+
 ## First checks
 
 - Walk around three occupied seats. Dress, decorate, carry the bookcase downstairs, craft a mat and protect the kitchen. Verify the player can still leave.
@@ -11,4 +13,4 @@ For each run record the revision, setup, browser or device, viewport, inputs, ex
 - Compare a seeded replay headlessly and in both looks. Swap during the wave, reload and compare canonical hashes. Remove one model and verify picking and collision still work.
 - Check keyboard, tablet landscape and phone touch layouts. Record frame rate and time to first outfit, decoration and defense. Distinguish measured times from design targets.
 
-For milestone B use separate signed-in clients and disposable accounts. Test revoked access, setup pass reuse, backup recovery, concurrent final-seat joins, owner absence, one contested item, reconnects and durable recovery after restart. See the [full acceptance checks](../reference/handoff.md#acceptance-checks).
+For milestone B use separate signed-in clients and disposable accounts. Retest account controls and check concurrent final-seat joins, owner absence, one contested item, reconnects and durable recovery after restart. See the [full acceptance checks](../reference/handoff.md#acceptance-checks).

@@ -9,6 +9,8 @@ Lantern Bend has a standalone Cloudflare account with a dedicated Workers subdom
 
 Each environment has its own Wrangler configuration, variables, secret values and D1 identifier. The dormant Wrangler templates disable all routes and reserve database bindings. The development preview uses a narrower runtime with only the stable development hostname enabled. Do not deploy the templates over it. There is no automatic deployment or provider client.
 
+The [pending login transition](login/README.md) uses a separate development identity directory. Keep the existing gate until both live login paths are verified. No database in the table above is used for authentication.
+
 ## Operator checks
 
 1. Use the private operator directory `~/.lantern-bend/infrastructure/`. Preserve the original account creation record and verified target together outside Git. Never source IDs from the current browser tab alone. The creation record holds the login and previous account IDs. The target pins the same login, new account, exact name, subdomain and distinct database IDs.

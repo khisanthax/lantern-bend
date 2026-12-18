@@ -4,6 +4,8 @@ Open the private link in a regular tab, enter the family code and choose **Play 
 
 You can also use the [Windows launcher](../README.md). The launcher and website each keep their own worlds. Keep one game tab open. Play on the same browser profile and address each time. Your bedroom opens immediately. Tap the floor to walk, a chair to sit or the wardrobe to dress up. **Look** and **Room** let you take your time at home outside danger. Tap the palette to try another art style.
 
+The [player sign-in guide](../infrastructure/login/README.md#player-guide) describes Google sign-in and three private words for managed players. This is being tested. The live family code remains active.
+
 ## A first defense
 
 1. Tap **Try Night 3**. This starts or resumes a separate practice world. To repeat the first attack choose **Menu → Restart Night 3** and confirm. Your Day 1 world stays separate.

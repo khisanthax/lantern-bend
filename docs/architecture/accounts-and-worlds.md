@@ -2,6 +2,8 @@
 
 The owner requested continuity with an existing private system. This independent specification carries forward the approved behavior. No source, player records, provider clients, sessions, keys, account links or service dependencies cross the project boundary. The real-time room is a proposed extension.
 
+The [player access implementation](../../infrastructure/login/README.md) brings sign-in and recovery forward. The hosted family preview still uses the shared gate until live verification. Browser worlds remain device-local. The directory contains authentication records only. World creation on a server, memberships and live rooms remain future work.
+
 ## Sign-in and recovery
 
 - Offer **Continue with Google**, **Managed Player Login** and recovery. Use a dedicated client per environment and exact allowed origins. Verify the signature, issuer, audience, expiry, recent issuance and one-time nonce on the server. Resolve the verified subject to one stable local identity and create its personal world exactly once. Never merge by email or alias.
@@ -23,7 +25,7 @@ One personal world and at most one active shared membership per account. Four sh
 
 ## Real-time proposal and recovery
 
-Use an authenticated Worker with one authoritative room per active world, for example a SQLite-backed Durable Object with WebSockets. Keep the same simulation contract as local practice. D1 holds identities, grants, memberships and durable revisions. Select one writer for each record and avoid dual writes across uncoordinated stores. No room binding or hosted game is active yet.
+Use an authenticated Worker with one authoritative room per active world, for example a SQLite-backed Durable Object with WebSockets. Keep the same simulation contract as local practice. D1 holds identities, grants, memberships and durable revisions. Select one writer for each record and avoid dual writes across uncoordinated stores. Only a solo game preview is hosted. No room binding is active.
 
 Assign a unique command ID and monotonic sequence. Allow one controller per account in a world. Serialize collisions, harvesting, placement, hits, rewards and sleep. Reject invalid actions. Atomically record the state change, receipt and revision conditional on the expected head. A retry returns its existing receipt. Reconnect with the last acknowledged sequence and a snapshot plus ordered tail. Remove stale voters and freeze empty worlds. Advance time once regardless of client count.
 

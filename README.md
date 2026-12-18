@@ -6,6 +6,8 @@ A family-friendly cooperative survival game about making a home and defending a 
 
 **Local play.** On Windows, extract the checkout, install Node.js 24 if needed and double-click **Play Lantern Bend.cmd**. Keep its window open. The first run installs pinned dependencies and builds the game. The browser opens at `http://127.0.0.1:4177/`. Elsewhere run `npm start` and open that address in a WebGL 2 browser.
 
+**Player login is under review.** See [Google and managed player access](infrastructure/login/README.md). The existing private family code stays active while live provider setup and both real login checks are pending.
+
 A new player wakes upstairs on Day 1. Choose **Try Night 3** for a separately saved four-minute preparation period and your first defense. **Look** and **Room** pause the clock while safe at home. Follow the prompts to carry the shelf downstairs, barricade the window, gather wood and make a slow mat. Use **Ready for dusk** to start early. See the [playing guide](game/README.md) and [roadmap](ROADMAP.md).
 
 | Start here | What it covers |
@@ -19,7 +21,7 @@ A new player wakes upstairs on Day 1. Choose **Try Night 3** for a separately sa
 
 ## Verify the checkout
 
-Use Node.js 24 and Git from the repository root. Run `npm ci`, `npm test` and `npm run build`. Run `node --test` alone for the dependency-free governance, asset and infrastructure checks. See the [browser checks](docs/playtesting/milestone-a.md). Playing locally needs no service account.
+Use Node.js 24 and Git from the repository root. Run `npm ci`, `npm test` and `npm run build`. Run `node --test` alone after installation for the governance, asset, infrastructure and login checks. See the [browser checks](docs/playtesting/milestone-a.md). Playing locally needs no service account.
 
 ## Ownership
 

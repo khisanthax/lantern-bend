@@ -20,6 +20,8 @@ Cloudflare Access was preferred. No approved family email list was available and
 
 ## Rollback
 
+Once a player directory is bound, use the [login rollback instructions](../login/README.md#rollback) for any replacement deployment. The guarded disable command still supports that stage.
+
 1. For a suspected leak or bad deployment, use the verified operator checkout and run `node infrastructure/preview/inspect.mjs disable development`. This checks the project and receipt, switches off the development hostname and version previews, then reads both flags back. Recheck with `node infrastructure/preview/inspect.mjs status development` and a fresh browser without cached credentials. Confirm the former game and asset URLs cannot serve content. Stop on a mismatch and reconcile the private receipt with the owner.
 2. Closing the route prevents new downloads once the change propagates. Already loaded tabs can continue to run. Leave browser saves, secret backups, the launcher and databases alone. If the code may have leaked, replace both the code and signing key before reopening to invalidate all previous sessions.
 3. The predecessor of this first game deployment was a protected test page. To return to it under rollback authorization, verify the exact reviewed Worker source and account and use the private operator's `revert` mode with the pinned receipt. Keep the route off during recovery. Reopening is a separate deliberate action. Verify the gate with inert files before allowing a reviewed build through it again. There is no database migration to undo.

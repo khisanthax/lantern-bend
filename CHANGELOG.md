@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-18 · Player access in review
+
+- Added Google sign-in for approved accounts, managed player access with three words, setup passes, session and device controls, and backup recovery.
+- Separated each player's local worlds. An optional one-time copy retains existing browser progress.
+- Added a development-only transition with tests for both sign-in methods. The original hosted family gate remains active pending real sign-in checks. No multiplayer changes.
+
 ### 2026-12-18 · Private development preview
 
 - Protected the development site and every static asset with a family code and a seven-day session. Added an operator check and an emergency shutdown command.
