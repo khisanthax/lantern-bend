@@ -1,0 +1,347 @@
+export function browser() {
+  const body = document.getElementById("body"),
+    error = document.getElementById("error")
+  let busy = false
+  const el = (tag, label, parent = body, attrs = {}) => {
+    const item = document.createElement(tag)
+    item.textContent = label
+    for (const [k, v] of Object.entries(attrs)) item.setAttribute(k, v)
+    parent.append(item)
+    return item
+  }
+  function clear() {
+    body.replaceChildren()
+    error.textContent = ""
+  }
+  function link(label, href, parent = body, primary = false) {
+    return el("a", label, parent, { href, class: primary ? "primary" : "" })
+  }
+  function action(label, callback, parent = body, primary = false) {
+    const b = el("button", label, parent, { type: "button", class: primary ? "primary" : "" })
+    b.onclick = () => run(callback)
+  }
+  function field(parent, label, name, placeholder, max = 90) {
+    const row = el("label", label, parent)
+    return el("input", "", row, {
+      name,
+      type: "password",
+      required: "",
+      placeholder,
+      autocorrect: "off",
+      autocapitalize: "none",
+      spellcheck: "false",
+      autocomplete: "off",
+      maxlength: max,
+    })
+  }
+  function checkbox(label, parent) {
+    const row = el("label", "", parent)
+    const box = el("input", "", row, { type: "checkbox" })
+    row.append(label)
+    return box
+  }
+  function section(label, parent = body) {
+    const box = el("details", "", parent)
+    el("summary", label, box)
+    return box
+  }
+  function submit(parent, label, fn) {
+    el("button", label, parent, { type: "submit", class: "primary" })
+    parent.onsubmit = (e) => {
+      e.preventDefault()
+      run(fn)
+    }
+  }
+  function show(message) {
+    error.textContent = message
+    error.scrollIntoView({ block: "nearest" })
+  }
+  async function run(fn) {
+    if (busy) return
+    busy = true
+    error.textContent = ""
+    document.querySelectorAll("button").forEach((b) => (b.disabled = true))
+    try {
+      await fn()
+    } catch (err) {
+      show(err.publicMessage || "We couldn't reach Lantern Bend. Please try again.")
+    } finally {
+      busy = false
+      document.querySelectorAll("button").forEach((b) => (b.disabled = false))
+    }
+  }
+  async function request(task, values = {}) {
+    const r = await fetch("/access/" + task, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values),
+      cache: "no-store",
+      redirect: "error",
+    })
+    if (!r.ok) {
+      const msg =
+        r.status === 429
+          ? "Too many tries. Please wait a few minutes."
+          : r.status === 409
+            ? "That name is in use. Choose another."
+            : r.status === 401
+              ? "Please sign in again."
+              : r.status === 403
+                ? "We couldn’t confirm access. Check your details or ask your manager."
+                : "Service unavailable. Try again shortly."
+      throw { publicMessage: msg }
+    }
+    return r.json()
+  }
+  function resetOtherTabs() {
+    try {
+      localStorage.setItem("lb-session-change", crypto.randomUUID())
+    } catch {}
+  }
+  function go(path) {
+    resetOtherTabs()
+    location.replace(path)
+  }
+  function showOnce(result) {
+    clear()
+    el("h2", "Save these privately")
+    el("p", "These details are shown only once. Keep them somewhere safe.")
+    if (result.words) {
+      el("strong", "Three private words")
+      el("code", result.words)
+    }
+    if (result.pass) {
+      el("strong", "Setup pass")
+      el("code", result.pass.match(/.{4}/g).join("-"))
+      el(
+        "p",
+        "Give the pass separately. It works once within 24 hours. A new pass replaces the previous unused one.",
+      )
+    }
+    if (result.key) {
+      el("strong", "Google backup key")
+      el("code", result.key.match(/.{4}/g).join("-"))
+    }
+    action("I’ve saved it", load, body, true)
+  }
+  async function google() {
+    const purpose = location.pathname.slice(1) === "google" ? "login" : location.pathname.slice(8)
+    clear()
+    el("h2", purpose === "login" ? "Continue with Google" : "Verify your Google account")
+    el(
+      "p",
+      purpose === "login"
+        ? "Use your approved Google account. Your worlds stay on this device."
+        : (purpose === "remove"
+            ? "Revoke your backup key. "
+            : "Create a backup key and replace any previous key. ") +
+            "Use the same Google account within three minutes.",
+    )
+    const remembered = purpose === "login" ? checkbox("Remember me for 30 days", body) : null
+    const container = el("div", "Loading Google sign-in…", body, { id: "provider" })
+    link("Back to player access", "/players")
+    const { client, nonce } = await request("start", { purpose, confirm: purpose !== "login" })
+    const sdk = el("script", "", document.head)
+    sdk.onload = () => {
+      container.replaceChildren()
+      const google = window.google.accounts.id
+      google.initialize({
+        client_id: client,
+        nonce,
+        auto_select: false,
+        context: "signin",
+        callback: (r) =>
+          run(async () => {
+            const result = await request("google", {
+              purpose,
+              confirm: purpose !== "login",
+              nonce,
+              credential: r.credential,
+              remember: !!remembered?.checked,
+            })
+            if (purpose === "login") go("/")
+            else if (result.key) showOnce(result)
+            else location.replace("/players")
+          }).then(() => {
+            if (error.textContent) container.replaceChildren(link("Restart verification", location.pathname))
+          }),
+      })
+      google.renderButton(container, {
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "pill",
+        width: Math.min(325, body.clientWidth - 8),
+      })
+    }
+    sdk.onerror = () => {
+      container.textContent = "Google sign-in could not load. Reopen in Safari, Chrome or Edge."
+    }
+    sdk.src = "https://accounts.google.com/gsi/client"
+  }
+  function login(info) {
+    if (info.google) link("Continue with Google", "/google", body, true)
+    const form = el("form", "", el("section", ""))
+    el("h2", "Managed Player Login", form)
+    const words = field(form, "Three private words", "words", "Word 1   Word 2   Word 3")
+    const box = section("New browser? Enter a setup pass", form)
+    el("p", "Ask your manager or use another signed-in device for a one-time setup pass.", box)
+    const pass = field(box, "Setup pass", "pass", "XXXX-XXXX-XXXX", 24)
+    pass.required = false
+    const remember = checkbox("Remember me for 30 days", form)
+    submit(form, "Play Lantern Bend", async () => {
+      await request("words", { words: words.value, pass: pass.value, remember: remember.checked })
+      go("/")
+    })
+    if (info.google) {
+      const recover = section("Google backup key")
+      const restore = el("form", "", recover)
+      const key = field(restore, "Private backup key", "key", "Your previously saved key")
+      const trust = checkbox("Remember me for 30 days", restore)
+      submit(restore, "Use backup key", async () => {
+        await request("backup", { key: key.value, remember: trust.checked })
+        go("/")
+      })
+      link("Recover with Google", "https://accounts.google.com/signin/recovery", recover)
+    }
+    el(
+      "p",
+      "Leave Remember me off on a shared device. Sign out from Menu → Player account when you finish.",
+      body,
+      { class: "subtle" },
+    )
+  }
+  function account(info) {
+    el("h2", info.alias || "Your account")
+    el("p", "Progress stays in this browser, separately for each player.")
+    link("Play Lantern Bend", "/", body, true)
+    const change = (task, id, label, parent, warning, details = false, handle) =>
+      action(
+        label,
+        async () => {
+          if (!confirm(warning)) return
+          const r = await request(task, { id, handle, confirm: true })
+          if (details) showOnce(r)
+          else await load()
+        },
+        parent,
+      )
+    const newPass = (id, parent) =>
+      change("pass", id, "New setup pass", parent, "Replace any unused setup pass?", true)
+    if (info.managed) newPass(info.id, body)
+    if (info.manager) {
+      const roster = section("Managed players")
+      el(
+        "p",
+        "Only add players you have permission to manage. Use a game name and keep each player’s words private.",
+        roster,
+      )
+      for (const p of info.children) {
+        const row = section(p.alias + (p.paused ? " · Paused" : ""), roster)
+        if (!p.paused) {
+          newPass(p.id, row)
+          change(
+            "replace",
+            p.id,
+            "Replace words",
+            row,
+            "Replace the words, sign out all devices and revoke previous passes? Progress stays on each device.",
+            true,
+          )
+          change(
+            "forget",
+            p.id,
+            "Forget all browsers",
+            row,
+            "Sign out this player everywhere and forget their browser approvals?",
+          )
+        }
+        change(
+          p.paused ? "resume" : "pause",
+          p.id,
+          p.paused ? "Resume access" : "Pause access",
+          row,
+          p.paused
+            ? "Restore access? Make a setup pass next."
+            : "Pause access and sign this player out everywhere?",
+        )
+      }
+      const add = el("form", "", el("section", "", roster))
+      const label = el("label", "New player name", add)
+      const names = el("select", "", label, { required: "" })
+      for (const alias of info.names) el("option", alias, names)
+      const ok = checkbox("I have permission to manage this player.", add)
+      ok.required = true
+      submit(add, "Create managed player", async () => {
+        const r = await request("create", { alias: names.value, confirm: ok.checked })
+        showOnce(r)
+      })
+    }
+    if (!info.managed) {
+      const backup = section("Google backup access")
+      el(
+        "p",
+        "A backup key gives access to this account. You’ll need to verify your Google account again to make a change.",
+        backup,
+      )
+      const choose = (mode) => {
+        if (
+          confirm(
+            mode === "remove"
+              ? "Revoke your backup key?"
+              : "Create a private backup key and invalidate any previous key?",
+          )
+        )
+          location.assign("/google/" + mode)
+      }
+      action(info.backup ? "Replace backup key" : "Create backup key", () => choose("replace"), backup)
+      if (info.backup) action("Revoke backup key", () => choose("remove"), backup)
+    }
+    const devices = section("Signed-in devices")
+    for (const d of info.devices) {
+      const here = info.handle === d.handle
+      el(
+        "p",
+        (here ? "This browser · " : "") + d.handle + " · " + new Date(d.issued * 1000).toLocaleString(),
+        devices,
+      )
+      if (!here)
+        change(
+          "disconnect",
+          undefined,
+          "Sign out " + d.handle,
+          devices,
+          "Sign this device out?",
+          false,
+          d.handle,
+        )
+    }
+    action(
+      "Sign out everywhere",
+      async () => {
+        if (!confirm("Revoke all sessions and remembered browser approvals?")) return
+        await request("signout-all")
+        go("/players")
+      },
+      devices,
+    )
+    action("Sign out", async () => {
+      await request("logout")
+      go("/players")
+    })
+  }
+  async function load() {
+    const info = await request("profile")
+    clear()
+    if (info.signed) account(info)
+    else login(info)
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) location.reload()
+  })
+  window.addEventListener("pagehide", clear)
+  window.addEventListener("storage", (event) => {
+    if (event.key === "lb-session-change") location.reload()
+  })
+  run(location.pathname.startsWith("/google") ? google : load)
+}
