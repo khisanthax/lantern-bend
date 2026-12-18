@@ -7,6 +7,7 @@ import fs from "node:fs"
 fs.mkdirSync("evidence", { recursive: true })
 fs.mkdirSync(".work", { recursive: true })
 const hosted = process.argv.includes("hosted")
+if (hosted && process.argv.includes("video")) throw Error("Keep player access out of recordings")
 const tablet = process.argv.includes("webkit")
 const desktop = process.argv.includes("chrome")
 const engine = tablet ? "tablet" : desktop ? "desktop" : "chromium"
@@ -135,7 +136,8 @@ try {
   log("Natural clock route passed")
 } finally {
   const p = context.pages()[0]
-  if (p) await p.screenshot({ path: "evidence/" + prefix + "last-run.jpg" }).catch(() => {})
+  if (p && (!hosted || (await p.locator("#hud").isVisible())))
+    await p.screenshot({ path: "evidence/" + prefix + "last-run.jpg" }).catch(() => {})
   await context.close()
   if (p?.video()) fs.writeFileSync(".work/real-video.txt", await p.video().path())
   await browser.close()

@@ -63,7 +63,9 @@ const save = async () => {
   await p.waitForTimeout(700)
 }
 const seconds = async () => {
-  const m = (await p.locator(".time small").innerText()).match(/(\d+):(\d+)/)
+  // The player guard hides the document while suspended. Read the paused clock without unhiding it.
+  const m = (await p.locator(".time small").textContent()).match(/(\d+):(\d+)/)
+  assert(m, "Missing game clock")
   return Number(m[1]) * 60 + Number(m[2])
 }
 async function sample(label) {
@@ -97,13 +99,16 @@ async function controls() {
       .map((b) => b.dataset.do),
   )
   assert.deepEqual(layout, [])
+  const id = await p.locator('meta[name="lb-player"]').getAttribute("content")
+  assert(/^[A-Z2-9]{26}$/.test(id))
+  const slot = id + ":normal"
   const exported = () =>
     p.evaluate(
-      async () =>
+      async (slot) =>
         new Promise((ok, no) => {
           const db = indexedDB.open("lantern-bend-v1")
           db.onsuccess = () => {
-            const read = db.result.transaction("worlds").objectStore("worlds").get("normal")
+            const read = db.result.transaction("worlds").objectStore("worlds").get(slot)
             read.onsuccess = () => {
               const w = read.result
               ok([w.p.x, w.p.z])
@@ -112,6 +117,7 @@ async function controls() {
             read.onerror = no
           }
         }),
+      slot,
     )
   await save()
   const old = await exported()
@@ -191,6 +197,7 @@ async function controls() {
       Object.defineProperty(document, "hidden", { configurable: true, value: true })
       document.dispatchEvent(new Event("visibilitychange"))
     })
+    assert(!(await button("look").isVisible()))
     const paused = await seconds()
     if (audioAvailable) await p.waitForFunction(() => window.musicContext.state === "suspended")
     await p.waitForTimeout(3000)
@@ -199,6 +206,7 @@ async function controls() {
       delete document.hidden
       document.dispatchEvent(new Event("visibilitychange"))
     })
+    await button("look").waitFor()
     if (audioAvailable) await p.waitForFunction(() => window.musicContext.state === "running")
     await p.waitForTimeout(2200)
     assert((await seconds()) < paused)
@@ -246,7 +254,8 @@ async function controls() {
   await tap("look")
   assert.match(await button("cycle-top").innerText(), /star/i)
   await tap("close")
-  console.log("Browser restart retained star sweater")
+  assert((await p.locator('meta[name="lb-player"]').getAttribute("content")) === id)
+  console.log("Browser restart retained player and star sweater")
   await save()
   await save()
   const favicon = await p.locator("link[rel=icon]").getAttribute("href")
@@ -254,12 +263,12 @@ async function controls() {
   await p.goto(origin + favicon.slice(1))
   // Corrupt only this disposable profile's current revision and require the UI to recover its backup.
   await p.evaluate(
-    () =>
+    (slot) =>
       new Promise((ok, no) => {
         const db = indexedDB.open("lantern-bend-v1")
         db.onsuccess = () => {
           const tx = db.result.transaction("worlds", "readwrite")
-          tx.objectStore("worlds").put({ invalid: true }, "normal")
+          tx.objectStore("worlds").put({ invalid: true }, slot)
           tx.oncomplete = () => {
             db.result.close()
             ok()
@@ -267,6 +276,7 @@ async function controls() {
           tx.onabort = no
         }
       }),
+    slot,
   )
   await p.goto(origin)
   await p.getByText("Save needs attention").waitFor()

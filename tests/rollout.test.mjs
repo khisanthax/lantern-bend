@@ -47,6 +47,13 @@ test("login rollout admits neither shared storage nor an unexpected Worker", () 
     assert.throws(() =>
       inspectBindings({ bindings: [...bindings, { type: "d1", name: "DB" }] }, stage, current.host, target),
     )
+    if (stage === "players") {
+      // Omitting a previously deployed secret may leave its binding in place.
+      for (const name of ["LB_GATE_KEY", "LB_CODE_MAC"]) {
+        const retained = [...bindings, { type: "secret_text", name }]
+        assert.throws(() => inspectBindings({ bindings: retained }, stage, current.host, target))
+      }
+    }
     if (stage !== "game") {
       bindings.find((b) => b.name === "PLAYERS").script_name = "external"
       assert.throws(() => inspectBindings({ bindings }, stage, current.host, target))
