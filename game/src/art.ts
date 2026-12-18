@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
-import { colors, skins, hairColors, type Item, type Look } from "./content"
+import { firstLook, colors, skins, hairColors, type Item, type Look } from "./content"
 export type Style = "Blocky" | "Storybook"
 const box = new THREE.BoxGeometry(),
   ball = new THREE.SphereGeometry(0.5, 8, 6),
@@ -26,9 +26,22 @@ export const oak = "#995136",
   gold = "#ffcc5c",
   teal = "#297e7b"
 export class Art {
-  v: number[] = []
-  n: number[] = []
-  c: number[] = []
+  // Count the triangles before allocating. The neighborhood alone needs almost a
+  // million values per attribute, so avoid growing and copying JS arrays per vertex.
+  private size = 0
+  private parts: {
+    g: THREE.BufferGeometry
+    color: string
+    x: number
+    y: number
+    z: number
+    w: number
+    h: number
+    d: number
+    rx: number
+    ry: number
+    rz: number
+  }[] = []
   soft: boolean
   constructor(public style: Style) {
     this.soft = style === "Storybook"
@@ -46,21 +59,42 @@ export class Art {
     ry = 0,
     rz = 0,
   ) {
-    const a = g.attributes.position,
-      b = g.attributes.normal,
-      k = new THREE.Color(c),
-      q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz))
-    const p = new THREE.Vector3()
-    for (let i = 0; i < (g.index?.count ?? a.count); i++) {
-      const j = g.index ? g.index.getX(i) : i
-      p.set(a.getX(j) * w, a.getY(j) * h, a.getZ(j) * d).applyQuaternion(q)
-      this.v.push(p.x + x, p.y + y, p.z + z)
-      p.set(b.getX(j) / w, b.getY(j) / h, b.getZ(j) / d)
-        .normalize()
-        .applyQuaternion(q)
-      this.n.push(p.x, p.y, p.z)
-      this.c.push(k.r, k.g, k.b)
+    this.parts.push({ g, color: c, x, y, z, w, h, d, rx, ry, rz })
+    this.size += 3 * (g.index?.count ?? g.attributes.position.count)
+  }
+  private geometry() {
+    const positions = new Float32Array(this.size)
+    const normals = new Float32Array(this.size)
+    const colors = new Float32Array(this.size)
+    const p = new THREE.Vector3(),
+      k = new THREE.Color(),
+      q = new THREE.Quaternion(),
+      euler = new THREE.Euler()
+    let index = 0
+    for (const { g, color, x, y, z, w, h, d, rx, ry, rz } of this.parts) {
+      const a = g.attributes.position,
+        b = g.attributes.normal
+      k.set(color)
+      q.setFromEuler(euler.set(rx, ry, rz))
+      for (let i = 0; i < (g.index?.count ?? a.count); i++) {
+        const j = g.index ? g.index.getX(i) : i
+        p.set(a.getX(j) * w, a.getY(j) * h, a.getZ(j) * d).applyQuaternion(q)
+        positions[index] = p.x + x
+        positions[index + 1] = p.y + y
+        positions[index + 2] = p.z + z
+        p.set(b.getX(j) / w, b.getY(j) / h, b.getZ(j) / d)
+          .normalize()
+          .applyQuaternion(q)
+          .toArray(normals, index)
+        k.toArray(colors, index)
+        index += 3
+      }
     }
+    const out = new THREE.BufferGeometry()
+    out.setAttribute("position", new THREE.BufferAttribute(positions, 3))
+    out.setAttribute("normal", new THREE.BufferAttribute(normals, 3))
+    out.setAttribute("color", new THREE.BufferAttribute(colors, 3))
+    return out
   }
   box = (
     c: string,
@@ -154,17 +188,11 @@ export class Art {
       }
   }
   mesh(outline = false) {
-    const g = new THREE.BufferGeometry()
-    for (const [id, src] of [
-      ["position", this.v],
-      ["normal", this.n],
-      ["color", this.c],
-    ] as const)
-      g.setAttribute(id, new THREE.Float32BufferAttribute(src, 3))
+    const g = this.geometry()
     const m = new THREE.Mesh(g, this.soft ? ink : flat)
     m.castShadow = true
     m.receiveShadow = true
-    if (this.soft && outline && this.v.length < 55000)
+    if (this.soft && outline && this.size < 55000)
       m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 38), edge))
     return m
   }
@@ -251,6 +279,26 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
   body.add(...joints)
   body.userData.joints = joints
   return body
+}
+// One immutable set of geometry per live group. Each walker gets its own
+// transform hierarchy and picking ID. Only this owner releases the shared buffers.
+export class WalkerModels {
+  private readonly template: THREE.Mesh
+  constructor(style: Style) {
+    this.template = avatar(style, firstLook, false, true)
+    // Object3D.clone serializes userData. Rebind joints to the cloned children instead.
+    this.template.userData = {}
+  }
+  create(id: string) {
+    const body = this.template.clone()
+    body.userData = { id, joints: body.children.filter((o) => o instanceof THREE.Mesh) }
+    return body
+  }
+  dispose() {
+    this.template.traverse((o) => {
+      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose()
+    })
+  }
 }
 export function gait(
   body: THREE.Mesh,

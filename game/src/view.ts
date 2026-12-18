@@ -1,7 +1,7 @@
 import { woodland } from "./woodland"
 import * as THREE from "three"
-import { avatar, model, gait, tool, type Style } from "./art"
-import { firstLook, label, pos, dist, day, type Point, type Look } from "./content"
+import { avatar, model, gait, tool, WalkerModels, type Style } from "./art"
+import { label, pos, dist, day, type Point, type Look } from "./content"
 import { get, home, type State } from "./sim"
 import { interior, exterior, landscape } from "./environment"
 function dispose(m: THREE.Object3D) {
@@ -26,6 +26,7 @@ export class View {
   renderer: THREE.WebGLRenderer
   items = new Map<string, THREE.Mesh>()
   actors = new Map<string, THREE.Mesh>()
+  private walkers?: WalkerModels
   border: THREE.Group
   lot: THREE.Mesh
   world: THREE.Mesh
@@ -167,8 +168,7 @@ export class View {
     dispose(this.lot)
     this.lot = landscape(style, s, true)
     this.scene.add(this.lot)
-    for (const o of [...this.floors, this.world, this.house, ...this.items.values(), ...this.actors.values()])
-      dispose(o)
+    for (const o of [...this.floors, this.world, this.house, ...this.items.values()]) dispose(o)
     if (this.carry) {
       dispose(this.carry)
       this.carry = null
@@ -181,12 +181,18 @@ export class View {
     this.actionTool = null
     this.style = style
     this.items.clear()
+    for (const actor of this.actors.values()) actor.removeFromParent()
     this.actors.clear()
+    this.releaseWalkers()
     this.key = ""
     this.world = env
     this.house = house
     this.floors = floors
     this.scene.add(env, house, ...floors)
+  }
+  private releaseWalkers() {
+    this.walkers?.dispose()
+    this.walkers = undefined
   }
   screen(p: Point, h = 0) {
     const v = new THREE.Vector3(p.x, h, p.z).project(this.camera)
@@ -355,14 +361,15 @@ export class View {
       }
     for (const [id, m] of this.actors)
       if (!s.units.some((u) => u.id === id)) {
-        dispose(m)
+        m.removeFromParent()
         this.actors.delete(id)
       }
+    if (!s.units.length && this.walkers) this.releaseWalkers()
     for (const u of s.units) {
       let m = this.actors.get(u.id)
       if (!m) {
-        m = avatar(this.style, firstLook, false, true)
-        m.userData.id = u.id
+        this.walkers ??= new WalkerModels(this.style)
+        m = this.walkers.create(u.id)
         this.actors.set(u.id, m)
         this.scene.add(m)
       }
