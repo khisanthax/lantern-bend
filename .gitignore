@@ -87,6 +87,7 @@ screenshots/
 evidence/
 .work/
 *.save.json
+Lantern-Bend-*.json
 *.save
 *.webmanifest.local
 *.heic
