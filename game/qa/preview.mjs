@@ -46,6 +46,18 @@ try {
     }, n)
     await p.waitForTimeout(420)
   }
+  assert.equal(await p.locator("#frame-rate").isVisible(), false)
+  await tap("menu")
+  await tap("fps")
+  await tap("close")
+  await p
+    .locator("#frame-rate")
+    .filter({ hasText: /FPS · p95/ })
+    .waitFor()
+  await tap("menu")
+  await tap("fps")
+  await tap("close")
+  assert.equal(await p.locator("#frame-rate").isVisible(), false)
   await tap("look")
   await tap("cycle-top")
   await tap("set-shirt-4")

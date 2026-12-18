@@ -736,3 +736,17 @@ aside {
     max-width: calc(100vw - 132px);
   }
 }
+
+#frame-rate {
+  position: fixed;
+  top: calc(var(--edge) + 84px);
+  right: var(--edge);
+  pointer-events: none;
+  z-index: 3;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #10232deb;
+  color: #fff2d5;
+  font: 700 13px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
