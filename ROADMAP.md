@@ -18,4 +18,4 @@ The owner controls sequencing and scope. The targets below describe acceptance c
 3. Run Day 1 and Try Night 3 in isolated slots using one clock and simulation. Verify attacks, damage, gold, respawn, sleep and dawn.
 4. Show both art styles on the same running save. Prove state parity headlessly, during a swap and after reload. Check desktop and touch layouts. Follow the [playtest guide](docs/playtesting/README.md).
 
-Before any hosted work, establish access scoped to this account, verify targets again and agree on private access controls. No public game endpoint is authorized. Future provider enrollment, live multiplayer and any production release require their own checks.
+The scoped operator login is verified. Before any hosted work verify targets again and agree on private access controls. No public game endpoint is authorized. Future provider enrollment, live multiplayer and any production release require their own checks.

@@ -13,6 +13,7 @@ function fixture() {
   const membership = { account: { id: pin.account, name: pin.name }, roles: ['Super Administrator'], status: 'accepted' }
   const replies = {
     user: { id: pin.user },
+    'accounts?per_page=50': [{ ...membership.account }],
     'memberships?per_page=50': [membership],
     ['accounts/' + pin.account + '/workers/subdomain']: { subdomain: pin.subdomain }
   }
@@ -80,15 +81,23 @@ test('live check repeats identity and membership before each scoped read', async
     const { pin, creation, read, calls } = fixture()
     await verifyCloud(env, pin, creation, read, {})
     assert.deepEqual(calls, [
-      'user', 'memberships?per_page=50', 'accounts/' + pin.account + '/workers/subdomain',
-      'user', 'memberships?per_page=50', 'accounts/' + pin.account + '/d1/database/' + pin.databases[env]
+      'user', 'accounts?per_page=50', 'memberships?per_page=50', 'accounts/' + pin.account + '/workers/subdomain',
+      'user', 'accounts?per_page=50', 'memberships?per_page=50', 'accounts/' + pin.account + '/d1/database/' + pin.databases[env]
     ])
   }
+})
+
+test('a credential spanning other accounts cannot reach any resources', async () => {
+  const x = fixture()
+  x.replies['accounts?per_page=50'].push({ id: x.creation.prior[0], name: 'Other' })
+  await assert.rejects(verifyCloud('production', x.pin, x.creation, x.read, {}))
+  assert.deepEqual(x.calls, ['user', 'accounts?per_page=50'])
 })
 
 test('invalid identity or membership blocks every scoped call', async () => {
   for (const change of [
     x => { x.replies.user.id = x.pin.account },
+    x => { x.replies['accounts?per_page=50'][0].id = x.creation.prior[0] },
     x => { x.membership.account.id = x.creation.prior[1] },
     x => { x.membership.status = 'pending' },
     x => { x.membership.roles = [] },

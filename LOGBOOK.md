@@ -14,3 +14,14 @@ Append entries in chronological order. Record observed outcomes separately from 
 
 - All 11 checks passed with Node.js 24 using `node --test`. Offline fixtures covered wrong accounts, revoked access, cross-environment bindings and unintended routes. Verified both private configurations against Wrangler 4.169.0's schema. Compared all seven reference data files byte for byte with their originals.
 - Scanned the working files with Gitleaks 8.30.1. No findings. Review the staged tree, metadata and history separately before publication.
+
+### Public repository verification
+
+- Confirmed owner administration, public visibility, main as default and no license. Cloned anonymously over HTTPS without a credential helper. Git integrity checks passed. All 28 files matched the reviewed checkout and all 11 initial tests passed in the clone.
+- Verified the original archive still matched all 14 extracted files. Preserved the CSV line endings. Checked the staged file list, project-only commit metadata, private identifier exclusions and public history. Gitleaks reported no findings.
+
+### Dedicated operator access
+
+- Resolved the initial CLI limitation with a separate configuration directory and a project-only Wrangler profile. The first login lacked the native Windows keyring dependency. Installed the pinned dependency in the isolated directory, repeated the same account selection and confirmed the stored login works. Verified the previous default login retained its original scope.
+- Added a rejection test for credentials spanning multiple accounts. All 12 checks passed with `node --test`. Ran `node infrastructure/check.mjs profile development` and `node infrastructure/check.mjs profile production` against the live account. Both verified one accessible account, the namespace and the expected D1 name and identifier. The Worker list was empty.
+- The foundation is ready for milestone A. No active setup blocker remains. Next work is the private local preview. Hosted identity, server secrets, room bindings, migrations, backup recovery testing and release approval remain future work. Reverting the verification helper has no cloud or save effect. Keep infrastructure in place.

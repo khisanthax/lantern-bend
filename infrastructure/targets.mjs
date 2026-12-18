@@ -50,6 +50,8 @@ export async function verifyCloud(env, pin, creation, read, ambient = process.en
   async function scopedRead(path) {
     const user = await read('user')
     requireMatch(user.id === pin.user)
+    const scope = await read('accounts?per_page=50')
+    requireMatch(scope.length === 1 && scope[0].id === pin.account && scope[0].name === pin.name)
     const memberships = await read('memberships?per_page=50')
     const named = memberships.filter(m => m.account?.name === pin.name)
     requireMatch(named.length === 1 && named[0].account.id === pin.account)
