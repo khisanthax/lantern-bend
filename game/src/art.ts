@@ -295,9 +295,7 @@ export class WalkerModels {
     return body
   }
   dispose() {
-    this.template.traverse((o) => {
-      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose()
-    })
+    releaseGeometry(this.template)
   }
 }
 export function gait(
@@ -328,6 +326,59 @@ export function tool(style: Style, axe: boolean) {
   }
   return a.mesh()
 }
+function treeSize(i: Item, day: number) {
+  const age = day - i.gone
+  return i.gone < 0 ? 1 : age >= 5 ? 0.62 : age >= 2 ? 0.29 : 0
+}
+function treeColor(id: string) {
+  const n = id.split("").reduce((v, c) => v + c.charCodeAt(0), 0)
+  return ["#e08b37", "#aa4b35", "#e7b43c", "#367969", "#699649", "#ce6738"][n % 6]
+}
+
+// Only these scenery variants are interchangeable. Keep private mesh transforms
+// for picking and occlusion. This cache is bounded and belongs to one style.
+export class Scenery {
+  private readonly templates = new Map<string, THREE.Mesh>()
+  private readonly shared = new WeakSet<THREE.Mesh>()
+  constructor(private readonly style: Style) {}
+  create(i: Item, day: number) {
+    let key: string
+    switch (i.kind) {
+      case "tree":
+        key = "tree:" + treeSize(i, day) + ":" + treeColor(i.id)
+        break
+      case "stone":
+      case "fiber":
+      case "berry":
+        key = i.kind
+        break
+      default:
+        return model(i, this.style, day)
+    }
+    let base = this.templates.get(key)
+    if (!base) {
+      base = model(i, this.style, day)
+      this.templates.set(key, base)
+    }
+    const copy = base.clone()
+    this.shared.add(copy)
+    return copy
+  }
+  remove(m: THREE.Mesh) {
+    m.removeFromParent()
+    if (!this.shared.has(m)) releaseGeometry(m)
+  }
+  dispose() {
+    for (const m of this.templates.values()) releaseGeometry(m)
+    this.templates.clear()
+  }
+}
+export function releaseGeometry(m: THREE.Object3D) {
+  m.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose()
+  })
+}
+
 export function model(i: Item, style: Style, day: number) {
   const a = new Art(style),
     b = a.box,
@@ -530,15 +581,13 @@ export function model(i: Item, style: Style, day: number) {
       }
       break
     case "tree": {
-      const age = day - i.gone,
-        size = i.gone < 0 ? 1 : age >= 5 ? 0.62 : age >= 2 ? 0.29 : 0
+      const size = treeSize(i, day)
       a.disc(dark, 0, 0.163, 0, 0.73, 0.33)
       a.disc(maple, 0, 0.34, 0, 0.61, 0.018)
       if (!size) break
       a.add(cone, w, 0, 1.29 * size, 0, 0.67 * size, 2.58 * size, 0.67 * size)
-      const n = i.id.split("").reduce((v, c) => v + c.charCodeAt(0), 0)
+      const c = treeColor(i.id)
       for (let j = 0; j < 3; j++) {
-        const c = ["#e08b37", "#aa4b35", "#e7b43c", "#367969", "#699649", "#ce6738"][n % 6]
         if (soft)
           a.add(
             twig,

@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as THREE from "three"
-import { gait, WalkerModels } from "../src/art"
+import { prop } from "../src/content"
+import { gait, WalkerModels, Scenery } from "../src/art"
 
 function parts(body: THREE.Mesh) {
   const list: (THREE.Mesh | THREE.LineSegments)[] = []
@@ -12,6 +13,28 @@ function parts(body: THREE.Mesh) {
 }
 
 for (const style of ["Blocky", "Storybook"] as const) {
+  test(`${style} scenery preserves tree colors, regrowth, occlusion and resource lifetime`, () => {
+    const pool = new Scenery(style)
+    const pine = prop("T1", "tree", 0, 0, 0)
+    const a = pool.create(pine, 3),
+      b = pool.create({ ...pine, id: "T7" }, 3)
+    assert.equal(a.geometry, b.geometry)
+    assert.notEqual(a.geometry, pool.create({ ...pine, id: "T2" }, 3).geometry)
+    const cut = { ...pine, gone: 3 }
+    const stump = pool.create(cut, 3)
+    assert.notEqual(stump.geometry, a.geometry)
+    assert.notEqual(pool.create(cut, 5).geometry, stump.geometry)
+    assert.notEqual(pool.create(cut, 8).geometry, pool.create(cut, 5).geometry)
+    a.scale.y = 0.26
+    assert.equal(b.scale.y, 1)
+    let count = 0
+    b.geometry.addEventListener("dispose", () => count++)
+    pool.remove(a)
+    pool.remove(b)
+    assert.equal(count, 0)
+    pool.dispose()
+    assert.equal(count, 1)
+  })
   test(`${style} walkers share buffers but keep their own poses and picking IDs`, () => {
     const models = new WalkerModels(style),
       a = models.create("a"),
