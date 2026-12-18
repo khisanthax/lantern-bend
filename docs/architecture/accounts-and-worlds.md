@@ -2,7 +2,7 @@
 
 The owner requested continuity with an existing private system. This independent specification carries forward the approved behavior. No source, player records, provider clients, sessions, keys, account links or service dependencies cross the project boundary. The real-time room is a proposed extension.
 
-The [player access implementation](../../infrastructure/login/README.md) brings sign-in and recovery forward. The hosted family preview still uses the shared gate until live verification. Browser worlds remain device-local. The directory contains authentication records only. World creation on a server, memberships and live rooms remain future work.
+The [player access implementation](../../infrastructure/login/README.md) brings sign-in and recovery forward. The development site now requires an individual account. The shared gate is retired. Browser worlds remain device-local. The directory contains authentication records only. World creation on a server, memberships and live rooms remain future work.
 
 ## Sign-in and recovery
 

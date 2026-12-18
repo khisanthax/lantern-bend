@@ -2,7 +2,9 @@
 
 Tested on Windows on 2026-12-18 from draft #1 at `ea25362`. The development gate is recorded in `7e0add5` and the browser changes in `d100345`. The hosted page used the production build in the **development** account environment. All browser tests used disposable worlds. The local launcher and existing family saves were left alone.
 
-## How to repeat
+## Repeating the run with player accounts
+
+The measurements below describe the original protected preview. The [login record](login.md) covers the current deployment. The commands now use an approved disposable managed player with a fresh setup pass per new profile. Old access codes cannot run these checks. The device test targets the disposable player's own local save and verifies that the same player returns after restart. Hosted recording is disabled to keep credentials out of media.
 
 Run the [local checks](milestone-a.md), then follow the [operator verification steps](../../infrastructure/preview/README.md). Hosted tests require the configured Windows operator profile with protected access material, Playwright WebKit and the installed Chrome and Edge channels. There is no arbitrary URL argument. Keep QA profiles, media and access details private.
 
