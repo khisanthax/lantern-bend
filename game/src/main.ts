@@ -52,7 +52,8 @@ import {
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
 import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
 import { View } from "./view"
-import { store } from "./store"
+import { importPreview, store } from "./store"
+import { guardPlayer, player, prefix } from "./player"
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!
 const hud = $("#hud"),
   aside = $("aside"),
@@ -130,9 +131,10 @@ let timeout = 0,
   rot = 0,
   ghost: Point | null = null
 toast.hidden = true
-let slot: Slot = localStorage.lbSlot === "practice" ? "practice" : "normal"
+let slot: Slot = localStorage[prefix + "lbSlot"] === "practice" ? "practice" : "normal"
 let s: State = fresh(slot)
 try {
+  if (player) await importPreview()
   s = (await store.load(slot)) || s
 } catch {
   recovery = true
@@ -202,7 +204,7 @@ async function switchWorld(to: Slot, reset = false) {
   try {
     const loaded = reset ? undefined : await store.load(to)
     slot = to
-    localStorage.lbSlot = slot
+    localStorage[prefix + "lbSlot"] = slot
     s = g.s = loaded || fresh(to)
     port = localSession(g)
     recovery = false
@@ -321,6 +323,7 @@ function renderPanel() {
       (slot === "practice"
         ? btn("retry", "Restart Night 3") + btn("return", "Return to personal world", "House")
         : "") +
+      (player ? btn("account", "Player account", "House") : "") +
       btn("save", "Save now", "Save") +
       btn("backup", "Recover previous save", "Undo2") +
       btn("export", "Export this world") +
@@ -335,7 +338,8 @@ function renderPanel() {
     html =
       "<h1>Save needs attention</h1><p>Your current save is untouched. Restore an earlier revision or import a local backup.</p>" +
       btn("backup", "Previous save") +
-      btn("import", "Import")
+      btn("import", "Import") +
+      (player ? btn("account", "Player account", "House") : "")
   if (panel === "look")
     html =
       heading("Wardrobe") +
@@ -579,6 +583,13 @@ function doAction(key: string) {
     case "retry":
       switchWorld("practice", true)
       break
+    case "account":
+      if (player)
+        void save().then(() => {
+          if (saving === "Saved" || recovery || confirm("Save failed. Leave the game anyway?"))
+            location.assign("/players")
+        })
+      break
     case "save":
       save().then(() => say(saving))
       close()
@@ -724,7 +735,7 @@ function restore(data?: State) {
     port = localSession(g)
     ghost = null
     recovery = false
-    localStorage.lbSlot = slot
+    localStorage[prefix + "lbSlot"] = slot
     close(false)
     if (s.paused) open("room")
     save()
@@ -1090,6 +1101,7 @@ function frame(t: number) {
   }
   requestAnimationFrame(frame)
 }
+guardPlayer(save)
 if (recovery) open("recovery")
 else if (s.paused) open("room")
 if (import.meta.env.DEV) Object.assign(window, { lb: { g, view, cmd, save } })

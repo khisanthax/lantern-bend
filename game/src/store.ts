@@ -1,10 +1,47 @@
 import { validate, type SaveStore, type Slot, type State } from "./sim"
+import { player, prefix } from "./player"
 const open = new Promise<IDBDatabase>((resolve, reject) => {
   const req = indexedDB.open("lantern-bend-v1", 1)
   req.onupgradeneeded = () => req.result.createObjectStore("worlds")
   req.onsuccess = () => resolve(req.result)
   req.onerror = () => reject(req.error)
 })
+// Existing unassigned local worlds remain intact. Copy only on confirmation and only
+// into empty slots. A second player cannot silently inherit another player's import.
+export async function importPreview() {
+  if (!player) return
+  const db = await open
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("worlds", "readwrite")
+    const table = tx.objectStore("worlds")
+    const marker = table.get("preview-claimed")
+    marker.onsuccess = () => {
+      if (marker.result) return
+      const checks = ["normal", "practice"].map((slot) => table.get(prefix + slot))
+      const original = ["normal", "practice"].map((slot) => table.get(slot))
+      const backups = ["normal", "practice"].map((slot) => table.get(slot + ":backup"))
+      backups[1].onsuccess = () => {
+        if (checks.some((r) => r.result !== undefined) || original.every((r) => r.result === undefined))
+          return
+        if (
+          !confirm(
+            "This browser has an earlier family preview. Copy its saved worlds to this player? Only one player can do this. Choose Cancel to start separately.",
+          )
+        )
+          return
+        const slots: Slot[] = ["normal", "practice"]
+        slots.forEach((slot, i) => {
+          if (original[i].result !== undefined) table.put(original[i].result, prefix + slot)
+          if (backups[i].result !== undefined) table.put(backups[i].result, prefix + slot + ":backup")
+        })
+        table.put(player, "preview-claimed")
+      }
+    }
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
 export const store: SaveStore = {
   async load(slot: Slot, previous = false) {
     const db = await open
@@ -12,7 +49,7 @@ export const store: SaveStore = {
       const req = db
         .transaction("worlds")
         .objectStore("worlds")
-        .get(slot + (previous ? ":backup" : ""))
+        .get(prefix + slot + (previous ? ":backup" : ""))
       req.onsuccess = () => {
         try {
           resolve(req.result === undefined ? undefined : validate(req.result, slot))
@@ -25,7 +62,7 @@ export const store: SaveStore = {
   },
   async save(state: State) {
     const value = structuredClone(state),
-      key = value.slot
+      key = prefix + value.slot
     const db = await open
     return new Promise<void>((resolve, reject) => {
       const tx = db.transaction("worlds", "readwrite"),
@@ -34,7 +71,7 @@ export const store: SaveStore = {
       old.onsuccess = () => {
         if (old.result)
           try {
-            table.put(validate(old.result, key), key + ":backup")
+            table.put(validate(old.result, value.slot), key + ":backup")
           } catch {
             /* retain last valid backup */
           }
