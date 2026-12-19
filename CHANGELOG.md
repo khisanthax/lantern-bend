@@ -2,9 +2,81 @@
 
 ## Unreleased
 
+### Milestone A consolidation candidate
+
+Keep Menu and Map mounted during saves. Verify attack input during the third touch and require a reviewed private package for the game build. No deployment or save change.
+
 ### 2026-12-19 · Development and QA
 
 Added mandatory evidence, independent review, correction and release checks with five reusable templates. No game or data changes.
+
+### 2026-12-19 · Minimal interface
+
+Shortened action labels, added illustrated inventory and crafting selection, compacted map and survival cues, and added shared placement validation. Account controls keep accessible labels and hide internal device handles. No world or session migration.
+
+### 2026-12-19 · Player names
+
+Added a noninteractive avatar badge and username menu with approved choices, session-bound updates, managed name protection and local launcher preferences. No save migration.
+
+### 2026-12-19 · Deployed to development
+
+Added town roads, a tracking map, discovered destinations, safe travel, renewable woodland resources and adaptive exploration and wave music. Keep previous saves readable in either direction.
+
+### 2026-12-19 · Private trial only
+
+- Added isolated street streaming and local traversal checks. The existing family site is unchanged.
+
+### 2026-12-18 · Family controls and display settings
+
+- Steer with the stick, orbit by dragging and use a separate Attack button. The selected bat, axe or cup appears in hand. A deliberate Strike glass action damages kitchen glass. Walkers visibly pound doors and windows. Broken door frames remain and repairs restore the panel.
+- Mix new outfit pieces, see why dressing is unavailable, track My Gold and House Gold, and resume or restart practice independently. Fixed a downstairs walker blocking upstairs outfit changes outside a wave.
+- Choose Automatic, Performance, Balanced or High Quality. Daylight Mode brightens night without changing the clock. Both preferences stay outside the world. [Family checks](docs/playtesting/family-controls.md) describe evidence and limits.
+
+- The development rollout passed provider and signed-out checks. Interactive hosted play and physical iPad acceptance remain open.
+
+### 2026-12-18 · Illustrated Milestone A preview
+
+- New profiles start in Storybook. Timber, patterned plaster, cloth, glass, warm light and cool shadows distinguish the elevated house from the misty street. Existing style choices still work.
+- Normal play opens 28% wider. The selected distance returns after temporary views. Near trees have branching trunks, turned roots and layered autumn foliage in both styles.
+- Walk onto a full-height staircase. Stop, reverse, change looks or reload with a bookcase in hand. Arrival at either end is part of normal movement. Clocks and attacks continue.
+- [Development deployment and rollback](docs/playtesting/illustrated-stairs.md). The same QR code opens the updated game. Sign-in, browser save keys and production remain unchanged.
+
+### 2026-12-18 · Milestone A Google player access
+
+- Added player sign-up by verified Google identity to the development site in players mode. Existing grants keep the same checks. New players cannot claim unassigned family worlds through the old browser import prompt.
+- Deployed the paired Worker and game assets to development. The updated sign-in pages and access controls passed live checks. Real-account sign-in and physical iPad verification remain open.
+
+### 2026-12-18 · Milestone A performance
+
+- Reduced long-route collision work and shared repeated scenery buffers while preserving independent objects and both art styles.
+- Smoothed automatic 3D quality changes. Added a local FPS and frame-time readout under Menu. Reused icons and skipped unchanged label updates.
+- Added [desktop and simulated tablet results](docs/playtesting/performance-deployment.md) and a player-login rollback procedure. Deployed the reviewed assets to private development. Signed-out checks passed. A new signed-in hosted playthrough and physical Safari acceptance are pending.
+
+### 2026-12-18 · Local performance review
+
+- Reject taps with no legal destination nearby before searching the whole floor. Preserve reachable paths, solid interactions and the existing feedback.
+- Build exact-size mesh buffers and share walker geometry within each active group. Keep individual animation, picking and both visual styles.
+- Added [repeatable local measurements](docs/playtesting/performance.md), path and replay checks, and a local option for device recovery tests. No changes to hosted play, save data or the Windows launcher.
+
+### 2026-12-18 · Private player access
+
+- Added Google sign-in for approved accounts, managed player access with three words, setup passes, session and device controls, and backup recovery.
+- Separated each player's local worlds. An optional one-time copy retains existing browser progress.
+- Verified both sign-in methods on the live development site before retiring the family code. Removed both old bindings and confirmed prior family sessions no longer grant access. No multiplayer changes.
+
+### 2026-12-18 · Private development preview
+
+- Protected the development site and every static asset with a family code and a seven-day session. Added an operator check and an emergency shutdown command.
+- Adjusted rendering resolution on slower displays, accounted for safe areas and improved audio, background tab and WebGL recovery.
+- Added hosted desktop and tablet checks for controls, a full defense, browser restart and recovery from a damaged save. The launcher, save format and simulation are unchanged.
+
+### 2026-12-18 · Local family preview
+
+- Added the Windows launcher, two local saves, autosave, recovery and export.
+- Furnished two floors, seven locked neighbors and the walkable woods. Added outfit changes, furniture moves, safe decorating, gathering, cooking, traps and defense.
+- Added Try Night 3 with the regular world clock, wave rewards and a route to Day 4.
+- Added Blocky and Storybook rendering, independent of the saved game. Included replay, placement, account boundary, asset and browser regression checks.
+- Kept game captures, generated builds, private references and provider configuration outside version control.
 
 ### 2026-12-18 · Project setup
 

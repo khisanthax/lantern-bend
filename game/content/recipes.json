@@ -1,0 +1,526 @@
+[
+  {
+    "id": "make_slow_mat",
+    "output": "slow_mat",
+    "quantity": 1,
+    "inputs": {
+      "wood": 2,
+      "fiber": 1
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "defense",
+    "minRank": 0
+  },
+  {
+    "id": "make_bat",
+    "output": "bat",
+    "quantity": 1,
+    "inputs": {
+      "wood": 3
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "smithing",
+    "minRank": 0
+  },
+  {
+    "id": "make_axe",
+    "output": "axe",
+    "quantity": 1,
+    "inputs": {
+      "wood": 2,
+      "stone": 2
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "smithing",
+    "minRank": 0
+  },
+  {
+    "id": "make_pick",
+    "output": "pick",
+    "quantity": 1,
+    "inputs": {
+      "wood": 2,
+      "stone": 3
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "smithing",
+    "minRank": 0
+  },
+  {
+    "id": "make_cup",
+    "output": "cup",
+    "quantity": 1,
+    "inputs": {
+      "wood": 1
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_bucket",
+    "output": "bucket",
+    "quantity": 1,
+    "inputs": {
+      "wood": 3,
+      "fiber": 1
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_workbench",
+    "output": "workbench",
+    "quantity": 1,
+    "inputs": {
+      "wood": 5,
+      "stone": 1
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_stove",
+    "output": "stove",
+    "quantity": 1,
+    "inputs": {
+      "stone": 5,
+      "scrap": 2
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_cupboard",
+    "output": "cupboard",
+    "quantity": 1,
+    "inputs": {
+      "wood": 5
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_sewing_table",
+    "output": "sewing_table",
+    "quantity": 1,
+    "inputs": {
+      "wood": 6,
+      "scrap": 2
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_forge",
+    "output": "forge",
+    "quantity": 1,
+    "inputs": {
+      "stone": 8,
+      "scrap": 3
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_clean_water",
+    "output": "clean_water",
+    "quantity": 1,
+    "inputs": {
+      "raw_water": 1
+    },
+    "station": "stove",
+    "seconds": 5,
+    "skill": "cooking",
+    "minRank": 0
+  },
+  {
+    "id": "make_meal",
+    "output": "meal",
+    "quantity": 1,
+    "inputs": {
+      "berry": 3,
+      "clean_water": 1
+    },
+    "station": "stove",
+    "seconds": 6,
+    "skill": "cooking",
+    "minRank": 0
+  },
+  {
+    "id": "make_jam",
+    "output": "jam",
+    "quantity": 1,
+    "inputs": {
+      "berry": 3,
+      "sugar": 1
+    },
+    "station": "stove",
+    "seconds": 7,
+    "skill": "cooking",
+    "minRank": 0
+  },
+  {
+    "id": "make_soup",
+    "output": "soup",
+    "quantity": 1,
+    "inputs": {
+      "tomato": 2,
+      "herb": 1,
+      "clean_water": 1
+    },
+    "station": "stove",
+    "seconds": 8,
+    "skill": "cooking",
+    "minRank": 0
+  },
+  {
+    "id": "make_bread",
+    "output": "bread",
+    "quantity": 1,
+    "inputs": {
+      "flour": 1,
+      "clean_water": 1
+    },
+    "station": "stove",
+    "seconds": 8,
+    "skill": "cooking",
+    "minRank": 0
+  },
+  {
+    "id": "make_pie",
+    "output": "pie",
+    "quantity": 1,
+    "inputs": {
+      "apple": 2,
+      "flour": 1,
+      "sugar": 1
+    },
+    "station": "stove",
+    "seconds": 10,
+    "skill": "cooking",
+    "minRank": 2
+  },
+  {
+    "id": "make_thread",
+    "output": "thread",
+    "quantity": 1,
+    "inputs": {
+      "fiber": 2
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "tailoring",
+    "minRank": 0
+  },
+  {
+    "id": "make_cloth",
+    "output": "cloth",
+    "quantity": 1,
+    "inputs": {
+      "fiber": 3
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "tailoring",
+    "minRank": 0
+  },
+  {
+    "id": "make_rope",
+    "output": "rope",
+    "quantity": 1,
+    "inputs": {
+      "fiber": 4
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_pennant",
+    "output": "pennant",
+    "quantity": 1,
+    "inputs": {
+      "cloth": 1
+    },
+    "station": "sewing_table",
+    "seconds": 4,
+    "skill": "tailoring",
+    "minRank": 0
+  },
+  {
+    "id": "make_scarf",
+    "output": "scarf",
+    "quantity": 1,
+    "inputs": {
+      "cloth": 1,
+      "thread": 1
+    },
+    "station": "sewing_table",
+    "seconds": 6,
+    "skill": "tailoring",
+    "minRank": 0
+  },
+  {
+    "id": "make_hat",
+    "output": "hat",
+    "quantity": 1,
+    "inputs": {
+      "cloth": 2,
+      "thread": 1
+    },
+    "station": "sewing_table",
+    "seconds": 6,
+    "skill": "tailoring",
+    "minRank": 1
+  },
+  {
+    "id": "make_cushion",
+    "output": "cushion",
+    "quantity": 1,
+    "inputs": {
+      "cloth": 2,
+      "fiber": 2
+    },
+    "station": "sewing_table",
+    "seconds": 5,
+    "skill": "tailoring",
+    "minRank": 0
+  },
+  {
+    "id": "make_chair",
+    "output": "chair",
+    "quantity": 1,
+    "inputs": {
+      "wood": 4
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_table",
+    "output": "table",
+    "quantity": 1,
+    "inputs": {
+      "wood": 6
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_crate",
+    "output": "crate",
+    "quantity": 1,
+    "inputs": {
+      "wood": 3
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_bookcase",
+    "output": "bookcase",
+    "quantity": 1,
+    "inputs": {
+      "wood": 6,
+      "nails": 1
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_lamp",
+    "output": "lamp",
+    "quantity": 1,
+    "inputs": {
+      "scrap": 1,
+      "resin": 1
+    },
+    "station": "workbench",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_candle",
+    "output": "candle",
+    "quantity": 1,
+    "inputs": {
+      "resin": 1,
+      "fiber": 1
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_bouquet",
+    "output": "bouquet",
+    "quantity": 1,
+    "inputs": {
+      "flower": 3
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "building",
+    "minRank": 0
+  },
+  {
+    "id": "make_noise_maker",
+    "output": "noise_maker",
+    "quantity": 1,
+    "inputs": {
+      "scrap": 1,
+      "fiber": 1
+    },
+    "station": "hands",
+    "seconds": 3,
+    "skill": "defense",
+    "minRank": 0
+  },
+  {
+    "id": "make_spring",
+    "output": "spring",
+    "quantity": 1,
+    "inputs": {
+      "scrap": 2
+    },
+    "station": "workbench",
+    "seconds": 4,
+    "skill": "smithing",
+    "minRank": 0
+  },
+  {
+    "id": "make_nails",
+    "output": "nails",
+    "quantity": 3,
+    "inputs": {
+      "scrap": 1
+    },
+    "station": "workbench",
+    "seconds": 4,
+    "skill": "smithing",
+    "minRank": 0
+  },
+  {
+    "id": "make_bars",
+    "output": "bars",
+    "quantity": 1,
+    "inputs": {
+      "scrap": 4,
+      "nails": 2
+    },
+    "station": "workbench",
+    "seconds": 6,
+    "skill": "defense",
+    "minRank": 1
+  },
+  {
+    "id": "make_sling",
+    "output": "sling",
+    "quantity": 1,
+    "inputs": {
+      "wood": 2,
+      "fiber": 2
+    },
+    "station": "workbench",
+    "seconds": 4,
+    "skill": "smithing",
+    "minRank": 0
+  },
+  {
+    "id": "make_mallet",
+    "output": "mallet",
+    "quantity": 1,
+    "inputs": {
+      "wood": 4,
+      "scrap": 3
+    },
+    "station": "forge",
+    "seconds": 7,
+    "skill": "smithing",
+    "minRank": 3
+  },
+  {
+    "id": "make_bumper",
+    "output": "bumper",
+    "quantity": 1,
+    "inputs": {
+      "wood": 3,
+      "spring": 1
+    },
+    "station": "workbench",
+    "seconds": 5,
+    "skill": "defense",
+    "minRank": 1
+  },
+  {
+    "id": "make_spring_pad",
+    "output": "spring_pad",
+    "quantity": 1,
+    "inputs": {
+      "wood": 3,
+      "spring": 2
+    },
+    "station": "workbench",
+    "seconds": 6,
+    "skill": "defense",
+    "minRank": 2
+  },
+  {
+    "id": "make_frost_pad",
+    "output": "frost_pad",
+    "quantity": 1,
+    "inputs": {
+      "stone": 3,
+      "clean_water": 2,
+      "spring": 1
+    },
+    "station": "workbench",
+    "seconds": 7,
+    "skill": "defense",
+    "minRank": 3
+  },
+  {
+    "id": "make_water_filter",
+    "output": "water_filter",
+    "quantity": 1,
+    "inputs": {
+      "stone": 4,
+      "cloth": 2,
+      "scrap": 1
+    },
+    "station": "workbench",
+    "seconds": 6,
+    "skill": "building",
+    "minRank": 0,
+    "requiresChapter": 2
+  }
+]

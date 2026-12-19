@@ -1,0 +1,118 @@
+import { streamPrefix } from "./district"
+// Schedule against the audio clock so slow render frames don't change the tempo.
+/* PRIVATE_SCORE */export class Soundtrack {
+  private audio?: AudioContext
+  private bus?: GainNode
+  private next = 0
+  private beat = 0
+  private wave = false
+  private readonly key: string
+  private music: boolean
+  constructor(
+    private readonly inWave: () => boolean,
+    prefix = "",
+  ) {
+    this.key = streamPrefix + prefix + "lbMusic"
+    this.music = (localStorage[this.key] ?? localStorage[streamPrefix + "lbMusic"]) !== "0"
+  }
+  private loop?: number
+  private quiet = localStorage[streamPrefix + "lbQuiet"] === "1"
+  get silent() {
+    return this.quiet
+  }
+  get playing() {
+    return this.music
+  }
+  pause() {
+    clearInterval(this.loop)
+    this.loop = undefined
+    if (this.audio?.state === "running") void this.audio.suspend().catch(() => {})
+  }
+  resume() {
+    if (this.audio && !document.hidden) this.unlock()
+  }
+  unlock() {
+    if (this.quiet && !this.music) return
+    try {
+      this.audio ??= new AudioContext()
+      // iOS can also report "interrupted" after switching apps or an audio interruption.
+      if (this.audio.state !== "running" && this.audio.state !== "closed")
+        void this.audio.resume().catch(() => {})
+      if (this.music && !this.loop) {
+        this.schedule()
+        this.loop = window.setInterval(() => this.schedule(), 80)
+      }
+    } catch {
+      /* Keep playing if the device blocks audio. */
+    }
+  }
+  private fade(seconds: number) {
+    if (!this.bus) return
+    const now = this.bus.context.currentTime
+    const bus = this.bus
+    if (bus.gain.cancelAndHoldAtTime) bus.gain.cancelAndHoldAtTime(now)
+    else bus.gain.cancelScheduledValues(now)
+    window.setTimeout(() => bus.disconnect(), seconds * 1000 + 100)
+    this.bus.gain.linearRampToValueAtTime(0, now + seconds)
+    this.bus = undefined
+  }
+  private schedule() {
+    const a = this.audio
+    if (!a || a.state !== "running" || document.hidden || !this.music) return
+    const now = a.currentTime
+    const wave = this.inWave()
+    if (!this.bus || wave !== this.wave) {
+      this.fade(wave ? 0.45 : 0.9)
+      this.bus = a.createGain()
+      this.bus.connect(a.destination)
+      this.bus.gain.setValueAtTime(0, now)
+      this.bus.gain.linearRampToValueAtTime(0.72, now + (wave ? 0.09 : 0.55))
+      this.wave = wave
+      this.beat = 0
+      this.next = now
+    }
+    this.next = Math.max(now, this.next)
+    while (this.next < now + 0.18) this.next += scoreStep(this.bus, this.next, this.beat++, wave)
+  }
+  private note(hz: number, level: number, length: number) {
+    const a = this.audio
+    if (!a || a.state !== "running") return
+    const o = a.createOscillator(),
+      v = a.createGain(),
+      t = a.currentTime
+    o.frequency.value = hz
+    o.type = "triangle"
+    v.gain.setValueAtTime(0, t)
+    v.gain.linearRampToValueAtTime(level, t + 0.009)
+    v.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    o.connect(v).connect(a.destination)
+    o.start()
+    o.stop(t + length + 0.01)
+  }
+  effect(text: string) {
+    if (this.quiet) return
+    if (/Crack|Glass shattered|window gave way/i.test(text)) {
+      this.note(1160, 0.06, 0.13)
+      this.note(1730, 0.104, 0.08)
+    } else if (/Knock|door gave way/i.test(text)) this.note(89, 0.135, 0.19)
+    else if (/Bonk|Chop|Swing|Ouch/.test(text)) this.note(157, 0.069, 0.16)
+    else if (/\+|ready|cozy|Placed|repaired|saved|barricad/i.test(text)) {
+      this.note(523, 0.055, 0.22)
+      this.note(784, 0.023, 0.41)
+    }
+  }
+  toggleMusic() {
+    this.music = !this.music
+    localStorage[this.key] = +this.music
+    if (!this.music) this.fade(0.05)
+    clearInterval(this.loop)
+    this.loop = undefined
+    this.unlock()
+  }
+  toggleSound() {
+    this.quiet = !this.quiet
+    localStorage[streamPrefix + "lbQuiet"] = +this.quiet
+    this.unlock()
+    this.effect("ready")
+  }
+}

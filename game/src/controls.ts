@@ -1,0 +1,92 @@
+import { pos, dist, type Point } from "./content"
+export const initialYaw = Math.PI / 4
+export const initialPitch = Math.atan(151.31 / Math.hypot(152, 152))
+export function movement(x: number, z: number, yaw: number) {
+  const c = Math.cos(yaw),
+    d = Math.sin(yaw)
+  const clean = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n)
+  return { x: clean(x * c + z * d), z: clean(z * c - x * d), pressure: Math.min(1, Math.hypot(x, z)) }
+}
+export function stickVector(x: number, z: number) {
+  const n = Math.hypot(x, z)
+  if (n <= 0.13) return pos(0, 0)
+  const k = Math.min(1, (n - 0.13) / 0.87) / n
+  return pos(x * k, z * k)
+}
+export function controls(
+  canvas: HTMLCanvasElement,
+  stick: HTMLElement,
+  zoom: (n: number) => void,
+  rotate: (x: number, y: number) => void,
+  tap: (e: PointerEvent, start: number) => void,
+) {
+  let id: number | undefined,
+    origin = pos(0, 0),
+    start = 0,
+    drag = false
+  const vector = pos(0, 0),
+    touches = new Map<number, Point>()
+  function resetStick() {
+    id = undefined
+    vector.x = vector.z = 0
+    stick.firstElementChild!.removeAttribute("style")
+  }
+  function steer(e: PointerEvent) {
+    if (e.pointerId !== id) return
+    const r = stick.getBoundingClientRect(),
+      radius = r.width * 0.34
+    Object.assign(
+      vector,
+      stickVector((e.clientX - r.left - r.width / 2) / radius, (e.clientY - r.top - r.height / 2) / radius),
+    )
+    ;(stick.firstElementChild as HTMLElement).style.transform =
+      "translate(" + vector.x * radius + "px," + vector.z * radius + "px)"
+  }
+  stick.onpointerdown = (e) => {
+    if (id !== undefined) return
+    id = e.pointerId
+    stick.setPointerCapture(id)
+    steer(e)
+  }
+  stick.onpointermove = steer
+  stick.onpointercancel =
+    stick.onlostpointercapture =
+    stick.onpointerup =
+      (e) => {
+        if (e.pointerId === id) resetStick()
+      }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId)
+    origin = pos(e.clientX, e.clientY)
+    touches.set(e.pointerId, origin)
+    start = performance.now()
+    drag = touches.size > 1
+  }
+  canvas.onpointermove = (e) => {
+    const old = touches.get(e.pointerId)
+    if (!old) return
+    const q = pos(e.clientX, e.clientY)
+    if (touches.size === 2) {
+      const other = [...touches.entries()].find(([id]) => id !== e.pointerId)![1]
+      zoom(Math.max(8, dist(old, other)) / Math.max(8, dist(q, other)))
+    } else if (touches.size === 1 && (drag || dist(q, origin) > 7)) {
+      drag = true
+      rotate((old.x - q.x) * 0.007, (q.z - old.z) * 0.004)
+    }
+    touches.set(e.pointerId, q)
+  }
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (touches.delete(e.pointerId)) drag = true
+  }
+  canvas.onpointerup = (e) => {
+    if (touches.delete(e.pointerId) && !drag && dist(origin, pos(e.clientX, e.clientY)) <= 7) tap(e, start)
+  }
+  function reset() {
+    resetStick()
+    touches.clear()
+    drag = false
+  }
+  window.addEventListener("blur", reset)
+  window.addEventListener("resize", reset)
+  return { vector, reset }
+}

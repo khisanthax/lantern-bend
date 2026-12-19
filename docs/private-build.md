@@ -1,0 +1,13 @@
+# Reproducing the Milestone A build
+
+The playable build requires owner-held dependencies. Never commit them, publish a complete checkout, attach the package to an issue or fetch it from an unverified source. Use an authorized local copy and a fresh checkout. Keep the private manifest and package in owner-controlled storage separate from Git.
+
+The package supplies 276 road tiles, the town index, the overview image and the score fragment. The loader inserts the fragment into the public audio template. Edit the tracked template for audio logic. Never commit the assembled module.
+
+1. Check the requested revision and its approved input receipt. Install Node 24. In the checkout run `node tools/prepare-private.mjs "<absolute path to the approved private package>"` before using the launcher or development server.
+2. The helper checks a SHA-256 pin, verifies a closed list of destinations and refuses links, path substitution and conflicting files. It makes no network calls. Missing or changed inputs require a verified matching package. Never bypass the check or reset a working tree. Identical inputs may be verified repeatedly.
+3. Run `npm ci`, `npm audit`, `npm test` and `npm run build`. Confirm a clean Git status. Compare every output path and byte against the private build receipt. Match the Worker independently with the authorized operator. Keep credentials and generated outputs outside public commits.
+4. Use disposable profiles for normal and isolated verification login tests in Chromium and WebKit. Exercise personal and practice worlds through upgrade, rollback and re-upgrade. Test controls, both looks, stairs, streaming, town travel, grove, music, labels and the full natural-clock defense. See [playtesting](playtesting/README.md).
+5. Record the exact tree, input digest, toolchain and paired assets privately. Repeat on a fresh checkout after integration. A source change alone does not authorize deployment. Read [release gates](DEVELOPMENT-AND-QA-STANDARDS.md) before any activation.
+
+For recovery keep the previous verified version with corresponding assets, operator receipts and immutable input package. Recheck each target and rollback through the approved operator only. Protect current sessions, ownership and newer saves. Never use a historical shared gate. Do not mark a candidate stable until the exact revision, release, data protection and acceptance evidence agree.

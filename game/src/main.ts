@@ -1,0 +1,1848 @@
+import town from "./town.json"
+import { atlas } from "./atlas"
+import { stops, forestContains, streaming, places, north, streamPrefix } from "./district"
+import "@fontsource/nunito/latin-800.css"
+import "@fontsource/nunito/latin-900.css"
+import "@fontsource/fraunces/latin-700.css"
+import "./style.css"
+import "./family.css"
+import { movement, controls, initialYaw, initialPitch } from "./controls"
+import { restriction, canReachGlass } from "./sim"
+import { Soundtrack } from "./audio"
+import { dispatch, localSession } from "./session"
+import { available, friendly, slots, recipeFor } from "./kitchen"
+import {
+  createElement,
+  Apple,
+  Flame,
+  Cherry,
+  Droplet,
+  TreePine,
+  Mountain,
+  Footprints as Walk,
+  Music2,
+  Volume2,
+  CookingPot,
+  Package,
+  Box,
+  Flower2,
+  GlassWater,
+  Shield,
+  Shirt,
+  Armchair,
+  Backpack,
+  Axe,
+  Hammer,
+  Swords,
+  Sun,
+  Moon,
+  Menu,
+  Map as MapIcon,
+  Plus,
+  Minus,
+  X,
+  Heart,
+  Zap,
+  ChevronRight,
+  House,
+  Palette,
+  RotateCw,
+  Lamp,
+  Coins,
+  Save,
+  Play,
+  Footprints,
+  Star,
+  Undo2,
+} from "lucide"
+import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
+import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
+import { FrameReadout } from "./quality"
+import { View, gameplaySpan, modes } from "./view"
+import { importPreview, store } from "./store"
+import { placeName, initName, displayName, editName } from "./username"
+import { guardPlayer, player, prefix } from "./player"
+const $ = (id: string) => document.querySelector<HTMLElement>(id)!
+const hud = $("#hud"),
+  aside = $("aside"),
+  canvas = document.querySelector("canvas")!,
+  toast = $("#toast")
+const icons = {
+  Apple,
+  Flame,
+  Cherry,
+  Droplet,
+  TreePine,
+  Mountain,
+  Walk,
+  Music2,
+  Volume2,
+  CookingPot,
+  Package,
+  Box,
+  Flower2,
+  GlassWater,
+  Shield,
+  Shirt,
+  Armchair,
+  Backpack,
+  Axe,
+  Hammer,
+  Swords,
+  Sun,
+  Moon,
+  Menu,
+  Map: MapIcon,
+  Plus,
+  Minus,
+  X,
+  Heart,
+  Zap,
+  ChevronRight,
+  House,
+  Palette,
+  RotateCw,
+  Lamp,
+  Coins,
+  Save,
+  Play,
+  Footprints,
+  Star,
+  Undo2,
+}
+type Icon = keyof typeof icons
+const iconMarkup: Partial<Record<Icon, string>> = {}
+const ico = (i: Icon) => (iconMarkup[i] ??= createElement(icons[i]).outerHTML)
+const labels = $("#labels")
+initName()
+let previousLabels = ""
+const meter = new FrameReadout()
+const readout = document.createElement("span")
+readout.id = "frame-rate"
+readout.hidden = true
+document.body.append(readout)
+import "./minimal.css"
+import { picture } from "./pictures"
+const actionWords: Record<string, string> = {
+  wear: "Wear",
+  move: "Move",
+  undo: "Undo",
+  backup: "Restore",
+  account: "Account",
+  room: "Room",
+  look: "Dress",
+  bed: "Sleep",
+  shelf: "Carry",
+  window: "Window",
+  back: "Yard",
+  front: "Entrance",
+  tree: "Chop",
+  fiber: "Fiber",
+  stone: "Stone",
+  berry: "Berries",
+  stream: "Fill",
+  cupboard: "Cupboard",
+  stove: "Cook",
+  bench: "Workbench",
+  floor: "Floor",
+  block: "District",
+  center: "Center",
+  craftMenu: "Craft",
+  mat: "Place",
+  map: "Map",
+  smash: "Break",
+  dusk: "Dusk",
+  carryOut: "Carry",
+  nearby: "Gather",
+  homeSoon: "Respawn",
+}
+const btn = (id: string, name: string, icon?: Icon, css = "", word?: string) => {
+  const text = word || actionWords[id] || name
+  return (
+    '<button type="button" class="' +
+    css +
+    '" data-do="' +
+    id +
+    '" aria-label="' +
+    name.replaceAll('"', "&quot;") +
+    '">' +
+    (icon ? ico(icon) : "") +
+    text +
+    "</button>"
+  )
+}
+const row = (caption: string, action: string) =>
+  '<div class="ui-row"><span>' + caption + "</span>" + action + "</div>"
+let chosen = "",
+  recipe = ""
+const square = (id: string, name: string, i: Icon) =>
+  '<button title="' + name + '" aria-label="' + name + '" data-do="' + id + '">' + ico(i) + "</button>"
+const clock = (ticks: number) => {
+  const n = Math.ceil(ticks / T)
+  return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0")
+}
+const shortAlerts: [string, string][] = [
+  ["Chopping requires", "Axe · Missing"],
+  ["Your bag is full", "Bag · Full"],
+  ["Move away from zombies", "⚠ Danger"],
+  ["Fast travel is locked", "⚠ Wave"],
+  ["Stand up, finish", "Busy"],
+  ["Keep the stairs", "Exit blocked"],
+  ["Leave a clear path", "Blocked · Move closer"],
+  ["Equip the bat", "Equip bat or axe"],
+  ["Put down the furniture", "Hands full"],
+  ["Glass shattered", "Broken!"],
+  ["Knock knock", "Incoming!"],
+  ["Slowed", "❄ 5s"],
+  ["Ouch!", "−6 ♥"],
+  ["ZOMBIE WAVE", "⚠ Wave"],
+  ["A ZOMBIE", "⚠ Nearby"],
+  ["GO INSIDE", "↳ Inside"],
+  ["Swing!", "↔ 2 m"],
+  ["Bring 1 wood", "Repair · Wood ×1"],
+  ["Tap a spot,", "Choose spot"],
+  ["Walk to another room", "Carry"],
+  ["Making ", "Crafting"],
+  ["Wild walkers", "⚠ Walkers"],
+  ["Yum!", "+25 ♥"],
+  ["Refreshing!", "+50 Water"],
+  ["No meals", "Stove → Meal"],
+  ["Fill your cup", "Stream → Stove"],
+  ["Finish crafting", "Crafting"],
+  ["Wait for the swing", "Cooldown"],
+  ["All cozy", "Seated"],
+  ["Home safe", "Shield · 10s"],
+]
+function brief(msg: string) {
+  if (msg.includes("+18 house gold")) return "Survived!"
+  if (msg.includes("discovered ·")) return msg.split(" ")[0] + " ✓"
+  if (msg.startsWith("Glass ") && msg.includes(" · Carry")) return msg.split(" ·")[0]
+  if (msg.startsWith("Bonk!")) return msg.slice(6)
+  return shortAlerts.find(([key]) => msg.startsWith(key))?.[1] ?? msg
+}
+const say = (msg: string) => {
+  if (!toast.hidden && toast.classList.contains("reason") && /^(Knock|Ouch)/.test(msg)) return
+  if (
+    msg.startsWith("+7 My Gold") ||
+    msg === "+10 House Gold" ||
+    msg.startsWith("Home in ") ||
+    msg.startsWith("Follow the arrow")
+  )
+    return
+  toast.classList.toggle("reason", msg.includes("\n") || msg.startsWith("GO INSIDE"))
+  toast.setAttribute("aria-label", msg)
+  toast.textContent = brief(msg)
+  toast.hidden = false
+  clearTimeout(timeout)
+  timeout = window.setTimeout(() => (toast.hidden = true), 3200)
+}
+let timeout = 0,
+  panel = "",
+  overview: number | null = null,
+  zoomBefore = gameplaySpan,
+  style = localStorage[streamPrefix + "lbStyle"],
+  tips = localStorage[streamPrefix + "lbTips"] !== "0",
+  running = false,
+  recovery = false,
+  saving = "Local",
+  elapsed = 0,
+  lastSave = 0,
+  rot = 0,
+  ghost: Point | null = null
+toast.hidden = true
+let slot: Slot = localStorage[streamPrefix + prefix + "lbSlot"] === "practice" ? "practice" : "normal"
+let s: State = fresh(slot)
+try {
+  if (player) await importPreview()
+  s = (await store.load(slot)) || s
+} catch {
+  recovery = true
+}
+let practiceExists = slot === "practice" || !!(await store.load("practice").catch(() => true))
+const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
+const g = new Game(s)
+let port = localSession(g)
+const sound = new Soundtrack(() => s.wave > 0, prefix)
+document.addEventListener("pointerdown", () => sound.unlock())
+document.addEventListener("pointerup", () => sound.unlock())
+document.addEventListener("touchend", () => sound.unlock(), { passive: true })
+document.addEventListener("keydown", () => sound.unlock())
+const view = (() => {
+  try {
+    return new View(canvas, s, style === "Blocky" ? style : "Storybook")
+  } catch (error) {
+    aside.hidden = false
+    aside.innerHTML =
+      "<h1>Lantern Bend</h1><p>This browser couldn't start the 3D view. Try closing other tabs and reloading, or open this address in a browser with WebGL 2 enabled. Your saves are untouched.</p><button>Retry</button>"
+    aside.querySelector("button")!.onclick = () => location.reload()
+    throw error
+  }
+})()
+view.reduced =
+  localStorage[streamPrefix + "lbReduced"] === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches
+view.mode = Math.max(0, modes.indexOf(localStorage[streamPrefix + prefix + "quality"]))
+view.resize()
+view.daylight = localStorage[streamPrefix + prefix + "daylight"] === "1"
+const keys = new Set<string>()
+function cmd(action: Action) {
+  dispatch(port, g, action)
+  events()
+}
+function followPlayer() {
+  if (overview !== null) view.zoom = overview
+  overview = null
+  view.focus = null
+}
+function use(id?: string) {
+  if (!id) return say("Regrowing")
+  followPlayer()
+  if (get(s, id)?.kind === "tree" && s.p.bag.axe && s.p.held !== "axe") cmd({ type: "hold", tool: "axe" })
+  if (id === "stream" && s.p.bag.cup) cmd({ type: "hold", tool: "cup" })
+  view.focus = null
+  cmd({ type: "use", id })
+}
+function events() {
+  for (const ev of g.events.splice(0)) {
+    if (ev.text) {
+      if (streaming && ev.text.includes("discovered") && ev.text.startsWith(stops[track]?.name ?? "—"))
+        track = -1
+      say(ev.text)
+      sound.effect(ev.text)
+      if (
+        ev.text.startsWith("Upstairs") ||
+        ev.text.startsWith("Downstairs") ||
+        ev.text.startsWith("Kitchen ·")
+      )
+        ghost = null
+    }
+    if (ev.panel) open(ev.panel)
+  }
+}
+async function save() {
+  if (recovery) return
+  try {
+    saving = "Saving"
+    await store.save(s)
+    saving = "Saved"
+    lastSave = performance.now()
+    return true
+  } catch {
+    saving = "Save failed"
+    say("Can't save here · Export from Menu")
+  }
+}
+async function switchWorld(to: Slot, reset = false) {
+  if (
+    reset &&
+    (slot !== "practice" ||
+      to !== "practice" ||
+      !confirm("Restart Night 3? Only practice will start over. Your Personal World stays safe."))
+  )
+    return
+  if (!(await save())) return
+  if (to === "practice") practiceExists = true
+  try {
+    const loaded = reset ? undefined : await store.load(to)
+    slot = to
+    localStorage[streamPrefix + prefix + "lbSlot"] = slot
+    track = -1
+    s = g.s = loaded || fresh(to)
+    port = localSession(g)
+    recovery = false
+    running = false
+    acc = 0
+    keys.clear()
+    view.focus = null
+    overview = null
+    view.zoom = gameplaySpan
+    view.init = true
+    ghost = null
+    close(false)
+    if (s.paused) open("room")
+    say(
+      slot === "practice"
+        ? loaded
+          ? "Night 3 practice · Welcome back"
+          : "Practice only · Bring the shelf downstairs"
+        : "Day " + s.day + " · Welcome home",
+    )
+    if (!loaded) await save()
+  } catch {
+    slot = to
+    recovery = true
+    open("recovery")
+  }
+}
+function close(resume = true) {
+  if (panel === "look") {
+    view.preview = null
+    view.focus = null
+    view.zoom = zoomBefore
+  }
+  panel = ""
+  aside.hidden = true
+  if (s.paused && resume) cmd({ type: "resume" })
+}
+const fields: Record<string, string[]> = {
+  accessory: ["None", "Berry bow", "Explorer cap", "Bear ears", "Flower crown"],
+  hair: ["Fringe", "Curls", "Long", "Buns"],
+  top: ["Cozy knit", "Star sweater", "Stripes"],
+  bottom: ["Jeans", "Shorts", "Skirt"],
+  shoe: ["Trainers", "Boots", "Sparkles"],
+}
+let pick = 1,
+  track = -1
+function open(name: string) {
+  if (streaming && name === "map") name = "town"
+  if (recovery) name = "recovery"
+  if (panel === "look" && name !== "look") close(false)
+  if (name === "look" || name === "room") followPlayer()
+  if (name === "look" || name === "room") {
+    const why = restriction(s, name === "look")
+    if (!s.paused && why) return say(why)
+    if (!s.paused) cmd({ type: "pause" })
+    if (!s.paused) return
+    if (name === "look" && panel !== "look") {
+      zoomBefore = view.zoom
+      view.zoom = innerWidth < 620 ? 5.5 : 4.55
+      view.preview = { ...s.p.look }
+      view.turn = 0
+      const p = get(s, s.p.seat) || s.p,
+        d = Math.min(1.34, (1.12 * 750) / innerHeight)
+      view.focus = innerWidth < 620 ? pos(p.x + 1.57, p.z + 1.57) : pos(p.x + d, p.z - d)
+    }
+  }
+  if (name !== panel) {
+    aside.scrollTop = 0
+    chosen = ""
+    recipe = ""
+  }
+  pad.reset()
+  panel = name
+  aside.hidden = false
+  keys.clear()
+  renderPanel()
+}
+const iconFor: Record<string, Icon> = {
+  resin: "Droplet",
+  cloth: "Shirt",
+  jam: "Cherry",
+  sugar: "Box",
+  table: "Armchair",
+  bat: "Swords",
+  axe: "Axe",
+  meal: "Apple",
+  berry: "Cherry",
+  stone: "Mountain",
+  wood: "TreePine",
+  fiber: "Flower2",
+  cup: "GlassWater",
+  clean_water: "Droplet",
+  raw_water: "GlassWater",
+  slow_mat: "Shield",
+  chair: "Armchair",
+}
+function renderPanel() {
+  const p = s.p,
+    l = view.preview || p.look
+  const choices = (field: keyof Look, title: string) => {
+    const value = fields[field][l[field] ?? 0]
+    return row(
+      title + " · " + value,
+      btn("cycle-" + field, "Next " + title + " · " + value, "ChevronRight", "", "Next"),
+    )
+  }
+  const swatches = (field: keyof Look, cs: string[]) =>
+    '<div class="swatches">' +
+    cs
+      .map(
+        (c, j) =>
+          '<button aria-label="' +
+          field +
+          " color " +
+          (j + 1) +
+          '" data-do="set-' +
+          field +
+          "-" +
+          j +
+          '" style="--c:' +
+          c +
+          '" class="' +
+          (j === l[field] ? "chosen" : "") +
+          '"></button>',
+      )
+      .join("") +
+    "</div>"
+  const heading = (title: string) =>
+    "<header><h1>" + title + "</h1>" + square("close", "Close", "X") + "</header>"
+  let html = ""
+  const itemIcon = (k: string) => picture(k, ico(iconFor[k] || "Package"))
+  const setting = (id: string, word: string, value: string, i?: Icon) =>
+    row(value, btn(id, word + " · " + value, i, "", word))
+  const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
+  if (panel === "username")
+    html = heading("Username") + '<section id="username-settings"></section>' + btn("menu", "Menu")
+  if (panel === "menu") {
+    const toggle = (on: boolean) => (on ? "On" : "Off")
+    html =
+      heading(slot === "practice" ? "Night 3 · Practice" : "Personal World") +
+      btn("close", "Continue", "Play", "primary") +
+      row("<span data-name-label></span>", btn("username", "Username", "Star")) +
+      (slot === "normal"
+        ? row(
+            "Night 3 · Practice",
+            btn("practice", practiceName(), "Moon", "", practiceExists ? "Resume" : "Try"),
+          )
+        : row("Night 3", btn("retry", "Restart Night 3", "Moon", "", "Restart")) +
+          row("Personal World", btn("return", "Return to personal world", "House", "", "Return"))) +
+      setting("quality", "Graphics", modes[view.mode], "Palette") +
+      setting("swap", "Art", view.style, "Palette") +
+      setting("light", "Daylight", toggle(view.daylight), "Sun") +
+      setting("quiet", "Sounds", toggle(!sound.silent), "Volume2") +
+      setting("music", "Music", toggle(sound.playing), "Music2") +
+      setting("tips", "Hints", toggle(tips), "Star") +
+      setting("fps", "Performance", toggle(!readout.hidden)) +
+      setting("reduced", "Motion", view.reduced ? "Reduced" : "Full") +
+      (player ? btn("account", "Account", "House") : "") +
+      '<div class="actions">' +
+      btn("save", "Save", "Save") +
+      btn("backup", "Restore previous save", "Undo2") +
+      btn("export", "Export") +
+      btn("import", "Import") +
+      "</div>" +
+      "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag · Look<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>"
+  }
+  if (panel === "recovery")
+    html =
+      "<h1>Save needs attention</h1><p>Your current save is untouched. Restore an earlier revision or import a local backup.</p>" +
+      btn("backup", "Previous save") +
+      btn("import", "Import") +
+      (player ? btn("account", "Player account", "House") : "")
+  if (panel === "look")
+    html =
+      heading("Wardrobe") +
+      "<p>Paused</p><strong>Skin tone</strong>" +
+      swatches("skin", skins) +
+      choices("hair", "Hair") +
+      swatches("dye", hairColors) +
+      choices("accessory", "Extra") +
+      choices("top", "Top") +
+      swatches("shirt", colors) +
+      choices("bottom", "Bottom") +
+      swatches("pants", colors) +
+      choices("shoe", "Shoes") +
+      swatches("feet", colors) +
+      "<strong>Mix &amp; match</strong><div class='extras'>" +
+      [
+        "Plaid jacket",
+        "Cuffed shorts",
+        "Rain boots",
+        "Twin braids",
+        "Round glasses",
+        "Mint scarf",
+        "Pine sweater",
+        "Sunset tee",
+        "Cargo pants",
+        "Silver high-tops",
+      ]
+        .map((name, j) =>
+          btn(
+            "detail-" + j,
+            name,
+            undefined,
+            (l.details ?? 0) & (1 << j) ? "primary" : "",
+            ["Plaid", "Cuffs", "Boots", "Braids", "Glasses", "Scarf", "Pine", "Sunset", "Cargo", "Hightops"][
+              j
+            ],
+          ),
+        )
+        .join("") +
+      "</div>" +
+      "<footer>" +
+      square("turn", "Turn preview", "RotateCw") +
+      btn("wear", "Wear it", "Star", "primary") +
+      "</footer>"
+  if (panel === "room")
+    html =
+      heading("My room") +
+      "<p>Paused</p>" +
+      ["moon", "stars", "lamp", "rug"]
+        .map((id) =>
+          row(
+            label[id],
+            btn(
+              "toggle-" + id,
+              (get(s, id).on ? "Hide " : "Add ") + label[id],
+              id === "moon" ? "Moon" : id === "lamp" ? "Lamp" : "Star",
+              "",
+              get(s, id).on ? "Hide" : "Add",
+            ),
+          ),
+        )
+        .join("") +
+      btn("move", "Move a piece", "Armchair") +
+      btn("undo", "Undo last edit", "Undo2") +
+      btn("close", "Done", "Play", "primary")
+  if (panel === "move")
+    html =
+      heading("Move a piece") +
+      s.items
+        .filter(
+          (i) =>
+            ["seat", "lamp", "rug", "bookcase", "chest", "desk", "table", "sofa", "board", "coffee"].includes(
+              i.kind,
+            ) &&
+            i.f === p.f &&
+            i.on,
+        )
+        .map((i) => {
+          const title = i.id.startsWith("bag")
+            ? ["Plum beanbag", "Honey beanbag", "Blue beanbag", "Rose beanbag"][Number(i.id.at(-1))]
+            : i.kind === "seat"
+              ? "Cushion"
+              : label[i.kind]
+          return row(
+            picture(i.kind, ico(i.kind === "lamp" ? "Lamp" : i.kind === "chest" ? "Package" : "Armchair")) +
+              title,
+            btn("move-" + i.id, "Move " + title, undefined, "", "Move"),
+          )
+        })
+        .join("")
+  if (panel === "bag") {
+    const id = chosen,
+      equipped = p.held ?? "bat"
+    const items = Object.entries(p.bag).filter(([, n]) => n > 0)
+    const facts: Record<string, string> = {
+      bat: "Attack",
+      axe: "Attack · Chop",
+      cup: "Stream",
+      slow_mat: "½ speed · 5s · 10 uses",
+      fiber: "Grove",
+      stone: "Grove",
+      berry: "Grove",
+      wood: "Tree",
+      resin: "Tree",
+      raw_water: "Stove",
+      clean_water: "Drink",
+      meal: "Eat",
+    }
+    html =
+      heading("Backpack") +
+      '<div class="counts">' +
+      ico("Backpack") +
+      slots(p.bag) +
+      "/16 " +
+      ico("Apple") +
+      Math.ceil(p.food) +
+      " " +
+      ico("Droplet") +
+      Math.ceil(p.water) +
+      "</div>" +
+      '<div class="tiles">' +
+      items
+        .map(
+          ([k, n]) =>
+            '<div class="tile" data-active="' +
+            (k === id) +
+            '"><button aria-pressed="' +
+            (k === id) +
+            '" aria-label="' +
+            friendly(k) +
+            " × " +
+            n +
+            (equipped === k ? " equipped" : "") +
+            '" data-do="item-' +
+            k +
+            '">' +
+            itemIcon(k) +
+            "</button><b>" +
+            n +
+            "</b>" +
+            (equipped === k ? "<i>✓</i>" : "") +
+            "</div>",
+        )
+        .join("") +
+      "</div>" +
+      (id && p.bag[id]
+        ? '<div class="focus-card">' +
+          itemIcon(id) +
+          "<strong>" +
+          friendly(id) +
+          "</strong>" +
+          (tool(id) && id !== "cup"
+            ? ico("Swords") + "12 · 2 m" + (equipped !== "cup" && equipped !== id ? " =" : "")
+            : "") +
+          (equipped === id
+            ? "✓ Equipped"
+            : tool(id)
+              ? btn("equip", "Equip", undefined, "primary")
+              : id === "meal"
+                ? ico("Heart") + "+25 " + ico("Apple") + "+45 " + btn("eat", "Eat")
+                : id === "clean_water"
+                  ? ico("Droplet") + "+50 " + btn("drink", "Drink")
+                  : id === "slow_mat"
+                    ? btn("mat", "Place")
+                    : ["chair", "table"].includes(id)
+                      ? btn("furnish-" + id, "Place")
+                      : btn("craftMenu", "Craft")) +
+          "<details><summary>Details</summary>" +
+          (facts[id] ||
+            available
+              .filter((r) => id in r.inputs)
+              .map((r) => friendly(r.output))
+              .join(" · ") ||
+            "Supplies") +
+          "</details></div>"
+        : "") +
+      '<div class="actions">' +
+      (!id || tool(id) || ["meal", "clean_water", "chair", "table", "slow_mat"].includes(id)
+        ? btn("craftMenu", "Craft", "Hammer")
+        : "") +
+      ico("TreePine") +
+      (p.bag.wood || 0) +
+      "/1" +
+      btn("repair", "Repair", "Hammer") +
+      "</div>"
+  }
+  if (panel === "storage") {
+    const stock = (items: Record<string, number>, way: string) =>
+      Object.entries(items)
+        .filter(([, n]) => n)
+        .map(([k, n]) =>
+          row(
+            itemIcon(k) + friendly(k) + " × " + n,
+            btn(way + "-" + k, way + " " + friendly(k), undefined, "", way === "take" ? "Take" : "Store"),
+          ),
+        )
+        .join("") || "—"
+    html = heading("Storage") + stock(s.storage, "take") + "<h2>Backpack</h2>" + stock(p.bag, "store")
+  }
+  if (["stove", "workbench", "craft"].includes(panel)) {
+    const station = panel === "craft" ? "hands" : panel,
+      list = available.filter((r) => r.station === station)
+    const active = list.find((r) => r.output === recipe) ?? list[0]
+    const enough = (r: typeof active) => Object.entries(r.inputs).every(([k, n]) => (p.bag[k] || 0) >= n)
+    html =
+      heading(station === "hands" ? "Craft" : station === "stove" ? "Stove" : "Workbench") +
+      '<div class="plans">' +
+      list
+        .map(
+          (r) =>
+            '<div class="plan" data-active="' +
+            (r === active) +
+            '">' +
+            itemIcon(r.output) +
+            "<strong>" +
+            friendly(r.output) +
+            "</strong><span>" +
+            r.seconds +
+            "s " +
+            (enough(r) ? "✓" : "−") +
+            "</span>" +
+            btn("plan-" + r.output, "Select " + friendly(r.output), undefined, "", "Select") +
+            "</div>",
+        )
+        .join("") +
+      "</div>" +
+      '<div class="ingredients">' +
+      Object.entries(active.inputs)
+        .map(
+          ([k, n]) =>
+            "<span>" + itemIcon(k) + friendly(k) + " <b>" + (p.bag[k] || 0) + "/" + n + "</b></span>",
+        )
+        .join("") +
+      "</div>" +
+      (!enough(active)
+        ? '<small class="source">' +
+          (station === "hands" ? (p.f ? "↓ Downstairs" : "↗ Grove") : "↗ Cupboard") +
+          "</small>"
+        : "") +
+      btn(
+        active.output === "slow_mat" ? "craft" : "make-" + active.output,
+        "Craft " + friendly(active.output),
+        "Hammer",
+        enough(active) ? "primary" : "",
+        "Craft",
+      ) +
+      (station === "hands"
+        ? row("Slow mat × " + (p.bag.slow_mat || 0), btn("mat", "Place mat", "Footprints")) +
+          '<div class="actions">' +
+          btn("tree", "Chop", "Axe") +
+          btn("fiber", "Fiber", "Flower2") +
+          "</div><details><summary>Details</summary>Slow mat · ½ speed · 5s · 10 uses</details>"
+        : btn("cupboard", "Cupboard", "Package"))
+  }
+  if (panel === "town") html = heading("Town map") + atlas(s, pick)
+  if (panel === "map" || panel === "nearby")
+    html =
+      heading("Bluebell Lane") +
+      btn("stairs", p.f ? "Downstairs" : "Upstairs", "House") +
+      (p.f
+        ? btn("bed", "Go to bed", "Moon") + btn("shelf", "Carry bookcase", "Armchair")
+        : btn("window", "Kitchen window", "Star") +
+          btn("back", "Back yard", "Sun") +
+          btn("front", "Front door") +
+          btn("tree", "Chop a tree", "Axe") +
+          btn("fiber", "Find fiber") +
+          btn("stone", "Gather stone", "Mountain") +
+          btn("berry", "Pick berries", "Cherry") +
+          btn("stream", "Fill your cup", "GlassWater") +
+          btn("cupboard", "Kitchen cupboard", "Package") +
+          btn("stove", "Cook at the stove", "CookingPot") +
+          btn("bench", "Workbench", "Hammer")) +
+      btn("floor", "View whole floor", "Map") +
+      btn("block", "View the block", "Map") +
+      btn("center", "Follow player", "Footprints")
+  if (panel === "nearby" && streaming && forestContains(p.x, p.z)) {
+    html =
+      heading("Forest") +
+      btn("tree", "Chop wood", "Axe") +
+      btn("fiber", "Collect fiber", "Flower2") +
+      btn("stone", "Gather stone", "Mountain") +
+      btn("berry", "Pick berries", "Cherry") +
+      btn("map", "Town map", "Map")
+  }
+  const scroll = aside.scrollTop
+  aside.innerHTML = html
+  if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
+  const labelNode = aside.querySelector("[data-name-label]")
+  if (labelNode) labelNode.textContent = displayName()
+  aside.dataset.panel = panel
+  aside.scrollTop = scroll
+}
+function nearest(kind?: string) {
+  let best: (typeof s.items)[number] | undefined
+  let nearest2 = Infinity
+  for (const item of s.items) {
+    if (item.f !== s.p.f || !item.on || item.id === s.carry || item.gone >= 0) continue
+    if (kind ? item.kind !== kind : ["rug", "moon", "stars", "locked"].includes(item.kind)) continue
+    const d = (item.x - s.p.x) ** 2 + (item.z - s.p.z) ** 2
+    if (d < nearest2) {
+      best = item
+      nearest2 = d
+    }
+  }
+  return best
+}
+function doAction(key: string) {
+  const p = s.p,
+    l = view.preview,
+    parts = key.split("-"),
+    field = parts[1] as keyof Look
+  if (parts[0] === "item") {
+    chosen = parts[1]
+    renderPanel()
+    return
+  }
+  if (parts[0] === "plan") {
+    recipe = parts[1]
+    renderPanel()
+    return
+  }
+  if (key === "equip" && ["bat", "axe", "cup"].includes(chosen)) {
+    cmd({ type: "hold", tool: chosen as "bat" | "axe" | "cup" })
+    renderPanel()
+    return
+  }
+  if (streaming && panel === "town") {
+    const j = Number(parts[1])
+    if (key === "nearby") {
+      open("nearby")
+      return
+    }
+    if (Number.isInteger(j) && stops[j]) {
+      if (parts[0] === "pin") {
+        pick = j
+        renderPanel()
+        return
+      }
+      if (parts[0] === "track") {
+        track = j
+        close()
+        followPlayer()
+        if (stops[j].name === "Forest" && !p.f && dist(p, stops[j]) < 85)
+          cmd({ type: "walk", to: pos(stops[j].x, stops[j].z) })
+        else say("Follow the arrow to " + stops[j].name)
+        return
+      }
+      if (parts[0] === "travel") {
+        close()
+        followPlayer()
+        track = -1
+        view.init = true
+        cmd({ type: "travel", name: stops[j].name as Extract<Action, { type: "travel" }>["name"] })
+        return
+      }
+    }
+  }
+  if (parts[0] === "make") {
+    close()
+    cmd({ type: "make", id: parts[1] })
+    return
+  }
+  if (parts[0] === "take" || parts[0] === "store") {
+    cmd({ type: "transfer", key: parts[1], take: parts[0] === "take" })
+    return
+  }
+  if (parts[0] === "furnish") {
+    close()
+    cmd({ type: "furnish", id: parts[1] as "chair" | "table" })
+    return
+  }
+  if (parts[0] === "detail" && l) {
+    const bit = 1 << Number(parts[1])
+    const group = bit & (1 | 64 | 128) ? 193 : bit & (2 | 256) ? 258 : bit & (4 | 512) ? 516 : bit
+    const prior = l.details ?? 0
+    l.details = (prior & ~group) | (prior & bit ? 0 : bit)
+    renderPanel()
+    return
+  }
+  if (parts[0] === "cycle" && l) {
+    l[field] = ((l[field] ?? 0) + 1) % fields[field].length
+    renderPanel()
+    return
+  }
+  if (parts[0] === "set" && l) {
+    l[field] = Number(parts[2])
+    renderPanel()
+    return
+  }
+  if (parts[0] === "toggle") {
+    cmd({ type: "toggle", id: field })
+    renderPanel()
+    return
+  }
+  if (parts[0] === "move" && field) {
+    cmd({ type: "carry", id: field })
+    if (s.carry) {
+      rot = get(s, s.carry).rot
+      ghost = null
+      close(false)
+      say("Tap a spot, rotate, then Place")
+    }
+    return
+  }
+  switch (key) {
+    case "bag":
+    case "room":
+    case "username":
+    case "menu":
+    case "look":
+    case "nearby":
+    case "map":
+    case "move":
+      open(key)
+      break
+    case "craftMenu":
+      open("craft")
+      break
+    case "close":
+      close()
+      break
+    case "carryOut":
+      close()
+      ghost = null
+      say("Walk to another room or use the stairs")
+      break
+    case "return":
+      switchWorld("normal")
+      break
+    case "quality":
+      view.mode = (view.mode + 1) % modes.length
+      localStorage[streamPrefix + prefix + "quality"] = modes[view.mode]
+      view.quality.reset()
+      view.resize()
+      renderPanel()
+      break
+    case "light":
+      view.daylight = !view.daylight
+      localStorage[streamPrefix + prefix + "daylight"] = view.daylight ? "1" : "0"
+      renderPanel()
+      break
+    case "practice":
+      switchWorld("practice")
+      break
+    case "retry":
+      switchWorld("practice", true)
+      break
+    case "account":
+      if (player)
+        void save().then(() => {
+          if (saving === "Saved" || recovery || confirm("Save failed. Leave the game anyway?"))
+            location.assign("/players")
+        })
+      break
+    case "save":
+      save().then(() => say(saving))
+      close()
+      break
+    case "export": {
+      const a = document.createElement("a")
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: "application/json" }))
+      a.download = "Lantern-Bend-" + slot + ".json"
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+      break
+    }
+    case "import":
+      $("#file").click()
+      break
+    case "backup":
+      store
+        .load(slot, true)
+        .then(restore)
+        .catch(() => say("Backup unavailable"))
+      break
+    case "wear":
+      if (l) {
+        cmd({ type: "equip", look: l })
+        close()
+        say("Outfit saved!")
+      }
+      break
+    case "turn":
+      view.turn += Math.PI / 2
+      break
+    case "undo":
+      cmd({ type: "undo" })
+      renderPanel()
+      break
+    case "quiet":
+      sound.toggleSound()
+      renderPanel()
+      break
+    case "music":
+      sound.toggleMusic()
+      renderPanel()
+      break
+    case "fps":
+      readout.hidden = !readout.hidden
+      meter.reset()
+      readout.textContent = "Measuring FPS…"
+      renderPanel()
+      break
+    case "tips":
+      tips = !tips
+      localStorage[streamPrefix + "lbTips"] = +tips
+      renderPanel()
+      break
+    case "run":
+      running = !running
+      say(running ? "Tap to run!" : "Back to walking")
+      break
+    case "reduced":
+      view.reduced = !view.reduced
+      localStorage[streamPrefix + "lbReduced"] = +view.reduced
+      renderPanel()
+      break
+    case "swap":
+      view.swap(s)
+      localStorage[streamPrefix + "lbStyle"] = view.style
+      say(view.style)
+      if (panel) renderPanel()
+      break
+    case "plus":
+      zoom(0.78)
+      break
+    case "minus":
+      zoom(1.28)
+      break
+    case "center":
+    case "block":
+    case "floor":
+      close()
+      if (key === "center") {
+        followPlayer()
+        break
+      }
+      overview ??= view.zoom
+      view.focus = key === "floor" ? pos(0, 0) : null
+      view.zoom = key === "block" ? 123 : 24
+      break
+    case "halt":
+    case "ascend":
+    case "descend":
+      close()
+      cmd({ type: "climb", direction: key === "halt" ? 0 : key === "ascend" ? 1 : -1 })
+      break
+    case "stairs":
+      if (streaming && !p.f && dist(p, pos(0, 0)) > 100) {
+        open("map")
+        pick = 0
+        renderPanel()
+        break
+      }
+      ghost = null
+      close()
+      use(p.f ? "stairs-up" : "stairs-down")
+      break
+    case "stove":
+    case "stream":
+    case "bench":
+    case "cupboard":
+    case "bed":
+    case "window":
+    case "shelf":
+    case "front":
+    case "back":
+      close()
+      use(key)
+      break
+    case "stone":
+    case "berry":
+    case "tree":
+    case "fiber":
+      close()
+      if (p.f) {
+        say("↓ Downstairs")
+        break
+      }
+      {
+        const target = nearest(key)
+        if (streaming && target && dist(target, s.p) > 100) return say("Map → Forest")
+        use(target?.id)
+      }
+      break
+    case "interact":
+      if (p.seat) cmd({ type: "stand" })
+      else use(nearest()?.id)
+      break
+    case "cancel":
+      ghost = null
+      cmd({ type: "cancel" })
+      close()
+      break
+    case "rotate":
+      rot = (rot + 1) % 4
+      break
+    case "confirm":
+      if (ghost) {
+        cmd({ type: "place", to: ghost, rot })
+        if (!s.carry) {
+          ghost = null
+          if (s.paused) open("room")
+          else close()
+        }
+      } else say("Tap a spot first")
+      break
+    case "homeView":
+      followPlayer()
+      view.yaw = initialYaw
+      view.pitch = initialPitch
+      view.zoom = gameplaySpan
+      break
+    case "bat":
+    case "axe":
+    case "cup":
+      cmd({ type: "hold", tool: key })
+      if (tips && !s.wave) say(key === "axe" ? "Axe · Chop" : key === "bat" ? "Bat · 2 m" : "Cup · Stream")
+      break
+    case "smash":
+    case "swing":
+    case "eat":
+    case "drink":
+    case "mat":
+    case "craft":
+    case "dusk":
+    case "repair":
+      close()
+      cmd({ type: key })
+      break
+  }
+}
+function restore(data?: State) {
+  if (!data) return say("No previous save available")
+  if (confirm("Replace this slot with the selected revision?")) {
+    track = -1
+    s = g.s = data
+    port = localSession(g)
+    ghost = null
+    recovery = false
+    localStorage[streamPrefix + prefix + "lbSlot"] = slot
+    close(false)
+    if (s.paused) open("room")
+    save()
+  }
+}
+const file = document.querySelector("input")!
+file.onchange = async () => {
+  try {
+    restore(validate(JSON.parse(await file.files![0].text()), slot))
+  } catch {
+    say("Invalid save or wrong slot")
+  }
+  file.value = ""
+}
+document.addEventListener("click", (e) => {
+  const pin = (e.target as Element).closest("[data-marker]")
+  if (panel === "town" && pin) {
+    doAction("pin-" + pin.getAttribute("data-marker"))
+    return
+  }
+  const key = (e.target as HTMLElement).closest("button")?.dataset.do
+  if (key === "swing" && e.detail > 0) return
+  if (key) doAction(key)
+})
+function zoom(m: number) {
+  if (view.preview) return
+  const next = Math.max(4, Math.min(164, view.zoom * m))
+  if (next > 50) overview ??= view.zoom
+  else if (next < 22) {
+    overview = null
+    view.focus = null
+  }
+  view.zoom = next
+  view.focus = null
+}
+const deck = document.createElement("div")
+deck.id = "deck"
+deck.innerHTML =
+  '<div id="stick" aria-label="Movement joystick"><i></i></div><div id="tools"></div>' +
+  btn("swing", "Attack", "Swords", "attack")
+document.body.append(deck)
+// Mobile browsers suppress compatibility clicks during multi-touch.
+$(".attack").onpointerdown = (e) => {
+  if (e.button === 0 && !panel && !recovery) cmd({ type: "swing" })
+}
+const pad = controls(
+  canvas,
+  $("#stick"),
+  zoom,
+  (x, y) => {
+    if (panel || recovery) return
+    followPlayer()
+    view.yaw += x
+    view.pitch = Math.max(0.43, Math.min(1.18, view.pitch + y))
+  },
+  worldTap,
+)
+function worldTap(e: PointerEvent, start: number) {
+  if (recovery) return
+  if (panel) {
+    if (!recovery) close()
+    return
+  }
+  const { id, to } = view.pick(e.clientX, e.clientY)
+  if (view.zoom > 50) {
+    const i = s.items.find(
+      (i) => i.kind === "locked" && Math.abs(i.x - to.x) <= 10 && Math.abs(i.z - to.z) <= 10,
+    )
+    view.focus = i ? pos(i.x, i.z + (i.rot ? -7 : 7)) : to
+    view.zoom = 19
+    if (i) say("Locked home · Bluebell Lane")
+    return
+  }
+  followPlayer()
+  if (s.p.stair) {
+    const dy = view.screen(s.p, 0.84).y - e.clientY
+    cmd({ type: "climb", direction: Math.abs(dy) < 18 ? 0 : Math.sign(dy) })
+    return
+  }
+  if (id?.startsWith("stairs") || id === "window") {
+    use(id)
+    return
+  }
+  if (s.carry) {
+    if (!s.paused && dist(s.p, to) > 3) {
+      ghost = null
+      cmd({ type: "walk", to })
+      say("Walking with " + label[get(s, s.carry).kind])
+      return
+    }
+    ghost = to
+    say("Confirm spot")
+    return
+  }
+  if (id === "hero") {
+    open("look")
+    return
+  }
+  if (id && view.actors.has(id)) {
+    cmd({ type: "swing" })
+    return
+  }
+  const obj = id && get(s, id)
+  if (
+    obj &&
+    performance.now() - start > 420 &&
+    !(streaming && ["tree", "berry", "fiber", "stone"].includes(obj.kind))
+  ) {
+    rot = obj.rot
+    cmd({ type: "carry", id })
+    return
+  }
+  if (obj && obj.kind !== "rug") {
+    use(obj.id)
+    return
+  }
+  cmd({ type: "walk", to })
+}
+canvas.onwheel = (e) => {
+  e.preventDefault()
+  zoom(Math.exp(e.deltaY * 0.0015))
+}
+window.onresize = () => view.resize()
+window.visualViewport?.addEventListener("resize", () => view.resize())
+window.onkeydown = (e) => {
+  if (e.code === "Escape") {
+    if (!recovery) {
+      if (panel) close()
+      else doAction("cancel")
+    }
+    return
+  }
+  if (streaming && e.code === "KeyM" && !e.repeat && !s.paused) {
+    if (panel === "town") close()
+    else if (!panel) open("map")
+    return
+  }
+  if (panel) return
+  if (e.code === "Space") {
+    e.preventDefault()
+    cmd({ type: "swing" })
+  }
+  if (e.code === "KeyE" && !e.repeat) doAction("interact")
+  if (e.code === "KeyR" && !e.repeat) doAction("rotate")
+  keys.add(e.code)
+}
+window.onkeyup = (e) => keys.delete(e.code)
+window.onblur = () => keys.clear()
+let last = performance.now(),
+  acc = 0,
+  html = "",
+  lastHUD = 0
+let graphicsPaused = false
+function suspend() {
+  keys.clear()
+  pad.reset()
+  sound.pause()
+  void save()
+}
+function resume() {
+  last = performance.now()
+  if (document.hidden || graphicsPaused) return
+  meter.reset()
+  view.quality.reset()
+  view.resize()
+  sound.resume()
+}
+document.addEventListener("visibilitychange", () => (document.hidden ? suspend() : resume()))
+window.addEventListener("pagehide", suspend)
+window.addEventListener("pageshow", resume)
+canvas.addEventListener("webglcontextlost", (event) => {
+  event.preventDefault()
+  graphicsPaused = true
+  suspend()
+  say("Restoring the picture…")
+  clearTimeout(timeout)
+})
+canvas.addEventListener("webglcontextrestored", () => {
+  graphicsPaused = false
+  resume()
+  say("Welcome back!")
+})
+const quick = [
+  ["look", "Look", "Shirt"],
+  ["room", "Room", "Armchair"],
+  ["tree", "Chop · Axe", "Axe"],
+  ["craftMenu", "Craft", "Hammer"],
+  ["bag", "Bag", "Backpack"],
+] as const
+let placementKey = "",
+  placement = false
+let barKey = "",
+  balances: [State, number, number] | undefined
+const hudTemplates: string[] = []
+function update() {
+  const bag = s.p.bag,
+    held = s.p.held ?? "bat"
+  const smash = canReachGlass(s)
+  const key = [held, bag.bat, bag.axe, bag.cup, smash].join(":")
+  if (barKey !== key) {
+    barKey = key
+    $("#tools").innerHTML =
+      (["bat", "axe", "cup"] as const)
+        .filter((k) => bag[k])
+        .map((k) =>
+          btn(
+            k,
+            k === "bat" ? "Bat" : k === "axe" ? "Axe" : "Cup",
+            k === "bat" ? undefined : k === "axe" ? "Axe" : "GlassWater",
+            held === k ? "held" : "",
+          ),
+        )
+        .join("") + (smash ? btn("smash", "Strike glass", "Hammer") : "")
+  }
+  if (balances?.[0] === s) {
+    const delta = [s.p.gold - balances[1], s.house - balances[2]]
+      .map((n, i) => (n ? (i ? "House Gold " : "My Gold ") + (n > 0 ? "+" : "") + n : ""))
+      .filter(Boolean)
+    if (delta.length) {
+      const pop = document.createElement("div")
+      pop.className = "earn"
+      pop.textContent = delta.join(" · ")
+      document.body.append(pop)
+      setTimeout(() => pop.remove(), 2600)
+    }
+  }
+  balances = [s, s.p.gold, s.house]
+  hud.toggleAttribute("data-defense", s.wave > 0 && s.p.f === 0)
+  const p = s.p,
+    night = s.time >= day,
+    next = s.day + ((3 - (s.day % 3)) % 3) + (night && s.day % 3 === 0 ? 3 : 0)
+  const damaged =
+    !p.f &&
+    ["window", "shelf", "front", "back"].find((id) => {
+      const i = get(s, id)
+      return (
+        !i.f &&
+        i.id !== s.carry &&
+        i.hp < (id === "window" ? 60 : id === "shelf" ? 120 : 100) &&
+        dist(p, i) < 2.7
+      )
+    })
+  const near = nearest(),
+    hint = p.stair
+      ? btn("ascend", "Up", "House") + btn("halt", "Stop", "X") + btn("descend", "Down", "Footprints")
+      : p.seat
+        ? btn("interact", "Stand", "Footprints")
+        : s.carry
+          ? btn("rotate", "Rotate", "RotateCw") +
+            btn("confirm", "Place", "Armchair", "primary") +
+            btn("cancel", "Cancel", "X")
+          : s.craft
+            ? '<span class="making">' +
+              ico(iconFor[s.order] || "Hammer") +
+              '<time></time><progress aria-label="Crafting"></progress></span>' +
+              btn("cancel", "Cancel")
+            : damaged
+              ? '<span class="making">' +
+                ico("TreePine") +
+                (bag.wood || 0) +
+                "/1</span>" +
+                btn("repair", "Repair", "Hammer")
+              : tips && !p.dressed && !restriction(s)
+                ? ""
+                : near && dist(p, near) < range(near)
+                  ? btn(
+                      "interact",
+                      label[near.kind] || near.kind,
+                      iconFor[near.kind] || "Walk",
+                      "",
+                      (
+                        {
+                          bed: "Sleep",
+                          bookcase: "Carry",
+                          wardrobe: "Dress",
+                          seat: "Sit",
+                          stairs: p.f ? "Downstairs" : "Upstairs",
+                          tree: "Chop",
+                          fiber: "Gather",
+                          berry: "Harvest",
+                          stone: "Gather",
+                          workbench: "Craft",
+                          stove: "Cook",
+                          cupboard: "Open",
+                          chest: "Open",
+                          well: "Fill",
+                          door: home(p) ? "Exit" : "Enter",
+                          gate: "Open",
+                          window: "Inspect",
+                          lamp: "Light",
+                        } as Record<string, string>
+                      )[near.kind] || "Use",
+                    )
+                  : streaming && forestContains(p.x, p.z)
+                    ? btn("nearby", "Gather…", "TreePine")
+                    : ""
+  const status = s.paused
+    ? "Paused"
+    : s.wave
+      ? "Wave · " + (s.units.filter((u) => u.wave).length + s.reserve) + " · " + clock(s.wave)
+      : (night ? "Night · Dawn " : "Dusk ") + clock((night ? cycle : day) - s.time) + " · Wave " + next
+  const task =
+    !tips || slot !== "practice" || s.carry || s.wave || s.paused || p.seat
+      ? ""
+      : s.day === 3 && s.time < day
+        ? p.f && get(s, "shelf").f === 1
+          ? btn("shelf", "Carry bookcase", "Armchair")
+          : !p.f &&
+              p.bag.wood < 2 &&
+              !s.craft &&
+              !p.bag.slow_mat &&
+              !s.items.some((i) => i.kind === "slow_mat")
+            ? btn("tree", "Axe · Chop · " + (nearest("tree")?.hp || 3) + " left", "Axe")
+            : !p.f &&
+                !p.bag.fiber &&
+                !s.craft &&
+                !p.bag.slow_mat &&
+                !s.items.some((i) => i.kind === "slow_mat")
+              ? btn("fiber", "Gather fiber", "Flower2")
+              : !p.f && p.bag.slow_mat
+                ? dist(p, get(s, "window")) < 2
+                  ? btn("mat", "Place mat", "Footprints")
+                  : btn("window", "To the window", "Star")
+                : !p.f && !s.craft && !s.items.some((i) => i.kind === "slow_mat")
+                  ? btn("craftMenu", "Craft slow mat", "Hammer")
+                  : ""
+        : night && p.f
+          ? btn("bed", "Sleep", "Moon")
+          : ""
+  const life =
+    '<div class="meter">' +
+    ico("Heart") +
+    '<i><u style="width:' +
+    p.hp +
+    '%"></u></i>' +
+    p.hp +
+    '</div><div class="meter">' +
+    ico("Zap") +
+    '<i><u style="width:' +
+    p.energy +
+    '%"></u></i>' +
+    Math.ceil(p.energy) +
+    "</div>" +
+    [
+      [p.food, "Apple", "Food"],
+      [p.water, "Droplet", "Water"],
+    ]
+      .map(([n, i, title]) =>
+        Number(n) < 45
+          ? '<span class="low" role="status" aria-label="' +
+            title +
+            '">' +
+            (Number(n) < 20 ? "⚠ " : "") +
+            ico(i as Icon) +
+            Math.ceil(Number(n)) +
+            "</span>"
+          : "",
+      )
+      .join("")
+  const h =
+    '<div class="stats pane">' +
+    life +
+    '<small class="money">' +
+    ico("Coins") +
+    "My Gold " +
+    p.gold +
+    " &nbsp; " +
+    ico("House") +
+    "House Gold " +
+    s.house +
+    '</small></div><div class="time pane"><div>' +
+    ico(night ? "Moon" : "Sun") +
+    " Day " +
+    s.day +
+    " <span>·</span> " +
+    (p.f
+      ? "Upstairs"
+      : home(p)
+        ? "Downstairs"
+        : streaming && forestContains(p.x, p.z)
+          ? "Forest"
+          : streaming && dist(p, pos(0, 0)) > 95
+            ? (stops.find((d) => dist(p, d) < 18)?.name ?? "Town")
+            : "Bluebell Lane") +
+    "</div><small>" +
+    status +
+    "</small></div>" +
+    '<div class="menu">' +
+    btn("menu", "Menu", "Menu") +
+    square("map", streaming ? "Town map" : "Walk and map", "Map") +
+    '<small id="save-status"></small></div>' +
+    '<div class="side">' +
+    square("homeView", "Recenter camera", "RotateCw") +
+    square("plus", "Zoom in", "Plus") +
+    square("minus", "Zoom out", "Minus") +
+    square("swap", "Switch art style", "Palette") +
+    square("run", running ? "Walk" : "Run", "Footprints") +
+    "</div>" +
+    '<div class="slot">' +
+    (slot !== "practice"
+      ? btn("practice", practiceName(), "Moon", "", practiceExists ? "Resume" : "Practice")
+      : s.time < day && s.day === 3
+        ? btn("dusk", "Ready for dusk", "Moon")
+        : "") +
+    "<small>" +
+    (slot === "practice" ? "Practice" : "Night 3") +
+    "</small></div>" +
+    '<div class="bottom"><div class="hint">' +
+    (p.dead
+      ? '<span class="making">⌂ ' + clock(p.dead) + "</span>"
+      : p.stair || s.carry || s.craft || p.seat
+        ? hint
+        : s.wave && p.f
+          ? ""
+          : s.wave && !p.f
+            ? damaged
+              ? hint
+              : btn("window", "Kitchen window", "Shield")
+            : !s.wave && night && !p.f
+              ? ""
+              : task || hint) +
+    '</div><div class="bar pane">' +
+    quick.map(([id, name, i]) => btn(id, name, i)).join("") +
+    "</div></div>" +
+    '<div class="travel">' +
+    (p.stair
+      ? ""
+      : s.carry && s.paused
+        ? btn("carryOut", "Carry with me", "Footprints")
+        : s.carry === "shelf" && !p.f
+          ? btn("window", "Barricade", "Shield", "primary", "Barricade")
+          : streaming && !p.f && dist(p, pos(0, 0)) > 32
+            ? ""
+            : btn("stairs", p.f ? "Downstairs" : "Upstairs", "House", s.carry ? "primary" : "")) +
+    "</div>"
+  const prompt = tips && !s.wave && !s.carry && !s.craft && !p.dead && !p.stair && !p.seat
+  hud.classList.toggle("guiding", !!task && !view.reduced)
+  hud.classList.toggle("firstLook", prompt && !task && !p.dressed && !restriction(s))
+  hud.classList.toggle("alert", !!s.wave)
+  // Compare templates, not the live timer. Replacing the controls mid-touch drops Cancel.
+  if (h !== html) {
+    const copy = document.createElement("div")
+    copy.innerHTML = h
+    Array.from(copy.children).forEach((el, i) => {
+      const content = el.innerHTML
+      if (!hud.children[i]) hud.append(el)
+      else if (hudTemplates[i] !== content) hud.children[i].innerHTML = content
+      hudTemplates[i] = content
+    })
+    html = h
+  }
+  // A save can finish between pointerdown and click. Keep Menu and Map mounted.
+  const statusNode = hud.querySelector("#save-status")
+  if (statusNode && statusNode.textContent !== saving) statusNode.textContent = saving
+  if (s.craft) {
+    const time = hud.querySelector(".making time")
+    if (time && time.textContent !== clock(s.craft)) time.textContent = clock(s.craft)
+    const progress = hud.querySelector<HTMLProgressElement>(".making progress")
+    if (progress) progress.value = 1 - s.craft / ((recipeFor(s.order)?.seconds || 1) * T)
+  }
+  const tags: string[] = []
+  if (streaming) for (const q of places) if (dist(q, p) < view.span) tag(q, 3, q.name)
+  function tag(q: Point, y: number, name: string) {
+    const c = view.screen(q, y)
+    tags.push('<span style="left:' + c.x + "px;top:" + c.y + 'px">' + name + "</span>")
+  }
+  if (!p.f && !p.stair && view.zoom < 25) {
+    for (const id of ["front", "back"]) {
+      const door = get(s, id)
+      if (!s.wave && dist(p, door) < 5.5)
+        tag(door, 3.08, (id === "front" ? "Front" : "Back") + " exit" + (door.hp ? "" : " · Broken"))
+    }
+  }
+  const trunk = !p.f && near?.kind === "tree" ? near : undefined
+  if (trunk && dist(p, trunk) < 3) tag(trunk, 1.77, ico("Axe") + trunk.hp + "/3")
+  if (s.carry && ghost) {
+    const signature = [
+      s.carry,
+      ghost.x,
+      ghost.z,
+      rot,
+      p.x,
+      p.z,
+      p.f,
+      s.paused,
+      Math.floor(s.tick / 10),
+    ].join()
+    if (placementKey !== signature) {
+      placementKey = signature
+      placement = g.previewPlacement(ghost, rot)
+    }
+    tag(ghost, 0.2, (placement ? "✓ " : "× ") + rot * 90 + "°")
+  } else placementKey = ""
+  if (view.zoom > 50) tag(pos(0, 0), 9, "★ Your home")
+  if (view.zoom < 40) {
+    const marked: Point[] = []
+    for (const u of s.units)
+      if (view.actors.get(u.id)?.visible && (u.hp < u.max || (u.hitAt && u.hitAt - s.tick < 13) || u.slow)) {
+        if (marked.some((q) => dist(u, q) < 1.3)) continue
+        marked.push(u)
+        tag(
+          u,
+          2,
+          (u.slow ? "❄ " : u.hitAt && u.hitAt - s.tick < 13 ? "! " : "") +
+            u.hp +
+            ' ♥<progress max="' +
+            u.max +
+            '" value="' +
+            u.hp +
+            '"></progress>',
+        )
+      }
+    if (!p.f && (damaged || s.wave || (slot === "practice" && s.day === 3) || get(s, "window").hp < 60)) {
+      const gl = get(s, "window"),
+        sh = get(s, "shelf")
+      tag(
+        gl,
+        3.55,
+        "★ Glass " +
+          gl.hp +
+          (sh.f === 0 && dist(gl, sh) < 1 ? " · Shelf " + sh.hp : "") +
+          '<i class="durability"><b style="width:' +
+          Math.min(100, (gl.hp / 60) * 100) +
+          '%"></b></i>',
+      )
+      for (const id of ["front", "back"]) {
+        const door = get(s, id)
+        if (s.wave || door.hp < 100)
+          tag(
+            door,
+            2.5,
+            (door.hp ? "Door " + door.hp : "Broken") +
+              '<progress max="100" value="' +
+              door.hp +
+              '"></progress>',
+          )
+      }
+    }
+    for (const m of view.items.values())
+      if (m.visible && m.userData.fallback) tag(m.position, 1.4, "Missing model")
+  }
+  if (!p.f && !p.dead && !p.stair && !panel && view.zoom < 40) {
+    let enemy,
+      distance = Infinity
+    for (const u of s.units)
+      if (u.hp > 0 && dist(p, u) < distance) {
+        enemy = u
+        distance = dist(p, u)
+      }
+    if (enemy) {
+      const a = view.screen(p, 1),
+        b = view.screen(enemy, 1)
+      if (b.x < 25 || b.y < 60 || b.x > innerWidth - 25 || b.y > innerHeight - 104) {
+        const r = Math.atan2(b.y - a.y, b.x - a.x)
+        tags.push(
+          '<span class="warning" aria-label="Nearby enemy" style="left:' +
+            (a.x + 66 * Math.cos(r)) +
+            "px;top:" +
+            (a.y + 66 * Math.sin(r)) +
+            'px"><b style="transform:rotate(' +
+            r +
+            'rad)">➤</b></span>',
+        )
+      }
+    }
+  }
+  if (
+    !p.f &&
+    !p.dead &&
+    !s.wave &&
+    !p.stair &&
+    !s.carry &&
+    !panel &&
+    near &&
+    dist(near, p) < range(near) &&
+    ["well", "tree", "stone", "fiber", "berry", "cupboard", "workbench", "stove"].includes(near.kind) &&
+    near.kind !== "tree"
+  )
+    tag(near, 1.1, "◆")
+  const nextLabels = tags.join("")
+  if (nextLabels !== previousLabels) {
+    labels.innerHTML = nextLabels
+    previousLabels = nextLabels
+  }
+}
+function frame(t: number) {
+  if (document.hidden || graphicsPaused) {
+    last = t
+    requestAnimationFrame(frame)
+    return
+  }
+  const dt = Math.max(0, Math.min(0.5, (t - last) / 1000))
+  last = t
+  const down = (...a: string[]) => +a.some((key) => keys.has(key))
+  const dx = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
+    dy = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp")
+  const input = movement(dx || dy ? dx : pad.vector.x, dx || dy ? dy : pad.vector.z, view.yaw)
+  if (input.pressure && !panel) followPlayer()
+  if (!document.hidden && !recovery) {
+    acc += dt
+    while (acc >= 1 / T) {
+      g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
+      acc -= 1 / T
+      elapsed++
+    }
+  }
+  events()
+  if (g.changed || (t - lastSave > 5000 && saving !== "Saving")) {
+    g.changed = false
+    save()
+  }
+  if (s.p.stair) ghost = null
+  view.ghost = ghost
+  view.rot = rot
+  view.draw(s, dt, t)
+  placeName(view, !!s.p.dead)
+  if (!readout.hidden) {
+    const text = meter.sample(t)
+    if (text) readout.textContent = text
+  }
+  if (t - lastHUD > 80) {
+    update()
+    lastHUD = t
+  }
+  requestAnimationFrame(frame)
+}
+guardPlayer(async () => {
+  await save()
+})
+if (recovery) open("recovery")
+else if (s.paused) open("room")
+if (streaming) {
+  const info = document.createElement("div")
+  info.style.cssText =
+    "position:fixed;top:calc(81px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#162e3aee;color:white;padding:4px 9px;font:700 12px Nunito,sans-serif;border-radius:10px;pointer-events:none;max-width:95vw;width:max-content;text-align:center"
+  document.body.append(info)
+  setInterval(() => {
+    info.hidden = !!panel || !!s.wave || !!s.p.f || !toast.hidden
+
+    const [x, z] = north(s.p.x, s.p.z)
+    const edge = Math.min(x - town.min[0], town.max[0] - x, z - town.min[1], town.max[1] - z)
+
+    if (panel === "town" && !aside.matches(":active")) {
+      const sig = [
+        s.discovered?.join(),
+        s.wave > 0,
+        s.p.dead > 0,
+        s.craft > 0,
+        s.units.some((u) => dist(u, s.p) < 12),
+        Math.round(s.p.x),
+        Math.round(s.p.z),
+      ].join()
+      if (aside.dataset.lastMap !== sig) {
+        const active = aside.querySelector<HTMLElement>(":focus")?.dataset.do
+        aside.dataset.lastMap = sig
+        renderPanel()
+        if (active)
+          aside.querySelector<HTMLElement>('[data-do="' + active + '"]')?.focus({ preventScroll: true })
+      }
+    }
+    if (info.hidden) return
+    if (track < 0 && edge >= 8) {
+      info.hidden = true
+      return
+    }
+    const compass =
+      (edge < 8 ? "Map edge · " : "") +
+      (track >= 0 ? [stops[track]] : forestContains(s.p.x, s.p.z) ? [stops[0]] : stops.slice(0, 2))
+        .map((q) => {
+          const a = Math.atan2(q.x - s.p.x, s.p.z - q.z) + (view.zoom > 50 ? initialYaw : view.yaw)
+          return (
+            q.name +
+            " " +
+            `<svg viewBox="0 0 20 20" aria-label="direction" style="width:16px;height:16px;transform:rotate(${a}rad)"><path d="M10 1L18 18L10 14L2 18Z" fill="#fff3bf"/></svg> ` +
+            Math.round(dist(q, s.p)) +
+            "m"
+          )
+        })
+        .join(" · ")
+    if (info.dataset.compass !== compass) {
+      info.dataset.compass = compass
+      info.innerHTML = compass
+    }
+  }, 250)
+}
+if (import.meta.env.DEV) Object.assign(window, { lb: { g, view, cmd, save } })
+requestAnimationFrame(frame)

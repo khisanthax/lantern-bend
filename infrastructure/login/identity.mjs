@@ -1,0 +1,377 @@
+import { createRemoteJWKSet, jwtVerify } from "jose"
+import { aliases, threeWords } from "./words.mjs"
+
+const keys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"), {
+  timeoutDuration: 4500,
+})
+const bytes = new TextEncoder()
+const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+const random = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => alphabet[x & 31]).join("")
+const token = () => random(52)
+const day = 86400
+const cookie = (name, value, age) =>
+  "__Host-lb-" +
+  name +
+  "=" +
+  value +
+  "; Secure; HttpOnly; Path=/; SameSite=Lax" +
+  (age == null ? "" : "; Max-Age=" + age)
+const clean = (x) => (typeof x === "string" ? x.trim() : "")
+function readCookie(h, name) {
+  const v = (h || "")
+    .split(";")
+    .map((p) => p.trim())
+    .filter((p) => p.startsWith("__Host-lb-" + name + "="))
+  const raw = v.length === 1 ? v[0].split("=").slice(1).join("=") : ""
+  return /^[A-Z2-9]{52}$/.test(raw) ? raw : ""
+}
+export class Refused extends Error {
+  constructor(status = 403) {
+    super("Access refused")
+    this.status = status
+  }
+}
+function requireTrue(b, status) {
+  if (!b) throw new Refused(status)
+}
+export async function mac(secret, scope, value) {
+  requireTrue(typeof secret === "string" && secret.length >= 32, 503)
+  const key = await crypto.subtle.importKey(
+    "raw",
+    bytes.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  )
+  const data = await crypto.subtle.sign("HMAC", key, bytes.encode(JSON.stringify([scope, value])))
+  return Array.from(new Uint8Array(data), (x) => x.toString(16).padStart(2, "0")).join("")
+}
+export async function googleClaims(credential, client, nonce, source = keys) {
+  const { payload: p } = await jwtVerify(credential, source, {
+    algorithms: ["RS256"],
+    issuer: ["accounts.google.com", "https://accounts.google.com"],
+    audience: client,
+    requiredClaims: ["exp", "iat", "sub", "nonce"],
+    maxTokenAge: "5m",
+    clockTolerance: 5,
+  })
+  requireTrue(
+    typeof p.sub === "string" &&
+      !!p.sub &&
+      p.sub.length <= 255 &&
+      p.aud === client &&
+      p.nonce === nonce &&
+      (!p.azp || p.azp === client),
+  )
+  requireTrue(p.email_verified === true && typeof p.email === "string" && !!p.email.trim())
+  return p
+}
+const schema = [
+  "CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY,subject TEXT UNIQUE,permit TEXT UNIQUE,manager TEXT,alias TEXT UNIQUE,words TEXT UNIQUE,paused INTEGER DEFAULT 0,backup TEXT UNIQUE)",
+  "CREATE TABLE IF NOT EXISTS retired(digest TEXT PRIMARY KEY)",
+  "CREATE TABLE IF NOT EXISTS passes(person TEXT PRIMARY KEY,digest TEXT UNIQUE,expires INTEGER)",
+  "CREATE TABLE IF NOT EXISTS browsers(person TEXT,proof TEXT,expires INTEGER,PRIMARY KEY(person,proof))",
+  "CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,person TEXT,handle TEXT UNIQUE,issued INTEGER,expires INTEGER,proof TEXT,kind TEXT)",
+  "CREATE TABLE IF NOT EXISTS challenges(digest TEXT PRIMARY KEY,expires INTEGER)",
+  "CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,start INTEGER,hits INTEGER,blocked INTEGER)",
+]
+export function initialize(sql) {
+  for (const ddl of schema) sql(ddl)
+}
+
+// SQLite calls inside a critical section are synchronous. Never hold a transaction
+// over network I/O. Recheck the caller and target immediately before each mutation.
+export async function act(db, env, input, source = keys) {
+  const { sql, atomic } = db
+  const one = (q, ...args) => sql(q, ...args)[0]
+  const { task, data: a = {}, cookies = "", ip = "" } = input
+  const now = () => Math.floor(Date.now() / 1000)
+  const hash = (purpose, value) => mac(env.LB_LOGIN_KEY, purpose, value)
+  const sid = await hash("session", readCookie(cookies, "session"))
+  const approved = JSON.parse(env.LB_APPROVALS)
+  // Only the development player site accepts independent Google players.
+  // Bound permits still use the existing revocation and manager checks.
+  const openPlayers = env.LB_ENVIRONMENT === "development" && env.LB_MODE === "players"
+  const role = (p) => {
+    if (openPlayers && p?.subject && p.permit === null && !p.manager) return "player"
+    return p?.permit && Object.hasOwn(approved, p.permit) ? approved[p.permit] : null
+  }
+  const active = (p) => {
+    if (!p || p.paused) return false
+    if (p.subject) return ["manager", "player"].includes(role(p))
+    const parent = one("SELECT * FROM people WHERE id=?", p.manager)
+    return !!parent && !parent.paused && role(parent) === "manager"
+  }
+  function current() {
+    const p = one(
+      "SELECT p.*,s.handle,s.kind FROM sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?",
+      sid,
+      now(),
+    )
+    return active(p) ? p : null
+  }
+  function signed() {
+    const p = current()
+    requireTrue(p, 401)
+    return p
+  }
+  const out = (body = {}, set = []) => ({ body, set })
+  if (task === "check") {
+    const p = current()
+    return out({ id: p?.id || null, previewImport: !!(p?.permit || p?.manager) })
+  }
+  if (task === "nickname") {
+    // Only the active session can update its own display name. Managed aliases
+    // remain manager-assigned. Numbered names reserve a separate namespace.
+    return atomic(() => {
+      const p = signed()
+      requireTrue(a.player === p.id, 409)
+      if (a.base !== undefined) {
+        requireTrue(!p.manager && !!p.subject && aliases.includes(a.base))
+        requireTrue(a.previous === p.alias, 409)
+      }
+      let name = p.alias
+      if (!name || a.base !== undefined) {
+        requireTrue(!p.manager && !!p.subject)
+        const rng = crypto.getRandomValues(new Uint32Array(2))
+        const base = a.base ?? aliases[rng[0] % aliases.length]
+        const digits = name?.match(/[0-9]+$/)?.[0]
+        const start = digits ? Number(digits) : 10 + (rng[1] % 90)
+        for (let i = 0; i < 64; i++) {
+          const candidate = base + " " + (start + i)
+          if (candidate === name) break
+          if (!one("SELECT 1 FROM people WHERE alias=?", candidate)) {
+            sql("UPDATE people SET alias=? WHERE id=?", candidate, p.id)
+            name = candidate
+            break
+          }
+          requireTrue(i < 63, 409)
+        }
+      }
+      return out({ name, managed: !!p.manager })
+    })
+  }
+  if (task === "profile") {
+    const p = current()
+    if (!p) return out({ signed: false, google: !!env.LB_GOOGLE_CLIENT })
+    const manager = role(p) === "manager"
+    const devices = sql(
+      "SELECT handle,issued,expires FROM sessions WHERE person=? AND expires>? ORDER BY issued DESC",
+      p.id,
+      now(),
+    )
+    const children = manager
+      ? sql("SELECT id,alias,paused FROM people WHERE manager=? ORDER BY alias", p.id)
+      : []
+    return out({
+      signed: true,
+      id: p.id,
+      manager,
+      names: manager ? aliases.filter((n) => !children.some((c) => c.alias === n)) : [],
+      managed: !!p.manager,
+      alias: p.alias,
+      handle: p.handle,
+      backup: !!p.backup,
+      devices,
+      children,
+    })
+  }
+  const login = ["start", "google", "words", "backup"].includes(task)
+  const purpose = clean(a.purpose)
+  const sourceKey = await hash("limit", ip)
+  const throttle = (bucket, cap, span) => {
+    const t = now()
+    const old = one("SELECT * FROM limits WHERE bucket=?", bucket)
+    requireTrue(!old || old.blocked <= t, 429)
+    const reset = !old || old.start + span <= t
+    const hits = reset ? 1 : old.hits + 1
+    const wait = hits <= cap ? 0 : Math.min(900, 2 ** Math.min(hits - cap + 1, 10))
+    sql("INSERT OR REPLACE INTO limits VALUES(?,?,?,?)", bucket, reset ? t : old.start, hits, t + wait)
+    requireTrue(wait === 0, 429)
+  }
+  if (login) {
+    throttle("source-" + sourceKey, 36, 300)
+    throttle("total", 300, 300)
+    if (task === "words" || task === "backup") throttle("private-" + sourceKey, 10, 300)
+  }
+  // Prune only fixed table names. A rejected attempt still consumes its budget.
+  for (const table of ["passes", "sessions", "browsers", "challenges"])
+    sql("DELETE FROM " + table + " WHERE expires<=?", now())
+  sql("DELETE FROM limits WHERE start<? AND blocked<=?", now() - 1800, now())
+  if (task === "logout") {
+    sql("DELETE FROM sessions WHERE digest=?", sid)
+    return out({}, [cookie("session", "", 0)])
+  }
+  const freshToken = token(),
+    session = await hash("session", freshToken)
+  const remember = a.remember === true
+  const duration = remember ? 30 * day : 8 * 3600
+  const handle = random(10)
+  const addSession = (p, kind, proof = null, set = []) => {
+    requireTrue(active(p))
+    sql("DELETE FROM sessions WHERE digest=?", sid)
+    if (proof) sql("DELETE FROM sessions WHERE person=? AND proof=?", p.id, proof)
+    sql(
+      "INSERT INTO sessions VALUES(?,?,?,?,?,?,?)",
+      session,
+      p.id,
+      handle,
+      now(),
+      now() + duration,
+      proof,
+      kind,
+    )
+    return out({ ok: true }, [cookie("session", freshToken, remember ? duration : null), ...set])
+  }
+  if (task === "start" || task === "google") {
+    const client = env.LB_GOOGLE_CLIENT
+    requireTrue(!!client && ["login", "replace", "remove"].includes(purpose))
+    const recovery = purpose !== "login"
+    if (recovery) requireTrue(signed().subject && a.confirm === true)
+    const begin = task === "start"
+    const nonce = begin ? token() : clean(a.nonce)
+    const browser = begin ? token() : readCookie(cookies, "challenge")
+    requireTrue(browser && /^[A-Z2-9]{52}$/.test(nonce))
+    const binding = await hash("challenge", [browser, nonce, purpose, recovery ? sid : ""])
+    if (begin) {
+      const ttl = recovery ? 180 : 300
+      sql("INSERT INTO challenges VALUES(?,?)", binding, now() + ttl)
+      return out({ nonce, client }, [cookie("challenge", browser, ttl)])
+    }
+    const ok = one("DELETE FROM challenges WHERE digest=? AND expires>? RETURNING expires", binding, now())
+    requireTrue(ok)
+    let claims
+    try {
+      claims = await googleClaims(clean(a.credential), client, nonce, source)
+    } catch {
+      throw new Refused()
+    }
+    const subject = await hash("subject", claims.sub)
+    // A Google subject identifies a player even for a non-Gmail address.
+    // Only the original, Google-authoritative identities can use legacy grants.
+    const authoritative = /@gmail\.com$/i.test(claims.email) || (typeof claims.hd === "string" && !!claims.hd)
+    const permit = authoritative ? await hash("permit", claims.email.toLowerCase()) : null
+    const matches = (person) =>
+      person.subject === subject && (person.permit === null ? openPlayers : person.permit === permit)
+    const backup = purpose === "replace" ? random(32) : null
+    const verifier = backup ? await hash("backup", backup) : null
+    const clear = cookie("challenge", "", 0)
+    return atomic(() => {
+      requireTrue(ok.expires > now())
+      if (recovery) {
+        const actor = signed()
+        requireTrue(matches(actor))
+        sql("UPDATE people SET backup=? WHERE id=?", verifier, actor.id)
+        sql("DELETE FROM sessions WHERE person=? AND kind='backup'", actor.id)
+        return out({ key: backup }, [clear])
+      }
+      let person = one("SELECT * FROM people WHERE subject=?", subject)
+      if (!person) {
+        // Never attach an existing permit by email during open enrollment.
+        // The retired transition mode keeps its original rules for replay tests.
+        if (!openPlayers) {
+          requireTrue(permit && ["player", "manager"].includes(role({ permit })))
+          requireTrue(!one("SELECT 1 FROM people WHERE permit=?", permit))
+        }
+        const id = random(26)
+        sql("INSERT INTO people(id,subject,permit) VALUES(?,?,?)", id, subject, openPlayers ? null : permit)
+        person = one("SELECT * FROM people WHERE id=?", id)
+      }
+      requireTrue(matches(person))
+      return addSession(person, "google", null, [clear])
+    })
+  }
+  if (task === "backup") {
+    const code = clean(a.key).toUpperCase().replace(/[\s-]/g, "")
+    requireTrue(/^[A-Z2-9]{32}$/.test(code))
+    const digest = await hash("backup", code)
+    return atomic(() => addSession(one("SELECT * FROM people WHERE backup=?", digest), "backup"))
+  }
+  if (task === "words") {
+    const words = clean(a.words)
+      .toLowerCase()
+      .replace(/[\s-]+/g, " ")
+    const pass = clean(a.pass).toUpperCase().replace(/[\s-]/g, "")
+    const known = readCookie(cookies, "browser")
+    requireTrue(/^[a-z]{3,18}( [a-z]{3,18}){2}$/.test(words) && (known || pass))
+    const browser = known || token()
+    const digest = await hash("words", words)
+    const approval = await hash("pass", pass)
+    const proof = await hash("browser", browser)
+    throttle("browser-" + proof, 8, 600)
+    return atomic(() => {
+      const person = one("SELECT * FROM people WHERE words=?", digest)
+      requireTrue(active(person) && person.manager)
+      const exists =
+        known &&
+        one("SELECT 1 FROM browsers WHERE person=? AND proof=? AND expires>?", person.id, proof, now())
+      if (pass) {
+        requireTrue(
+          one(
+            "DELETE FROM passes WHERE person=? AND digest=? AND expires>? RETURNING person",
+            person.id,
+            approval,
+            now(),
+          ),
+        )
+        sql("INSERT OR REPLACE INTO browsers VALUES(?,?,?)", person.id, proof, now() + 365 * day)
+      } else requireTrue(exists)
+      return addSession(person, "words", proof, pass ? [cookie("browser", browser, 365 * day)] : [])
+    })
+  }
+  const actor = signed()
+  throttle("account-" + actor.id, 24, 300)
+  const revoke = (id) => {
+    sql("DELETE FROM sessions WHERE person=?", id)
+    sql("DELETE FROM browsers WHERE person=?", id)
+    sql("DELETE FROM passes WHERE person=?", id)
+  }
+  if (task === "signout-all") {
+    revoke(actor.id)
+    return out({}, [cookie("session", "", 0)])
+  }
+  if (task === "disconnect") {
+    const row = one("SELECT * FROM sessions WHERE person=? AND handle=?", actor.id, clean(a.handle))
+    requireTrue(row && row.handle !== actor.handle)
+    if (row.proof) {
+      sql("DELETE FROM browsers WHERE person=? AND proof=?", actor.id, row.proof)
+      sql("DELETE FROM sessions WHERE person=? AND proof=?", actor.id, row.proof)
+    } else sql("DELETE FROM sessions WHERE person=? AND handle=?", actor.id, row.handle)
+    return out()
+  }
+  requireTrue(["create", "replace", "pass", "pause", "resume", "forget"].includes(task))
+  const create = task === "create",
+    issue = create || task === "replace"
+  const words = issue ? threeWords() : null
+  const digest = issue ? await hash("words", words) : null
+  const pass = random(12),
+    passHash = await hash("pass", pass)
+  const id = create ? random(26) : clean(a.id)
+  return atomic(() => {
+    const self = signed()
+    const manager = role(self) === "manager"
+    requireTrue(manager || (task === "pass" && self.manager && self.id === id))
+    if (create) {
+      requireTrue(aliases.includes(a.alias) && a.confirm === true)
+      requireTrue(!one("SELECT 1 FROM people WHERE alias=?", a.alias), 409)
+      sql("INSERT INTO people(id,manager,alias) VALUES(?,?,?)", id, self.id, a.alias)
+    }
+    const p = one("SELECT * FROM people WHERE id=?", id)
+    requireTrue(p?.manager && (manager ? p.manager === self.id : self.id === p.id))
+    if (["pause", "resume", "forget"].includes(task)) {
+      requireTrue(a.confirm === true)
+      if (task !== "resume") revoke(id)
+      if (task !== "forget") sql("UPDATE people SET paused=? WHERE id=?", task === "pause" ? 1 : 0, id)
+      return out()
+    }
+    requireTrue(!p.paused)
+    if (issue) {
+      requireTrue(a.confirm === true && !one("SELECT 1 FROM retired WHERE digest=?", digest))
+      sql("INSERT INTO retired VALUES(?)", digest)
+      revoke(id)
+      sql("UPDATE people SET words=? WHERE id=?", digest, id)
+    }
+    sql("INSERT OR REPLACE INTO passes VALUES(?,?,?)", id, passHash, now() + day)
+    return out({ words, pass })
+  })
+}
