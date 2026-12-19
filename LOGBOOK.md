@@ -290,3 +290,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - Isolated the current playable revision from unrelated work. Clean npm ci, zero npm audit findings, 35 infrastructure and 43 game tests passed with no skips in 758 ms and 5.43 s. Login, identity separation, slot recovery, discovery and travel tests included. TypeScript and Vite passed with the existing size warning. Vite took 3.67 s. All 287 files matched the private release package. No frame measurement yet.
 - No new defect in this phase. Development 72213006 and fallback a80d0cd2 unchanged. No deployment or real account use. Public branch alone still lacks release inputs. Next, isolate slow-browser menu replacement and attack sampling. Original matrix and publication boundaries remain under review.
+
+## 2026-12-19 12:28:56 -05:00 · Address Menu stability and measure combat input at dispatch
+
+- The isolated software Chromium baseline reached a synthetic Google player and return, but the prolonged run was manually stopped under heavy rendering load at a Menu click after about 140 seconds. Incomplete, not an assertion pass. Save state changes replaced the Menu subtree. Updated only status text in the private candidate and added a connected-node check. Sampled the third pointer during dispatch so cooldown expiry after rendering cannot erase evidence. Kept movement, rotation, positive cooldown, no path and cancellation assertions.
+- Diff check passed. Browser reruns pending. No FPS sample or live account test. No storage changes. Development remains 72213006 and fallback a80d0cd2. No deployment. Next, verify on isolated browser fixtures and inspect rollback evidence.
