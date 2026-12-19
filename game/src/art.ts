@@ -1065,6 +1065,19 @@ export function model(i: Item, style: Style, day: number) {
       for (let k = -2; k <= 2; k++) b(gold, 0, 0.12, k * 0.37, 1.9, 0.038, 0.105)
       break
     default:
+      if(i.kind.startsWith("supply_")){
+ const k=i.kind.slice(7)
+ const tint:Record<string,string>={wood:"#c88950",fiber:"#b4ca5b",stone:"#a4aaba",resin:"#ea9120",berry:"#a33e71",raw_water:"#56cde2",scrap:"#bd775d",flower:"#ffcbee",herb:"#75c57f",apple:"#d24939",tomato:"#ec653d",potato:"#d5954d",flour:"#efd7ac",sugar:"#fffaed",nuts:"#8b4b2b",hide:"#b36543",iron:"#778591",coal:"#373441"}
+ const c=tint[k]
+ if(/flower|fiber|herb/.test(k)){
+ for(let j=-1;j<=1;j++){b("#529569",.21*j,.25,0,.09,.54,.08,0,0,-j*.23);a.orb(c,.23*j,.58,0,.22)}
+ }else{
+ if(!/stone|wood|coal/.test(k)){r(oak,0,.15,0,.78,.32,.58);b(maple,0,.22,.29,.72,.06,.03)}
+ for(let j=-1;j<=1;j++)if(/wood|iron|scrap/.test(k))r(c,.14*j,.34,.13*j,.61,.14,.13,0,.45*j)
+ else a.orb(c,.21*j,.4-.08*Math.abs(j),.1*j,.27)
+ }
+ break
+ }
       r("#de6991", 0, 0.6, 0, 0.75, 1.1, 0.75)
       a.star(cream, 0, 0.6, 0.4, 0.4)
   }

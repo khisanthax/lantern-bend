@@ -1,3 +1,4 @@
+import {gather,seedSites} from "./forage"
 import {useGear,active,protection,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
 import { workshop,newKit,kit,capacity,stations,bind,changePack,recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
@@ -408,6 +409,7 @@ export class Game {
     const i = get(s, id)
     if (!i || i.f !== p.f || dist(p, i) > range(i) + 0.15 || s.carry === id) return
     this.changed = true
+    if(i.kind.startsWith("supply_")){this.note(gather(s,i));return}
     if (i.kind === "stairs") {
       // An older save can still contain an approach to the old interaction radius.
       if (dist(p, landing[p.f]) > 0.001) return this.go(i, i.id)
@@ -448,7 +450,7 @@ export class Game {
         } else trial[i.kind] = (trial[i.kind] || 0) + 4
         if (slots(trial) > capacity(s)) return this.note("Your bag is full · Visit a cupboard")
       }
-      p.cool = 9
+      p.cool = Math.ceil(9/(kit(s).weapon.endsWith("axe")?tier(kit(s).weapon):1))
       this.sound(i.kind === "tree" ? 14 : 3, p)
       if (--i.hp > 0) return this.note("Chop! " + i.hp + " more")
       i.gone = s.day
@@ -789,7 +791,7 @@ export class Game {
     for (const i of s.items)
       if (
         i.gone >= 0 &&
-        s.day - i.gone >= (i.kind === "tree" ? 10 : i.kind === "stone" ? 5 : 2) &&
+        (i.kind.startsWith("supply_")?s.day>=(kit(s).depleted[i.id]??i.gone+5):s.day - i.gone >= (i.kind === "tree" ? 10 : i.kind === "stone" ? 5 : 2)) &&
         !near(s.p, bounds(i)) &&
         i.kind !== "bookcase"
       ) {
@@ -969,6 +971,7 @@ export class Game {
           this.note(d.name + " discovered · Fast travel unlocked")
         }
       }
+    if(!p.f&&!home(p)&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
     if (!s.explored && !p.f && (p.z > 15 || p.z < -14 || Math.abs(p.x) > 17)) this.explore()
     if (s.units.length) this.ai()
     if (s.wave) {

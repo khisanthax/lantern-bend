@@ -299,7 +299,7 @@ function followPlayer() {
 function use(id?: string) {
   if (!id) return say("Regrowing")
   followPlayer()
-  if (get(s, id)?.kind === "tree" && s.p.bag.axe && s.p.held !== "axe") cmd({ type: "hold", tool: "axe" })
+  if (get(s, id)?.kind === "tree" && !kit(s).weapon.endsWith("axe") && s.p.bag.axe && s.p.held !== "axe") cmd({ type: "hold", tool: "axe" })
   if (id === "stream" && s.p.bag.cup) cmd({ type: "hold", tool: "cup" })
   view.focus = null
   cmd({ type: "use", id })
@@ -1477,7 +1477,7 @@ function update() {
                           window: "Inspect",
                           lamp: "Light",
                         } as Record<string, string>
-                      )[near.kind] || "Use",
+                      )[near.kind] || (near.kind.startsWith("supply_")?friendly(near.kind.slice(7)):stations.has(near.kind)?"Craft":"Use"),
                     )
                   : streaming && forestContains(p.x, p.z)
                     ? btn("nearby", "Gather…", "TreePine")

@@ -10,7 +10,7 @@ export function laneView(source: State): State {
   const inside = (q: Point) => q.x >= -60 && q.x <= 96 && q.z >= -63 && q.z <= 55
   const walkable = (q: Point) => q.x >= -54 && q.x <= 90 && q.z >= -57 && q.z <= 42
   const home = { x: 0, z: 10 }
-  const laneItems = (items: State["items"]) => items.filter((i) => !i.id.startsWith("grove_"))
+  const laneItems = (items: State["items"]) => items.filter((i) => !i.id.startsWith("grove_")&&!i.id.startsWith("supply_"))
   s.items = laneItems(s.items)
   if (s.undo) s.undo.items = laneItems(s.undo.items)
   delete s.discovered

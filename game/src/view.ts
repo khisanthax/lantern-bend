@@ -472,7 +472,7 @@ export class View {
       )
         continue
       this.present.add(i.id)
-      const outside = outsideKinds.has(i.kind)
+      const outside = outsideKinds.has(i.kind)||i.kind.startsWith("supply_")
       if (i.kind === "locked") continue
       let m = this.items.get(i.id)
       const dx = i.x - this.at.x,
