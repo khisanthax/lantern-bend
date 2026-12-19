@@ -434,3 +434,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - C07 on codex/crafting-185-v2 1e0ce97. Tested 51 distinct nodes from nearby stops using actual navigation, interaction, saved depletion and dawn replenishment. At least two sites per material. Dependency closure starting without tools reaches all orders. Both focused tests and TypeScript passed. This closure checks dependencies only. Complete gameplay progression, hostile traversal and browser visuals remain open.
 - No new defects, login checks or FPS sample. Next integrate population, pursuit and scheduled waves, then repeat routes.
 - Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:53:26 -05:00 · Record four regressions after population integration
+
+- C09–13 local pass based on 1e0ce97. Replaced five patrols with streamed groups, capped motion, last observations and scheduled reserves. Infrastructure 37/37, gameplay 229/233. Added attackers entered two isolated fixtures, the old six-enemy victory left reserves, and five wave-dependent reference hashes changed. Earlier checkpoints still match.
+- Next isolate fixed-count scenarios, test the full twelve-enemy victory and retain separate legacy replay evidence. No new FPS, account or save acceptance.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
