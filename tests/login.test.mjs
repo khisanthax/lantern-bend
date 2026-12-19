@@ -326,3 +326,111 @@ test("signing out everywhere and expired browser proofs require new setup", asyn
   await kid.call("words", { words: card.words, pass: pass.pass }, 403)
   assert.equal(sql("SELECT count(*) n FROM people")[0].n, 2)
 })
+
+test("independent Google players get a private identity, never a manager grant or a legacy import", async () => {
+  const { env, device, sql } = await fixture()
+  const owner = device(),
+    a = device(),
+    b = device()
+  await owner.google("manager")
+  const original = await owner.call("profile")
+  const card = await owner.call("create", { alias: aliases[0], confirm: true })
+  const child = device()
+  await child.call("words", card)
+  const childId = (await child.call("profile")).id
+  env.LB_MODE = "players"
+  assert.equal((await a.request("/")).status, 401)
+  await a.google("individual")
+  const me = await a.call("profile")
+  assert(me.signed && !me.manager && !me.managed)
+  assert.deepEqual(me.children, [])
+  assert.notEqual(me.id, original.id)
+  assert.notEqual(me.id, childId)
+  assert.equal((await a.request("/assets/main.js")).status, 200)
+  assert.doesNotMatch(await (await a.request("/")).text(), /lb-preview-import/)
+  assert.match(await (await owner.request("/")).text(), /lb-preview-import/)
+  assert.match(await (await child.request("/")).text(), /lb-preview-import/)
+  await a.call("create", { alias: aliases[1], confirm: true }, 403)
+  for (const task of ["pass", "replace", "pause", "resume", "forget"])
+    await a.call(task, { id: childId, confirm: true }, 403)
+  await b.call("google", await b.signed("new-person", "login", { email: email("manager") }))
+  const other = await b.call("profile")
+  assert(!other.manager && other.id !== original.id && other.id !== me.id)
+  assert.equal((await child.call("profile")).id, childId)
+  assert.equal((await owner.call("profile")).id, original.id)
+  await owner.call("logout")
+  await owner.google("manager")
+  const returning = await owner.call("profile")
+  assert(returning.manager && returning.id === original.id && returning.children[0].id === childId)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 4)
+})
+
+test("valid non-Gmail sign-in, return, backup and changed email follow the verified subject", async () => {
+  const { env, device, sql } = await fixture()
+  env.LB_MODE = "players"
+  const a = device(),
+    b = device()
+  const account = (mail) => ({ email: email(mail), hd: null })
+  await a.call("google", await a.signed("same", "login", account("one")))
+  const me = await a.call("profile")
+  assert(me.signed && !me.manager)
+  await a.call("google", await a.signed("other", "replace", account("one")), 403)
+  const { key } = await a.call("google", await a.signed("same", "replace", account("two")))
+  await b.call("backup", { key })
+  assert.equal((await b.call("profile")).id, me.id)
+  await a.call("google", await a.signed("same", "remove", account("two")))
+  assert.equal((await b.call("profile")).signed, false)
+  await a.call("logout")
+  await b.call("google", await b.signed("same", "login", account("two")))
+  assert.equal((await b.call("profile")).id, me.id)
+  await a.call("google", await a.signed("other", "login", account("two")))
+  assert.notEqual((await a.call("profile")).id, me.id)
+  assert.equal(sql("SELECT count(*) n FROM people WHERE permit IS NULL")[0].n, 2)
+})
+
+test("open enrollment preserves Google checks, paused status, role revocation and asset denial", async () => {
+  const { env, device, sql } = await fixture()
+  const a = device(),
+    owner = device()
+  await owner.google("manager")
+  env.LB_MODE = "players"
+  for (const change of [
+    { aud: "other" },
+    { azp: "other" },
+    { iss: "bad" },
+    { nonce: "wrong" },
+    { email_verified: false },
+    { sub: "" },
+    { exp: stamp() - 300 },
+    { iat: stamp() - 500 },
+  ])
+    await a.call("google", await a.signed("new", "login", change), 403)
+  const start = await a.signed("new")
+  await a.call("google", start)
+  await a.call("google", start, 403)
+  const { id } = await a.call("profile")
+  sql("UPDATE people SET paused=1 WHERE id=?", id)
+  await a.call("google", await a.signed("new"), 403)
+  assert.equal((await a.request("/assets/main.js")).status, 401)
+  const remaining = JSON.parse(env.LB_APPROVALS)
+  delete remaining[sql("SELECT permit FROM people WHERE permit IS NOT NULL")[0].permit]
+  env.LB_APPROVALS = JSON.stringify(remaining)
+  assert.equal((await owner.call("profile")).signed, false)
+  await owner.call("google", await owner.signed("manager"), 403)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 2)
+})
+
+test("two simultaneous first sign-ins get one player and stay separate from managed accounts", async () => {
+  const { env, device, sql } = await fixture()
+  env.LB_MODE = "players"
+  const a = device(),
+    b = device()
+  await Promise.all([a.google("same"), b.google("same")])
+  assert.equal((await a.call("profile")).id, (await b.call("profile")).id)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 1)
+  env.LB_MODE = "verify"
+  assert.equal((await a.call("profile")).signed, false)
+  await a.call("google", await a.signed("same"), 403)
+  env.LB_MODE = "players"
+  assert.equal((await b.call("profile")).signed, true)
+})
