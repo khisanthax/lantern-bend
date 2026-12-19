@@ -24,9 +24,10 @@ function matrix(text) {
   assert.deepEqual(header.split('|').slice(1,-1).map(s => s.trim()), [
     'ID', 'Original requirement', 'Affected systems', 'Acceptance criteria',
     'Implementation location', 'Verification method', 'Verification evidence',
-    'Current status', 'Independent review result'
+    'Current status', 'Independent review result', 'Required tests', 'Actual results',
+    'Defects and corrective actions', 'Final verification', 'Remaining blockers'
   ])
-  fields(text, ['NOT STARTED', 'IN PROGRESS', 'IMPLEMENTED', 'VERIFIED', 'FAILED', 'BLOCKED', 'REVIEW PASSED'])
+  fields(text, ['NOT STARTED', 'IN PROGRESS', 'IMPLEMENTED', 'TESTED', 'COMPLETE', 'VERIFIED', 'FAILED', 'BLOCKED', 'REVIEW PASSED'])
 }
 
 test('matrix requires separate proof and review fields', () => {

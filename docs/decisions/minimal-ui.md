@@ -10,3 +10,9 @@ Approved 2026-12-19 for all existing and future Lantern Bend interfaces.
 6. Review actual screenshots in both orientations and during combat. Exercise mouse, keyboard and simultaneous touch. Test narrow widths, font layout, duplicate content, signed-out and signed-in screens, backup recovery and a real-time defense. Use disposable data. Record device, comparison method and untested hardware. Update the screen inventory when adding a surface.
 
 Run node game/qa/interface.mjs full and node game/qa/interface.mjs webkit full on the local development server. For baseline captures use before with the previous revision on port 5176. Run the login fixture separately and all existing gameplay checks. Keep the evidence private.
+
+## One natural location
+
+"If there were only one place where this button, notification, instruction or action could appear, would this be the place where the player would most naturally understand it?"
+
+Use one primary location. Put costs, owned and missing quantities, locked reasons and immediate success or failure feedback beside the relevant action. Check child comprehension, illustrated cues, large targets, contrast and unobstructed gameplay on tablets, desktops and smaller screens. Avoid duplicate menus and conflicting prompts.
