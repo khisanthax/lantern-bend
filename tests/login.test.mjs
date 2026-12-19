@@ -1,0 +1,471 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { DatabaseSync } from "node:sqlite"
+import { generateKeyPair, SignJWT } from "jose"
+import { randomBytes } from "node:crypto"
+import { act, initialize, mac, Refused } from "../infrastructure/login/identity.mjs"
+import { vocabulary, aliases } from "../infrastructure/login/words.mjs"
+import worker from "../infrastructure/login/worker.mjs"
+
+const { privateKey, publicKey } = await generateKeyPair("RS256")
+const origin = "https://preview.invalid",
+  client = "fixture-app"
+const stamp = () => Math.floor(Date.now() / 1000)
+const email = (name) => name + String.fromCharCode(64) + "example.invalid"
+const secret = () => randomBytes(32).toString("hex")
+async function fixture() {
+  const store = new DatabaseSync(":memory:")
+  const db = {
+    sql: (s, ...params) => store.prepare(s).all(...params),
+    atomic(fn) {
+      store.exec("BEGIN")
+      try {
+        const value = fn()
+        store.exec("COMMIT")
+        return value
+      } catch (e) {
+        store.exec("ROLLBACK")
+        throw e
+      }
+    },
+  }
+  initialize(db.sql)
+  const key = secret()
+  const approved = {}
+  for (const who of ["manager", "second", "player"])
+    approved[await mac(key, "permit", email(who))] = who === "player" ? "player" : "manager"
+  const env = {
+    LB_GOOGLE_CLIENT: client,
+    LB_LOGIN_KEY: key,
+    LB_APPROVALS: JSON.stringify(approved),
+    LB_ENVIRONMENT: "development",
+    LB_PREVIEW_HOST: new URL(origin).hostname,
+    LB_MODE: "verify",
+    LB_GATE_KEY: secret(),
+    LB_CODE_MAC: secret(),
+    ASSETS: { fetch: async (r) => new Response("<head></head><body>game</body>") },
+  }
+  env.PLAYERS = {
+    idFromName: (n) => n,
+    get: () => ({
+      async fetch(url, init) {
+        try {
+          return Response.json(await act(db, env, JSON.parse(init.body), publicKey))
+        } catch (e) {
+          if (!(e instanceof Refused)) throw e
+          return new Response(null, { status: e.status })
+        }
+      },
+    }),
+  }
+  let counter = 0
+  function device() {
+    const ip = "test-device-" + ++counter
+    const jar = new Map()
+    const cookies = () => Array.from(jar.values()).join("; ")
+    const request = async (path, opts = {}) =>
+      worker.fetch(
+        new Request(origin + path, {
+          ...opts,
+          headers: { Cookie: cookies(), "CF-Connecting-IP": ip, ...opts.headers },
+        }),
+        env,
+      )
+    async function call(task, data = {}, status = 200) {
+      const r = await request("/access/" + task, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": String(Buffer.byteLength(JSON.stringify(data))),
+          Origin: origin,
+        },
+        body: JSON.stringify(data),
+      })
+      assert.equal(r.status, status, task)
+      for (const row of r.headers.getSetCookie()) {
+        assert.match(row, /Secure; HttpOnly; Path=\/; SameSite=Lax/)
+        const pair = row.split(";")[0]
+        if (row.includes("Max-Age=0")) jar.delete(pair.split("=")[0])
+        else jar.set(pair.split("=")[0], pair)
+      }
+      return r.ok ? await r.json() : {}
+    }
+    async function signed(who, purpose = "login", overrides = {}) {
+      const { nonce } = await call("start", { purpose, confirm: true })
+      const credential = await new SignJWT({
+        nonce,
+        sub: who,
+        hd: "example.invalid",
+        email_verified: true,
+        email: email(who),
+        iss: "https://accounts.google.com",
+        aud: client,
+        iat: stamp(),
+        exp: stamp() + 600,
+        ...overrides,
+      })
+        .setProtectedHeader({ alg: "RS256" })
+        .sign(privateKey)
+      return { credential, nonce, purpose, confirm: true }
+    }
+    const google = async (who) => call("google", await signed(who))
+    return { call, request, signed, google, jar }
+  }
+  return { env, device, sql: db.sql }
+}
+test("Google checks trust, approved membership, one-use browser challenge and stable subject", async () => {
+  const { device, sql } = await fixture(),
+    a = device(),
+    b = device()
+  for (const change of [
+    { aud: "other" },
+    { azp: "other" },
+    { iss: "bad" },
+    { nonce: "wrong" },
+    { email_verified: false },
+    { hd: null },
+    { exp: stamp() - 300 },
+    { iat: stamp() - 500 },
+  ]) {
+    await a.call("google", await a.signed("manager", "login", change), 403)
+  }
+  await a.call("google", await a.signed("unknown"), 403)
+  const first = await a.signed("manager")
+  await b.call("google", first, 403)
+  await a.call("google", first)
+  await a.call("google", first, 403)
+  const me = await a.call("profile")
+  assert(me.manager)
+  await b.google("manager")
+  assert.equal((await b.call("profile")).id, me.id)
+  await b.call("google", await b.signed("other", "login", { email: email("manager") }), 403)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 1)
+})
+test("manager grant and actor ownership are independent of Google login", async () => {
+  const { device, env } = await fixture(),
+    parent = device(),
+    visitor = device(),
+    second = device()
+  await parent.google("manager")
+  await visitor.google("player")
+  await second.google("second")
+  const create = { alias: aliases[0], confirm: true }
+  await visitor.call("create", create, 403)
+  await parent.call("create", { ...create, confirm: false }, 403)
+  await parent.call("create", { alias: "off-list", confirm: true }, 403)
+  await parent.call("create", create)
+  const {
+    children: [{ id }],
+  } = await parent.call("profile")
+  for (const task of ["replace", "pass", "pause", "forget"]) {
+    await second.call(task, { id, confirm: true }, 403)
+    await visitor.call(task, { id, confirm: true }, 403)
+  }
+  env.LB_APPROVALS = "{}"
+  assert.equal((await parent.call("profile")).signed, false)
+  await parent.call("pass", { id }, 401)
+})
+test("managed three words require an approved browser or one unused unexpired setup pass", async () => {
+  const { device, sql } = await fixture(),
+    owner = device(),
+    a = device(),
+    b = device()
+  await owner.google("manager")
+  const { pass, words } = await owner.call("create", { alias: aliases[1], confirm: true })
+  assert.equal(vocabulary.length, 1024)
+  assert(words.split(" ").every((w) => vocabulary.includes(w)))
+  const {
+    children: [{ id }],
+  } = await owner.call("profile")
+  await a.call("words", { words }, 403)
+  const newer = await owner.call("pass", { id })
+  await a.call("words", { pass, words }, 403)
+  await a.call("words", { words: words.toUpperCase().replaceAll(" ", "-"), pass: newer.pass, remember: true })
+  assert.equal((await a.call("profile")).id, id)
+  await b.call("words", { words, pass: newer.pass }, 403)
+  await a.call("logout")
+  await a.call("words", { words })
+  const issued = await a.call("pass", { id })
+  await b.call("words", { words, pass: issued.pass })
+  const records = sql("SELECT * FROM sessions")
+  assert(records.every((r) => r.expires - r.issued === 28800))
+  const child = await a.call("profile")
+  await a.call("disconnect", { handle: child.devices.find((d) => d.handle !== child.handle).handle })
+  await b.call("words", { words }, 403)
+  await owner.call("pass", { id })
+  const expired = await owner.call("pass", { id })
+  sql("UPDATE passes SET expires=0")
+  await b.call("words", { words, pass: expired.pass }, 403)
+  const newWords = await owner.call("replace", { id, confirm: true })
+  assert.equal((await a.call("profile")).signed, false)
+  await a.call("words", { words, pass: newWords.pass }, 403)
+  await a.call("words", newWords)
+  assert.equal((await a.call("profile")).id, id)
+  assert.equal(sql("SELECT * FROM retired").length, 2)
+  await owner.call("pause", { id, confirm: true })
+  assert.equal((await a.call("profile")).signed, false)
+  await owner.call("pass", { id }, 403)
+  await owner.call("resume", { id, confirm: true })
+  await a.call("words", { words: newWords.words }, 403)
+})
+test("concurrent setup pass use wins exactly once, trusted login lasts 30 days, sign-out revokes approval", async () => {
+  const { device, sql } = await fixture(),
+    owner = device()
+  await owner.google("manager")
+  const card = await owner.call("create", { alias: aliases[2], confirm: true })
+  const clients = [device(), device()]
+  const results = await Promise.all(
+    clients.map(async (d) =>
+      d.request("/access/words", {
+        method: "POST",
+        body: JSON.stringify({ ...card, remember: true }),
+        headers: {
+          Origin: origin,
+          "Content-Type": "application/json",
+          "Content-Length": String(JSON.stringify({ ...card, remember: true }).length),
+        },
+      }),
+    ),
+  )
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 403])
+  assert.equal(
+    sql("SELECT expires-issued AS duration FROM sessions WHERE kind='words'")[0].duration,
+    30 * 86400,
+  )
+  assert.equal(sql("SELECT count(*) n FROM browsers")[0].n, 1)
+  const id = (await owner.call("profile")).children[0].id
+  await owner.call("forget", { id, confirm: true })
+  assert.equal(sql("SELECT count(*) n FROM browsers")[0].n, 0)
+  assert.equal(sql("SELECT count(*) n FROM sessions WHERE kind='words'")[0].n, 0)
+})
+test("recovery requires fresh matching Google subject, purpose and session, with revocable backup keys", async () => {
+  const { device } = await fixture(),
+    a = device(),
+    b = device()
+  await a.google("manager")
+  await a.call("start", { purpose: "replace" }, 403)
+  await a.call("google", await a.signed("second", "replace"), 403)
+  const old = await a.signed("manager", "replace")
+  await a.call("google", { ...old, purpose: "remove" }, 403)
+  const { key } = await a.call("google", await a.signed("manager", "replace"))
+  assert.equal(key.length, 32)
+  await b.call("backup", { key })
+  assert.equal((await b.call("profile")).id, (await a.call("profile")).id)
+  await a.call("google", await a.signed("manager", "remove"))
+  assert.equal((await b.call("profile")).signed, false)
+  await b.call("backup", { key }, 403)
+})
+test("session and asset boundary during rollout and after family mode is switched off", async () => {
+  const { device, env, sql } = await fixture(),
+    a = device()
+  for (const path of ["/", "/index.html", "/assets/main.js"])
+    assert.equal((await a.request(path)).status, 401)
+  const body = await (await a.request("/")).text()
+  assert.match(body, /Family code/)
+  assert.match(body, /Player sign-in/)
+  const invalid = await a.request("/access/logout", {
+    method: "POST",
+    body: "{}",
+    headers: { Origin: "https://other.invalid", "Content-Type": "application/json", "Content-Length": "2" },
+  })
+  assert.equal(invalid.status, 403)
+  assert.equal((await a.request("/access/check", { method: "POST" })).status, 404)
+  await a.google("manager")
+  const game = await a.request("/")
+  assert.match(await game.text(), /lb-player/)
+  assert.match(game.headers.get("Cache-Control"), /no-store/)
+  assert.equal((await a.request("/assets/main.js")).status, 200)
+  sql("UPDATE sessions SET expires=0")
+  assert.equal((await a.request("/assets/main.js")).status, 401)
+  env.LB_MODE = "players"
+  const login = await a.request("/")
+  assert.equal(login.status, 401)
+  assert.doesNotMatch(await login.text(), /Family code/)
+  assert.equal((await a.request("/enter", { method: "POST" })).status, 405)
+  for (let i = 0; i < 10; i++) await a.call("words", {}, 403)
+  await a.call("words", {}, 429)
+})
+
+test("invalid signatures, expired challenges and backup challenges from a prior session are refused", async () => {
+  const { device, sql } = await fixture()
+  const a = device()
+  const bad = await a.signed("manager")
+  const parts = bad.credential.split(".")
+  parts[2] = (parts[2][0] === "a" ? "b" : "a") + parts[2].slice(1)
+  await a.call("google", { ...bad, credential: parts.join(".") }, 403)
+  await a.call("google", bad, 403)
+  const expired = await a.signed("manager")
+  sql("UPDATE challenges SET expires=0")
+  await a.call("google", expired, 403)
+  await a.google("manager")
+  const recovery = await a.signed("manager", "replace")
+  const prior = a.jar.get("__Host-lb-challenge")
+  await a.call("logout")
+  await a.google("manager")
+  a.jar.set("__Host-lb-challenge", prior)
+  await a.call("google", recovery, 403)
+  assert.equal((await a.call("profile")).backup, false)
+})
+
+test("signing out everywhere and expired browser proofs require new setup", async () => {
+  const { device, sql } = await fixture(),
+    manager = device(),
+    kid = device()
+  await manager.google("manager")
+  const card = await manager.call("create", { alias: aliases[3], confirm: true })
+  await kid.call("words", card)
+  const { id } = await kid.call("profile")
+  await kid.call("logout")
+  sql("UPDATE browsers SET expires=0")
+  await kid.call("words", { words: card.words }, 403)
+  const value = await manager.call("pass", { id })
+  await kid.call("words", { words: card.words, pass: value.pass })
+  const pass = await kid.call("pass", { id })
+  await kid.call("signout-all")
+  await kid.call("words", { words: card.words }, 403)
+  await kid.call("words", { words: card.words, pass: pass.pass }, 403)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 2)
+})
+
+test("independent Google players get a private identity, never a manager grant or a legacy import", async () => {
+  const { env, device, sql } = await fixture()
+  const owner = device(),
+    a = device(),
+    b = device()
+  await owner.google("manager")
+  const original = await owner.call("profile")
+  const card = await owner.call("create", { alias: aliases[0], confirm: true })
+  const child = device()
+  await child.call("words", card)
+  const childId = (await child.call("profile")).id
+  env.LB_MODE = "players"
+  assert.equal((await a.request("/")).status, 401)
+  await a.google("individual")
+  const me = await a.call("profile")
+  assert(me.signed && !me.manager && !me.managed)
+  assert.deepEqual(me.children, [])
+  assert.notEqual(me.id, original.id)
+  assert.notEqual(me.id, childId)
+  assert.equal((await a.request("/assets/main.js")).status, 200)
+  assert.doesNotMatch(await (await a.request("/")).text(), /lb-preview-import/)
+  assert.match(await (await owner.request("/")).text(), /lb-preview-import/)
+  assert.match(await (await child.request("/")).text(), /lb-preview-import/)
+  await a.call("create", { alias: aliases[1], confirm: true }, 403)
+  for (const task of ["pass", "replace", "pause", "resume", "forget"])
+    await a.call(task, { id: childId, confirm: true }, 403)
+  await b.call("google", await b.signed("new-person", "login", { email: email("manager") }))
+  const other = await b.call("profile")
+  assert(!other.manager && other.id !== original.id && other.id !== me.id)
+  assert.equal((await child.call("profile")).id, childId)
+  assert.equal((await owner.call("profile")).id, original.id)
+  await owner.call("logout")
+  await owner.google("manager")
+  const returning = await owner.call("profile")
+  assert(returning.manager && returning.id === original.id && returning.children[0].id === childId)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 4)
+})
+
+test("valid non-Gmail sign-in, return, backup and changed email follow the verified subject", async () => {
+  const { env, device, sql } = await fixture()
+  env.LB_MODE = "players"
+  const a = device(),
+    b = device()
+  const account = (mail) => ({ email: email(mail), hd: null })
+  await a.call("google", await a.signed("same", "login", account("one")))
+  const me = await a.call("profile")
+  assert(me.signed && !me.manager)
+  await a.call("google", await a.signed("other", "replace", account("one")), 403)
+  const { key } = await a.call("google", await a.signed("same", "replace", account("two")))
+  await b.call("backup", { key })
+  assert.equal((await b.call("profile")).id, me.id)
+  await a.call("google", await a.signed("same", "remove", account("two")))
+  assert.equal((await b.call("profile")).signed, false)
+  await a.call("logout")
+  await b.call("google", await b.signed("same", "login", account("two")))
+  assert.equal((await b.call("profile")).id, me.id)
+  await a.call("google", await a.signed("other", "login", account("two")))
+  assert.notEqual((await a.call("profile")).id, me.id)
+  assert.equal(sql("SELECT count(*) n FROM people WHERE permit IS NULL")[0].n, 2)
+})
+
+test("open enrollment preserves Google checks, paused status, role revocation and asset denial", async () => {
+  const { env, device, sql } = await fixture()
+  const a = device(),
+    owner = device()
+  await owner.google("manager")
+  env.LB_MODE = "players"
+  for (const change of [
+    { aud: "other" },
+    { azp: "other" },
+    { iss: "bad" },
+    { nonce: "wrong" },
+    { email_verified: false },
+    { sub: "" },
+    { exp: stamp() - 300 },
+    { iat: stamp() - 500 },
+  ])
+    await a.call("google", await a.signed("new", "login", change), 403)
+  const start = await a.signed("new")
+  await a.call("google", start)
+  await a.call("google", start, 403)
+  const { id } = await a.call("profile")
+  sql("UPDATE people SET paused=1 WHERE id=?", id)
+  await a.call("google", await a.signed("new"), 403)
+  assert.equal((await a.request("/assets/main.js")).status, 401)
+  const remaining = JSON.parse(env.LB_APPROVALS)
+  delete remaining[sql("SELECT permit FROM people WHERE permit IS NOT NULL")[0].permit]
+  env.LB_APPROVALS = JSON.stringify(remaining)
+  assert.equal((await owner.call("profile")).signed, false)
+  await owner.call("google", await owner.signed("manager"), 403)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 2)
+})
+
+test("two simultaneous first sign-ins get one player and stay separate from managed accounts", async () => {
+  const { env, device, sql } = await fixture()
+  env.LB_MODE = "players"
+  const a = device(),
+    b = device()
+  await Promise.all([a.google("same"), b.google("same")])
+  assert.equal((await a.call("profile")).id, (await b.call("profile")).id)
+  assert.equal(sql("SELECT count(*) n FROM people")[0].n, 1)
+  env.LB_MODE = "verify"
+  assert.equal((await a.call("profile")).signed, false)
+  await a.call("google", await a.signed("same"), 403)
+  env.LB_MODE = "players"
+  assert.equal((await b.call("profile")).signed, true)
+})
+
+test("game usernames persist across devices without re-keying an account or changing managed aliases", async () => {
+  const { device } = await fixture(),
+    a = device(),
+    b = device(),
+    c = device(),
+    kid = device()
+  await a.call("nickname", {}, 401)
+  await a.google("manager")
+  await b.google("manager")
+  await c.google("player")
+  const player = (await a.call("profile")).id
+  const first = await a.call("nickname", { player })
+  assert.match(first.name, /^[A-Za-z]+ [A-Za-z]+ [0-9]+$/)
+  assert.deepEqual(await b.call("nickname", { player }), first)
+  await c.call("nickname", { player, base: aliases[2], previous: first.name }, 409)
+  await a.call("nickname", { player, base: "not an alias", previous: first.name }, 403)
+  const base = aliases.find((n) => !first.name.startsWith(n + " "))
+  const renamed = await a.call("nickname", { player, base, previous: first.name })
+  assert(renamed.name.startsWith(base + " "))
+  assert.equal((await b.call("profile")).alias, renamed.name)
+  assert.equal((await b.call("profile")).id, player)
+  await b.call("nickname", { player, base: aliases[3], previous: first.name }, 409)
+  const { pass, words } = await a.call("create", { alias: base, confirm: true })
+  await kid.call("words", { pass, words })
+  const id = (await kid.call("profile")).id
+  assert.deepEqual(await kid.call("nickname", { player: id }), { managed: true, name: base })
+  await kid.call("nickname", { player: id, base: aliases[1], previous: base }, 403)
+  const other = (await c.call("profile")).id
+  const initial = await c.call("nickname", { player: other })
+  assert.notEqual(
+    (await c.call("nickname", { player: other, base, previous: initial.name })).name,
+    renamed.name,
+  )
+})

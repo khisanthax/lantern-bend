@@ -26,6 +26,218 @@ Append entries in chronological order. Record observed outcomes separately from 
 - Added a rejection test for credentials spanning multiple accounts. All 12 checks passed with `node --test`. Ran `node infrastructure/check.mjs profile development` and `node infrastructure/check.mjs profile production` against the live account. Both verified one accessible account, the namespace and the expected D1 name and identifier. The Worker list was empty.
 - The foundation is ready for milestone A. No active setup blocker remains. Next work is the private local preview. Hosted identity, server secrets, room bindings, migrations, backup recovery testing and release approval remain future work. Reverting the verification helper has no cloud or save effect. Keep infrastructure in place.
 
+## 2026-12-18 · A · Bedroom checkpoint
+
+- Started from the latest main on the approved milestone branch. Checked the private handoff, all six concept views and data against the reference snapshot. Reused this game's original local-only prototype from before service integration. No private history, online code, evidence or private illustrations accompany it.
+- Added narrow runtime media exceptions. Verified representative paths with Git and passed 13 repository checks. The Windows launcher serves only the built game on loopback port 4177, keeping older local origins isolated.
+- Chromium touch input changed the top, switched the moon lights on, refreshed the room, confirmed the star sweater and entered the independent practice slot. Shared the playable checkpoint. Next checks cover furniture safety, downstairs interactions, cooking, patrols, art, touch guidance and full defense.
+
+## 2026-12-18 · A · Survival and home
+
+- Added a shared cupboard and trunks, well, berries, timed meals, water, jam, hand recipes, workbench furniture, repair and neighborhood patrols. Kept stable prop IDs and added default values for earlier local saves. Commands go through a local actor and world port.
+- An adjacent stone pickup failed directly after berry gathering. The player now holds the interaction until the tool cooldown expires. All eight new house checks passed, including cancellation and one-time completion across a load, collision, patrol investigation, single and group breaches, early victory and save compatibility.
+- Tested the existing full route and the seven replay checkpoints. Presentation and touch refinements remain in progress.
+
+## 2026-12-18 · A · Bedroom, block and defense presentation
+
+- Integrated the wardrobe preview, wearable pieces, stride and swing animation, lighting, wider woodland, guidance, synthesized sound and optional music. Scoped geometry around the current lot for software rendering. Kept stable game IDs across both looks.
+- Screen review found a blank wardrobe preview on a narrow phone and a covered map button in short landscape. Adjusted canvas composition and compact spacing. Rechecked phone and tablet captures, tested actual touch input and measured visible HUD targets. Fixed the landscape overlap.
+- A real-clock touch run of the compiled game reached dusk, switched styles mid-wave, reloaded, sheltered, earned 18 house gold, slept to Day 4 and returned to the untouched normal slot. Captures are retained locally. No changes to cloud infrastructure. Remaining work is packaging, clean installation and draft review.
+
+## 2026-12-18 · A · Local verification and packaging
+
+- On the presentation revision and launcher checkpoint `df1189e`, ran `npm test`, `npm run build`, Chromium desktop and phone, WebKit tablet, control gestures, real-clock recording and frame sampling. See [results](docs/playtesting/milestone-a.md). All 28 checks passed. All seven replay hashes matched and a live browser comparison across the palette change was byte-identical.
+- The exported world filename could evade generic save exclusions. Added the exact filename family and verified normal, practice and duplicate downloads with Git. Verified the compiled ZIP after extraction on a separate loopback port. All ten built files matched. Launched the Windows command from the project to install, build and reuse the game on port 4177. The server rejected requests for source and private paths.
+- Assumptions for this preview are one solo tab, local IndexedDB, a starter block with a scenic outer tree line, and preparation time measured while playing. No hosted endpoint, online account or shared world. Still pending are a clean branch installation, physical iPad measurement and family feedback. Export both slots before any rollback. To roll back locally, close the launcher and switch to a known good checkout, keeping browser data intact. No database migration or cloud rollback is needed.
+
+## 2026-12-18 · A · Public checkout and review
+
+- Pushed only the milestone branch and opened draft PR #1. At `41ec200` cloned anonymously with the credential helper disabled, ran `git fsck --full` and matched all 60 checked-in files by SHA-256. On Windows the command file performed a clean install and built the game. All 28 checks passed again. Every compiled asset matched, and Chromium loaded the clean build, kept an outfit through reload, entered the wave and changed art. The server rejected requests for source and Git files. No account or deployment changes.
+- On reviewing the real-clock recording, noticed the attack message could cover the glass meter. Moved it away from the meter during combat. The new overlap assertion passed at desktop, tablet and both phone aspect ratios. Reran the full Chromium route through Day 4 and all 28 tests. Rebuilt the private package and checked all ten runtime files after extraction. The recording predates the message relocation.
+- Ready for local family review. No merge or release. Keep the outstanding physical-device and child usability checks visible. Milestone B remains separately scoped.
+
+## 2026-12-18 · A · Windows relaunch verification
+
+- Repeated the anonymous clean install at `c34c9bd` after the meter fix. All 60 tracked files, startup marker and ten compiled files matched. All 28 checks and the clean Chromium play check passed again.
+- An already-running server returned success but the initial relaunch did not leave a visible game tab. Changed the Windows launcher to wait for the URL to be passed to the default browser before exiting. Ran the command again and verified the matching browser tab with the saved Day 1 room, full health and Try Night 3. This change affects the launcher only.
+
+## 2026-12-18 · A · Private development hosting
+
+- Reviewed draft #1 at `ea25362` and based a separate preview branch on that exact revision. Kept the Windows launcher, gameplay, save format and local origin. Added adaptive display resolution, safe-area spacing, input and audio recovery and handling for unavailable or interrupted WebGL.
+- The scoped profile could not administer Zero Trust and there was no approved email list. Used a randomly generated family code for this preview. Anyone with the code can play. Individual access controls are unavailable. No extra permissions or paid services were added.
+- Verified the dedicated development configuration and live account before scoped operations. Enabled only the protected development hostname. Proved the access boundary on inert files first, repeated the gate checks and uploaded ten runtime files to Workers Static Assets. Rechecked the script receipt, six bindings and disabled version previews. No D1 bindings, database writes or production changes.
+- One authenticated stylesheet request returned 404 immediately after upload. Subsequent checks matched the complete build byte for byte. Direct anonymous GET, HEAD and Range requests, wrong codes and damaged cookies were denied. The protected content remained inaccessible after authorized downloads. The [rollback procedure](infrastructure/preview/README.md#rollback) closes the development route and keeps saves intact. Verified live status only, without interrupting the site.
+
+## 2026-12-18 · A · Hosted family verification
+
+- Used Chrome and touch-enabled Windows WebKit on the actual protected site. Both completed the real-clock route through dressing, decorating, gathering, crafting, barricading, changing styles, reloading mid-wave, sheltering, sleeping and reaching Day 4 with 18 house gold. Returned to the separate Day 1 slot. Replaced an unreliable temporary message assertion with a menu check. Saved private desktop and tablet captures outside source control.
+- Verified movement and UI, browser restart and recovery from a deliberately damaged current save in disposable Chrome, Edge and WebKit profiles. Tested audio in Chromium. Native headless freeze did not signal a visibility change. Simulated interruptions and a forced graphics reset exercised the new pause and resume handlers. WebKit on this workstation had no Web Audio implementation.
+- Passed 17 repository and 14 game checks, the production build, local desktop, phone and WebKit checks, keyboard, wheel, pinch and five HUD layouts. See the [hosted record](docs/playtesting/hosted-preview.md) for frame samples and caveats. High-density Windows WebKit was slow, particularly while another WebGL window was rendering. Physical iPad Safari performance, audio, app switching, multi-touch and family feedback remain open. No merge, public release, player accounts, multiplayer or cloud saves.
+
+- Final checks confirmed the fallback message and retry button in Chrome with WebGL disabled. Rebuilt the game, then verified all eleven URL forms against the ten files. Windows WebKit at the same mobile viewport reached about 51 fps at 1× and 9–14 fps at 2× after the launcher tab was in the background. A 2× solid-color WebGL control measured about 19 fps. Kept the adaptive renderer after a lower-detail experiment had limited benefit.
+
+## 2026-12-18 · Player access · Implementation and verification
+
+- The owner brought Google and three-word managed login forward from milestone B. Reviewed the approved account behavior read-only and implemented an independent development directory. Kept multiplayer, cloud saves, production, existing databases and the Windows launcher unchanged.
+- On the dedicated player branch based on draft #2, added Google signature, claims, approval and one-time challenge verification, managed words with a browser proof or setup pass, manager checks, progressive limits, sign-out, revocation and backup access. A new SQLite-backed Durable Object is configured for authentication only. The hosted directory has not been created.
+- Added separate device-local save namespaces and a confirmed one-time copy of earlier preview saves. The original two slots remain intact. Added player account access to the game and recovery menus.
+- Created a dedicated Google development project and prepared the testing configuration. The provider requires a policy agreement before client creation. Owner approval and the explicit manager designation are pending. No private values are stored in this repository.
+- A browser route mock failed to reproduce WebKit's secure cookie flow. Moved local QA to an ephemeral loopback HTTPS server with real response headers. Both Chromium and WebKit passed both modes, including first setup, return, word replacement, revocation, backup recovery, save separation and legacy copy in verification mode. Google identities and signing keys in these tests were synthetic. See [verification steps](docs/playtesting/login.md).
+- Updated the local Worker simulator after the first audit flagged development dependencies. Clean installation and production build passed. The bundle size warning remains. All 27 repository and 14 simulation tests passed. The subsequent dependency audit had no findings.
+- Verified the pinned live deployment and route with read-only checks. The original family code still reached the hosted game and anonymous requests for protected assets failed. No login service was deployed. The [rollout and rollback procedure](infrastructure/login/README.md) requires both methods to pass on the live revision before retiring the family code. No merge or public release.
+
+## 2026-12-18 · Player access · Private development activation
+
+- The owner approved the Google API Services User Data Policy and first manager. Configured the dedicated Google client in testing with one test account, only the preview origin and basic identity scopes. Kept approvals, account details, protected material and rollout receipts outside Git.
+- Reconfirmed the dedicated account, Worker, bindings and route before the staged switch. The initial HTML comparison during propagation differed. A complete repeat matched the reviewed build. Verified the existing family login, live Google sign-in and management screen, new managed player setup, rejection of a spent pass and words-only return before proceeding on the same build.
+- Switched the development Worker to player access only. The old cookie failed and the form stopped accepting submissions. The settings guard detected the provider retaining both omitted secrets. The bulk operation left them present, so the operator removed each by exact name after rechecking the target. Independently checked the live bindings, inventory and route. Replaced the private code-display helper with sign-in guidance. The game launcher is unchanged.
+- Repeated both live sign-ins. Verified all 11 protected paths, 44 signed-out checks, the signed-in download set, isolated player privileges and the unchanged link in the QR code. The test player was paused after QA. The previous session and remembered browser no longer grant access. Signed the manager out and removed temporary QA credentials.
+- Adapted hosted tests for disposable managed players, player-specific save recovery and the hidden background screen. Serialized setup to avoid overlapping pass use. Added coverage for stale secret bindings. Passed 27 repository tests, 14 game checks, TypeScript and Vite build, and audit with zero reported vulnerabilities. Vite still warns about the game bundle size.
+- Chrome and simulated tablet WebKit finished the full hosted route through Day 4. Chrome, Edge and WebKit passed browser restart and backup recovery. See [login QA and performance](docs/playtesting/login.md) and [rollback](infrastructure/login/README.md#rollback). Slow high-density Windows WebKit, unavailable audio on that backend, physical iPad validation and family feedback remain open.
+- Development only. No production or D1 changes, multiplayer, cloud saves, merge or public game release.
+
+## 2026-12-18 · Milestone A performance · Local review
+
+- Checked drafts #1, #2 and #3. The audited preview at `2e5296f` and login baseline `27aab58` have identical navigation, simulation and graphics modules. Used the later baseline to retain the current player work.
+- Reproduced the downstairs wall delay. Tested the supplied proposal in isolation, then added a conservative destination check and permanent regressions. All 83 complete path results matched both historical revisions. The matched Chrome median fell from 128.1 ms to below one millisecond.
+- Kept exact-size mesh buffers and per-group walker geometry. Compared both styles across 212 props, scenery, floors and characters. Checked individual picking, animation, cleanup and repeated switches. Kept existing lighting, resolution policy and eager landscape construction after separate trials.
+- Passed 27 repository and 19 game tests, including all seven replay hashes, and the production build. Zod annotation and bundle size warnings remain. Ran browser checks one at a time. The 180.3-second WebKit defense survived a live switch and reload, paid once and reached Day 4 with the original Day 1 save intact.
+- Chrome, Edge and WebKit passed local browser restart and backup recovery after adjusting the loopback test for WebKit cache revalidation. Chrome and Edge passed audio, simulated suspension and graphics recovery. Four isolated login scenarios passed. Windows WebKit lacked Web Audio and averaged 13.3 fps during the long upstairs segment at 2×, with 79 intervals over 100 ms. A bare WebGL control also slowed substantially at 2×.
+- See [measurements, commands, physical device check and rollback](docs/playtesting/performance.md). Physical iPad acceptance and family feedback remain open. No gameplay, save schema, launcher, authentication or infrastructure changes. No push, merge, deployment or Milestone B work.
+
+## 2026-12-18 · Milestone A performance · Private delivery preparation
+
+- Rechecked project decisions, the three open drafts and the current player-login revision. The rebuilt Worker and ten original static files matched the saved development fingerprint. Pinned the deployed player-only version, runtime, directory and receipt privately. The operator's read-only rollback check passed.
+- Added per-search obstacle filtering, shared scenery buffers, gradual 3D quality recovery, reuse of HUD content and an optional local FPS display. Verified 83 path comparisons and 72 boundary cases. Recorded [measurement methods, limitations and rollback](docs/playtesting/performance-deployment.md). Both high-density Windows WebKit builds remained below 30 FPS in the paired defense trial.
+- Clean install, audit with zero known vulnerabilities, 27 repository checks, 24 game checks including seven replay checkpoints, TypeScript and production build passed. The existing annotation and chunk warnings remain. Desktop, narrow phone and tablet previews, controls, device recovery and four offline login scenarios passed. Used isolated synthetic players throughout. No actual family credentials or browser data were used.
+- The cross-version fixture retained manager and player identities, both slots and previous revisions. A hidden help paragraph could match the rotation prompt. Changed QA to observe visible controls. A beanbag layout blocked access to the shelf on both builds. Verified a second legal position that preserves the route, without changing placement mechanics.
+- Both desktop channels recovered the clock, audio and WebGL after simulated interruptions. Windows WebKit lacks Web Audio. Chrome, Edge and WebKit reopened the saved outfit and recovered the previous revision in disposable storage. Anonymous access checks denied both old and new file paths before deployment.
+
+## 2026-12-18 · Milestone A performance · Private deployment
+
+- The repeat Chrome upgrade and rollback fixture passed. The full 180.7-second defense included a registered player attack and a style change. The mid-wave reload kept six attackers and 2:46 remaining. A single reward, sleep and Day 4 were verified. The personal world was unchanged. The previous build read the optimized Day 4 save on the same account.
+- Repeated all 51 automated checks, TypeScript, the build and audit. Verified all three open drafts before opening draft #4 against the player-login branch. Kept the kit, captures, credentials and operational receipts private.
+- Deployed the reviewed development version at 100%. The same Worker bundle, player namespace, inherited login bindings, account and host were verified. Profile and status passed before and after. Checked the preceding player-only version as a rollback target after activation. No production, D1, authentication code, launcher, save format or multiplayer changes.
+- Anonymous access remained blocked across 12 game paths. The retired form was closed. Chrome, Edge and simulated WebKit loaded the managed controls and Google challenge on the real site. The available browser was signed out. Real Google completion, authenticated session and asset checks, a fresh synthetic hosted playthrough and physical iPad acceptance remain open. See [details and recovery steps](docs/playtesting/performance-deployment.md).
+
+## 2026-12-18 · Milestone A · Google players in development
+
+- The owner requested sign-in for any Google player on the existing development host. Added ordinary player enrollment by verified subject. Existing manager grants stay bound to their profiles. New independent players do not see the old unassigned-world import prompt. Kept user IDs, managed credentials, sessions, directory schema, save keys and world formats.
+- Reviewed the private proposal against draft #4 at `11c3146` and applied it after the owner confirmed the broader development audience. On Windows with Node 24, a clean locked install and audit reported zero known vulnerabilities. All 31 repository and 24 game tests passed. TypeScript and the production build passed with existing annotation and bundle size warnings.
+- Reran both local login modes in Chromium and WebKit. Added a browser check with an unassigned world and two independent Google subjects sharing the same browser. Verified separate outfits, a stable returning ID, no manager controls and no legacy import prompts. Existing managed setup, remembered login, revocation, recovery and eligible import still passed.
+- A separate isolated rehearsal started with the previous Worker and game, changed to this pair, rolled back and reapplied it using one local directory and browser origin. Chrome and simulated tablet WebKit retained the original manager, the managed account, personal and practice worlds and backups. New independent sessions were denied on the previous build and became usable again after reapplying the update. These Google signatures were simulated.
+- Verified the dedicated external Google client in testing, its single development origin and no additional API scopes. Checked the prior live manager enrollment record, directory continuity, original build fingerprint, operator scope, route flags and rollback target. Before deployment 13 distinct current, prior and candidate game paths rejected anonymous GET, HEAD and partial requests with a dummy retired cookie. Real-account and physical iPad acceptance remain separate.
+
+## 2026-12-18 · Milestone A · Google player access deployed
+
+- Deployed the paired Worker and assets from `b60483b` on the existing development origin, based on performance draft #4. The code change is `26917ed` and the expanded regressions are `7f619e9`. Kept the same player namespace, secret bindings, manager grants, browser origin and version-preview restrictions. No Google configuration, production, reserved database, launcher or gameplay changes.
+- After staging, the provider listed the latest uploaded Worker fingerprint while the old version still had all traffic. Activation stopped. Independently verified both version IDs and fingerprints, the deployment receipt and routing, the directory and the old live login scripts. Updated the private operator to check the uploaded and serving versions independently. Repeated review passed before traffic switched.
+- Verified 100% development traffic on the new pair, the exact updated login scripts, all 13 anonymous asset denials for each method, the closed family form, profile and live status, and the previous paired rollback target. Chrome, Edge and simulated WebKit completed signed-out profile and Google challenge checks. The normal browser was signed out. [Real unlisted account, manager and managed sign-in and physical iPad checks](docs/playtesting/login.md#verified-google-player-enrollment) remain pending.
+
+## 2026-12-18 · Milestone A · Illustrated local build
+
+- Read the visual handoff at `587d85b` and used the playable successor `aadbec5` as the base of `codex/illustrated-stairs`. Kept the access patch, launcher, account and save keys, gameplay content and live environment unchanged. No merge, deployment or multiplayer work.
+- Added a fixed-tick flight with a reversible saved position and real entry and exit routing in `91d3f71`. Built the elevated interior first, reviewed matched bedroom and hall pairs, then extended the materials, exterior, trees and both camera modes in `4aab4a4`. Corrected striped seats, a hidden carrier, invalid branch transforms, an obsolete tablet tap and a window frame that hid arriving attackers.
+- Added traversal, restore, zoom, geometry and browser evidence checks in `bf3d709`. Ran a clean install, 60 passing automated checks, all seven unchanged replay hashes, TypeScript, build and dependency audit. Checked Chrome, Edge, Chromium phone and simulated WebKit tablet with disposable profiles. A software-rendered login run timed out under load. Chrome and WebKit passed the local sign-in and recovery fixtures. Two real-time compiled defenses reached Day 4 with one reward and an unchanged personal world.
+- Kept the matched captures, concept comparisons and uncut silent staircase route private. The [test record and rollback](docs/playtesting/illustrated-stairs.md) detail the comparison, saved-world round trip, corrections and limitations. Owner art review and physical iPad Safari remain open. High-density WebKit still stutters, especially during a mid-stair switch.
+
+## 2026-12-18 · Illustrated development deployment
+
+- Fixed the loopback link caught by the documentation check. Ran npm test (31 + 29 passed), npm run build and the two-slot synthetic rollback exercise. The reviewed package and rebuilt game matched. Both earlier worlds passed the older validator again after landing.
+- Verified the development profile and status before and after. Staged 8edf81a with the same login Worker, inherited credentials and directory. Only the entry page and game script needed upload. Confirmed full development traffic, unchanged QR destination, disabled version previews and the read-only rollback check against the prior players release. No merge, production or database changes.
+- All 11 distinct old and new game paths denied anonymous GET, HEAD and range probes before and after. Both login modules matched. Chrome, Edge and simulated tablet WebKit loaded managed controls and the Google challenge. No active disposable login was available for authenticated live gameplay. Family data remained untouched. Physical iPad and returning player checks remain open. See [hosted rollback](docs/playtesting/illustrated-stairs.md#hosted-rollback).
+
+## 2026-12-18 · Family playtest candidate
+
+- Based codex/family-controls on the unmerged illustrated build at 1709275. Rechecked the visual handoff and private development receipt. Preserved Google enrollment, player bindings, storage keys, launcher, fixed simulation and illustrated stairs. The [requirements and measurement record](docs/playtesting/family-controls.md) covers the review passes.
+- Added analog touch movement, orbit, recentering, gear and attack controls. Added recognizable doors, structural impacts, deliberate glass damage, restriction explanations, outfit layers, labeled gold, clearer world selection, daylight and four rendering settings. Corrected cross-floor danger checks, reverse-view occlusion and simultaneous taps that could lose the attack click.
+- A clean install initially competed with an open Windows bundler. Closed the test processes, repeated npm ci and isolated compiled launches. Corrected a reload harness race with IndexedDB initialization. npm audit reported zero vulnerabilities. npm test passed 31 infrastructure and 38 game checks including replay. TypeScript and production build passed with a bundle size advisory.
+- Matched desktop Chrome stayed near 101 FPS. Simulated high-density WebKit bedroom rose from 18.6 to 37.1 FPS and wave from 17.9 to 38.4 FPS. Expensive canvas presentation and UI blending mattered more than removing outdoor triangles. Reused alternate style resources. First switch and software rendering remain slow. Retained 150 geometries, seven textures, 49 listeners and 208 DOM nodes from six through 36 swaps in the final Chrome stress run.
+- Tested local Worker identity fixtures, revocation, setup, recovery, save isolation and both reader directions with disposable data. Keep evidence private. Preserve the prior players Worker and matching assets for rollback. Physical iPad and interactive live identity review remain open.
+
+## 2026-12-18 · Family development rollout
+
+- Draft #7 stacks on #6. The final compiled route took 180.5 seconds for the wave, rewarded once and retained the personal save. Local Worker fixtures in both modes and both browser families passed. Edge and WebKit revisited the old game after upgrading disposable saves. Repeated high-density stair checks in isolation. Cold reload with a first style switch remains slow. See [measurements and rollback](docs/playtesting/family-controls.md).
+- Pinned the previous illustrated release and matching assets. A provider 401 interrupted staging after manifest acceptance. Stopped and verified the original remained both latest and active. Rechecked permissions and pinned state, then used a fresh session for the identical manifest. The provider needed no additional files. Verified unchanged login Worker, inherited credentials, player directory and private routing. Activated only f99ea1b on development. Postflight confirmed 100% traffic, the original QR destination, disabled alternate previews and prior rollback compatibility. No merge.
+- Verified signed-out protection of all 12 asset paths, both public login modules, managed controls and Google challenge on Chrome, Edge and simulated tablet WebKit. Authenticated hosted play, physical iPad and interactive account continuity remain pending. No family credentials or data were used.
+
+## 2026-12-19 11:23:39 -05:00 · Reporting policy and release inventory
+
+- Made checkpoint reporting mandatory. Compared public development history at 6dc2619 with the playable branch. Fourteen later commits lacked public progress records, including town travel, names and the interface overhaul. Created a documentation branch from the last public development record to avoid publishing private material.
+- Development profile, live status and rollback checks passed. Cloudflare reported 72213006 active and newest with the expected assets and alternate previews off. Retained a80d0cd2 for rollback. No deployment performed.
+- Player directory and binding checks passed. No login or save exercise in this read-only check. No frame measurements taken. Physical tablet and signed-in live acceptance remain open.
+- Next, publish the historical checkpoints from recorded evidence and rerun independent checks.
+
+## 2026-12-19 11:24:37 -05:00 · Historical backfill for December 19
+
+Times below are original development commit times (UTC−05:00), not inferred activation times. Evidence comes from implementation diffs, browser reports, compatibility runs and release records. Versions are abbreviated. All hosted operations were development only. Browser timings were local Windows samples. WebKit tablet results were simulated. No physical iPad or signed-in family acceptance is implied.
+
+### 2026-12-19 07:55:06–07 -05:00 · Streaming prototype
+
+- Isolated the trial and its saves. Kept the existing district boundaries. Fixed overlapping preferences, compass placement, stalled tile requests and trial metadata in release output. Corrected empty tile readiness, request counts and patrol accounting in tests.
+- Build, 72 tests, synthetic sign-in and recovery, browser save continuity, retry and disposal checks passed. Four Chrome sweeps each averaged 119 FPS with 9 ms p95 and ended at 83 geometries and seven textures. Two simulated WebKit sweeps averaged 12 FPS with 113 ms p95. Physical performance unresolved.
+- Cloudflare remained on 09fe1f23. No activation or rollback change. Next, integrate streaming in normal play and retest both save slots.
+
+### 2026-12-19 08:48:01–08:53:27 -05:00 · Ronkonkoma map, fast travel, forest and music
+
+- Enabled bounded road streaming during authenticated gameplay without a special URL. Cancelled obsolete loads and disposed of outgoing geometry. The town map shows the player, destinations, distance and tracking. Home starts available. Visiting the grove and landmarks unlocks travel per world. Waves, nearby zombies and incompatible player actions prevent travel.
+- Removed the invisible grove barrier. Wood, resin, berries, fiber and stone can be gathered with persistent depletion and regrowth. Added default-on exploration and defense music with separate preferences. Landmarks remain destinations without new interiors.
+- Build, clean install, audit (zero findings) and 74 tests passed. Browser tests covered failed request recovery, discovery, danger restrictions, gathering, audio, controls and one defense reward. Synthetic login passed. Edge and WebKit exercised both disposable slots across upgrade, rollback and re-upgrade. Older readers can return out-of-bounds players Home. Discoveries and depletion survived the round trip.
+- Chrome walking and defense stayed at 120 FPS. Simulated WebKit walking changed from 28.2 to 28 FPS and defense from 27.9 to 26 FPS. Grove measured 31.3 FPS. Four Chrome sweeps ended at 101 geometries and seven textures. Tablet pacing and listening balance remain open.
+- Candidate tested locally. Cloudflare baseline 09fe1f23 retained for rollback. Next, confirm activation and protection.
+
+### 2026-12-19 08:57:57 -05:00 · Town release verification
+
+- Cloudflare history pagination interrupted postflight. Expanded the history request while preserving completeness checks and matched the activation receipt without a second activation. Verified f25aec3d at full traffic with matching rollback 09fe1f23.
+- Profile, status, rollback, protected asset and retired credential checks passed. Chrome, Edge and WebKit showed both login paths. Directory unchanged. Save compatibility was tested locally above. No hosted FPS measurement or signed-in test. Next, verify account labels without changing save ownership.
+
+### 2026-12-19 09:06:29–09:19:52 -05:00 · Usernames and overhead labels
+
+- Added server-validated player names tied to existing identities. Managed names remain read-only. The overhead label tracks the character and hides during wardrobe use, death and distant zoom. No credential, permission or save key changes.
+- Chromium and WebKit checked tracking, visibility, practice, reload and managed restrictions. A timeout under load and competing mock handlers disrupted rename testing. Consolidated the injected failure into one handler. Normal and isolated verification runs passed in both engines, including retry, separation and recovery.
+- Chrome walking changed from 116 to 120 FPS and defense held 120. Three simulated WebKit comparisons disagreed, with candidate walking at 5.6, 21.8 and 30.1 FPS. Host contention prevents a reliable speed claim. Development remained on f25aec3d pending release checks. Next, verify the staged package and rollback.
+
+### 2026-12-19 09:23:39 -05:00 · Player name release
+
+- Clean install, audit (zero findings), 75 tests, build, package comparison and gameplay regressions passed. Bundle size advisory remains. Verified Cloudflare a80d0cd2 at full traffic, prior f25aec3d available, directory unchanged and alternate previews off.
+- Anonymous name and game asset requests were denied. Both login options appeared in three browsers. Local player separation and save reload passed. No new live defect or hosted frame sample. Next, repeat the combined town and name checks. Live signed-in acceptance pending.
+
+### 2026-12-19 10:13:00 -05:00 · Integrated release recheck
+
+- Verified all 287 rebuilt assets matched. Cloudflare a80d0cd2 and rollback f25aec3d confirmed. No redeployment. All 75 tests passed, audit clean. Passed 2,700 m traversal, tile retry, grove, map, danger, stairs, music, names and mid-wave reload with one reward.
+- Simulated WebKit timed out under concurrent load and passed alone unchanged. Both local login modes and disposable Edge and WebKit save round trips passed. Chrome walking and defense held 120 FPS. Simulated WebKit measured 27.1 and 29.8 FPS respectively. Four Chrome sweeps measured 11.05 to 11.39 MB heap. Sustained tablet performance remains open. Next, check the interface changes against this baseline.
+
+### 2026-12-19 10:31:28–10:38:18 -05:00 · Interface implementation and corrections
+
+- Applied one-word actions, descriptive accessible names, illustrated inventory, explicit selection and contextual warnings across game and account screens. Fixed a stair caption and a missed WebKit tap by updating the crafting timer without replacing its button. Updated compatibility fixtures for both town and earlier saves.
+- Seven viewport checks, 75 automated tests, build and local login suites passed. Edge and WebKit verified upgrade, rollback and re-upgrade with both slots. A 180.7 second defense survived reload and paid once. Chrome mean FPS changed from 118.0 to 117.1 and simulated WebKit from 20.7 to 20.6. Menu response changed from 95 to 91 ms and 29 to 33 ms respectively.
+- Cloudflare baseline a80d0cd2 retained. No tablet speed improvement established. Next, verify the active version and fallback.
+
+### 2026-12-19 10:47:14 -05:00 · Interface release verification
+
+- The initial operator check stopped before writing. Fresh checks passed unchanged. Verified two builds, activated Cloudflare 72213006 and confirmed matching assets, routing, bindings and rollback a80d0cd2. No production change.
+- Chrome, Edge and simulated WebKit passed signed-out setup, Google frame, login module and asset denial checks. Save verification used disposable local copies only. No hosted FPS sample. Next, repeat independent release checks and retain physical tablet and signed-in acceptance as open items.
+
+## 2026-12-19 11:25:15 -05:00 · Verify the backfill and repeat release tests and package comparison
+
+- Published the policy and historical entries, verified remote commits 5f0d713 and 9373b30, and opened draft #8. Both outgoing commits passed the secret scan. Streaming, map, travel, player labels and interface runtime remain unchanged.
+- npm test passed 32 infrastructure checks in 678 ms and 43 game checks in 4.90 s with no failures or skips. This included Google enrollment, managed access, recovery, per-world travel rollback and grove regrowth. No real accounts or saves used.
+- TypeScript and production build passed. Vite took 3.45 s. All 287 files matched the release package by directory diff. No new defect. The existing chunk size advisory remains. No new frame sample.
+- Cloudflare development last verified at 72213006 with a80d0cd2 retained. Identical assets require no redeployment. Next, repeat signed-out hosted checks. Physical performance and interactive sign-in remain unverified.
+
+## 2026-12-19 11:26:23 -05:00 · Confirm active development assets, rollback and signed-out login protection
+
+- Rechecked the development profile, status and rollback. Cloudflare 72213006 remains active and newest with the matching package, expected player directory, credential bindings, Worker-first protection and alternate previews disabled. Previous a80d0cd2 retained. No activation, rollback or production operation.
+- Live Chrome, Edge and simulated tablet WebKit showed the managed login, setup controls and Google challenge frame. Verified login module hashes. Sampled old and current protected paths denied anonymous GET, HEAD and range requests with the retired cookie. The retired endpoint stayed closed and unsigned name updates returned 401. Expected unauthorized responses appeared in Chromium. No new defect required a fix.
+- Current streaming, map, discovery travel, grove, music, overhead names and interface package is unchanged. No authenticated game or save was opened in this pass. Local compatibility tests are recorded above. No live gameplay timing collected.
+- Remaining acceptance requires physical iPad measurements, listening review and authorized signed-in play. Keep the current release in place. Recheck the target and matched rollback before any future activation.
+
+## 2026-12-19 11:29:41 -05:00 · Audit governance inheritance and establish the QA baseline
+
+- Reviewed project safeguards, existing tests, branch history and four clean worktrees. Created a 31-item governance checklist. Main lacks later reporting and interface instructions. Preparing a dedicated main-based proposal and active branch copies.
+- Baseline node --test passed 12/12 on main in 181 ms. Playable branch reference tests passed 5/5. Fixed an indentation assumption in the private checklist generator and verified 31 rows. No runtime metrics apply.
+- No Cloudflare operation. Last recorded development 72213006, rollback a80d0cd2. No login or save change or live retest. No blocking defect. Next, add policy, templates, tests and independent review. Main inheritance requires an authorized merge.
+
 ## 2026-12-19 11:31:59 -05:00 · Require traceable QA, independent approval and evidence for completion
 
 - Added 16 policy sections, five templates and three read-only checks. Reconciled setup-era guidance with current interface, reporting and release safeguards. Main baseline 12/12 in 181 ms. Candidate node --test passed 15/15 in 199 ms including missing evidence and prechecked release gate cases. No failures or skips.
@@ -43,3 +255,92 @@ Append entries in chronological order. Record observed outcomes separately from 
 - Separate reviewer APPROVED all 31 items after checking corrected headings against source, complete diffs and branch inheritance. Reviewed governance at 0e11691 and progress mirror 852bb0e. All 31 implemented, verified and independently passed, zero failed or blocked. No open findings.
 - Independent node --test passed 15/15. No skips or gameplay measurements applicable. Identical governance files across active branches. No runtime, account or storage changes. Prior local login and save regressions passed. No live test or deployment. Last development record 72213006, fallback a80d0cd2.
 - Draft #9 targets main. New branches from main will inherit the rules only after authorized integration. Older branches require reconciliation. Keep the existing game and private implementation history separate.
+
+## 2026-12-19 11:41:46 -05:00 · Audit Milestone A integration and identify missing release inputs
+
+- Owner authorized scoped integration after verification and independent approval. Main 9a9249b preserved. Drafts #1–7 form a chain to 6dc2619. Compared #8 at 2546811 and #9 at 04ebefd. Eight identical policy, template and test files. Four records need reconciliation. Visual handoff kept separate.
+- The available public game checkout predates the private playable changes. Isolated prototype edits are not the release source. Public snapshot testing started. Direct Git transport failed certificate validation. Used GitHub file comparisons and a local checkout without weakening transport security.
+- No operator profile or matching private release package available here. Development 72213006 and rollback a80d0cd2 are historical references only. No live operation, login, save access, frame measurement, merge or tag. Next, test the public snapshot and verify source coverage. Final integration blocked on private source and operator evidence.
+
+## 2026-12-19 11:42:58 -05:00 · Verify governance overlap and run isolated public baseline checks
+
+- Verified #1–8 stacked with no parent divergence at audit start. #9 diverges from #8 at main. All added nonblank lines of #9 are present on #8, including the three QA log entries. No second policy import needed. Retain all drafts pending integrated review. Visual branch is separate.
+- Isolated main passed 12/12 and the #9 overlay passed 15/15. Reconstructed #8 at 2546811 from 6dc2619 and its twelve changed files. Clean offline npm ci worked and npm audit reported zero findings. npm test passed 34 infrastructure tests before the tsx CLI failed to bind its local socket. Re-ran the full game suite with node --import tsx --test game/qa/*.spec.ts, 38/38 passed. No skips. TypeScript and Vite built 10 files in the public snapshot with a chunk warning. The prior private log records 287 matched files. These are different baselines.
+- No deployment or live account access. Public checks are not release verification. Browser fixtures and independent gap review pending. No performance comparison yet.
+
+## 2026-12-19 11:45:34 -05:00 · Record public rollback rehearsal and blocked independent release review
+
+- Main 9a9249b restored to a separate directory, compared with the original snapshot and passed 12/12 checks. The first historical simulation fixture lacked balance data. Restored all three JSON inputs from 1709275. Public 1709275 to 6dc2619 and back passed both normal and practice round trips, including stair state, currency, equipment and appearance. This does not cover private town saves.
+- Software Chromium reached a synthetic Google login on the local Worker but the menu click timed out while elements were replaced. The multitouch test moved and rotated, then sampled zero attack cooldown. Both browser journeys failed. No family data involved. Investigating timing in isolation.
+- Independent review BLOCKED the public reconstruction (tree 47dd167). Reviewer repeated 34 + 38 passing checks and verified the ten artifact hashes. The source still has local walking, old audio and no released username flow. Missing private UI rules and screen inventory, verified rollback package and deployment trigger evidence. Corrected the matrix fields. No merge, deployment or tag. A new review of the actual integration candidate is required.
+
+## 2026-12-19 11:47:21 -05:00 · Record multitouch replay and Milestone A release hold
+
+- A fresh public Chromium replay observed attack cooldown 14 at press, 8 at the next animation callback and 0 at the final sample. This explains the late sample in that replay. It does not clear the failed browser journeys. Three Menu replacements observed. Retest both failures against the current playable branch without weakening assertions.
+- Local software rendering only, 1024 × 768 touch viewport at 2×. Initial ready 3628 ms, 32 full intervals in 11722 ms (2.73 FPS, p95 461 ms), single JS heap sample 76.6 MB. No hosted comparison or physical device result.
+- Matrix covers 105 items. Nine audit and reporting checks verified, two in progress and 94 release-dependent checks blocked. No independent release approval. No merge, tag or live change. All nine drafts retained. Original main 9a9249b unchanged. The operator workstation must supply the complete playable source and paired release evidence before any integration, re-review or activation. Recheck all current tips, preserve the full #8 chronology and avoid duplicate policy imports from #9.
+
+## 2026-12-19 12:25:17 -05:00 · Verify governance merge and recover private release evidence
+
+- Read all four audit checkpoints through 3bd5844. Fresh independent review approved #9 alone. Merged at e9f49bb with the reviewed tree and expected parents. A fresh branch from main inherited all rules and passed 15/15 in 168 ms. Existing older branches need integration. No other PR merged.
+- Located the Windows playable tree and operator profile. Read-only development checks confirmed 72213006, matching candidate assets, player directory and rollback a80d0cd2. Anonymous asset, retired access and unsigned nickname checks passed. No activation, real login or save writes. No frame sample.
+- The remote environment gap is resolved locally. Original ten-phase matrix is absent from the audit commits. Next, replay both browser failures and compare release artifacts without publishing private inputs. No game merge until independently approved.
+
+## 2026-12-19 12:26:47 -05:00 · Match a clean Windows build to the 287-file release
+
+- Isolated the current playable revision from unrelated work. Clean npm ci, zero npm audit findings, 35 infrastructure and 43 game tests passed with no skips in 758 ms and 5.43 s. Login, identity separation, slot recovery, discovery and travel tests included. TypeScript and Vite passed with the existing size warning. Vite took 3.67 s. All 287 files matched the private release package. No frame measurement yet.
+- No new defect in this phase. Development 72213006 and fallback a80d0cd2 unchanged. No deployment or real account use. Public branch alone still lacks release inputs. Next, isolate slow-browser menu replacement and attack sampling. Original matrix and publication boundaries remain under review.
+
+## 2026-12-19 12:28:56 -05:00 · Address Menu stability and measure combat input at dispatch
+
+- The isolated software Chromium baseline reached a synthetic Google player and return, but the prolonged run was manually stopped under heavy rendering load at a Menu click after about 140 seconds. Incomplete, not an assertion pass. Save state changes replaced the Menu subtree. Updated only status text in the private candidate and added a connected-node check. Sampled the third pointer during dispatch so cooldown expiry after rendering cannot erase evidence. Kept movement, rotation, positive cooldown, no path and cancellation assertions.
+- Diff check passed. Browser reruns pending. No FPS sample or live account test. No storage changes. Development remains 72213006 and fallback a80d0cd2. No deployment. Next, verify on isolated browser fixtures and inspect rollback evidence.
+
+## 2026-12-19 12:31:12 -05:00 · Pass the corrected Menu, login and Chrome family checks
+
+- Local Chromium and simulated WebKit passed normal and isolated verification login journeys on the corrected build, including the Menu identity assertion across saving, Google fixtures, managed setup, return, revocation, recovery and account separation. Chrome family walkthrough passed. At dispatch, the third pointer produced cooldown 14, rotation and movement with no path. Cancellation stopped motion. Input to next frame samples 1.3–3.6 ms. Vite 4.79 s.
+- No new defect in these runs. Software rendering replay and both-slot rollback checks still pending. No live account tests. No deployment. Development 72213006 with fallback a80d0cd2 remains separate from this candidate. Next, complete private regression and publication review.
+
+## 2026-12-19 12:34:39 -05:00 · Replay both software browser regressions and verify private town save rollback
+
+- Focused software Chromium passed synthetic Google entry, map, save and repeated Menu clicks. Three concurrent touches at 1024 × 768 and 2× moved and rotated, sampled cooldown 14 with no path and passed cancellation. These focused runs supplement complete Chrome and simulated WebKit login fixtures. No physical hardware claim.
+- Edge and WebKit disposable worlds passed the current release to candidate and back, including stair carry, both slots, discoveries, depletion, appearance and balances. Chrome interface, travel and grove checks passed. Candidate npm test passed 35 plus 43, zero failures or skips in 1.38 s and 10.93 s during browser testing. No new defect here.
+- Development 72213006 and fallback a80d0cd2 unchanged. No activation or live identity test. Awaiting independent findings and the original acceptance matrix. Next, finish expanded browser checks and reconcile safe release records.
+
+## 2026-12-19 12:37:36 -05:00 · Verify controls and stairs and restore a missing checkpoint time
+
+- Corrected the date for ac15f06 using its recorded commit time after a delayed clock read returned empty. Also checked music settings and reload, name tracking and managed restrictions, touch controls, stairs, reversal, bookcase carry and barricading. All passed. Chrome stair samples 94.4 and 78.2 FPS with 16.7 and 16.9 ms p95. Concurrent software rendering affected host responsiveness. Repeat interface timing separately.
+- Independent login fixture and local automated checks passed. No change to authentication or save formats. Development last checked 72213006, fallback a80d0cd2. No deployment. Next, finish browser comparisons and independent release scope review. Original matrix remains missing.
+
+## 2026-12-19 12:39:41 -05:00 · Record independent browser approval and full integration hold
+
+- Independent review approved both private browser fixes. Reviewer repeated all 78 tests, software Menu and three-pointer replays. The candidate differs from the released package only in the main bundle and referencing HTML. Full integration remains BLOCKED pending original criteria and an independently approved publication-safe candidate. The 15 current request rows cannot stand in for the missing 105.
+- Confirmed Menu node replacement before and retention after saving in Chrome and simulated WebKit. Isolated 120-frame samples measured 118.0 to 117.1 FPS and 20.5 to 19.7 FPS, p95 8.5 to 8.5 ms and 81 to 87 ms. Pointer to next Menu frame 108 to 102 ms and 28 to 34 ms. Concurrent software run measured 2739 ms, not representative of the isolated repeats. No speed gain claimed. Physical iPad not tested.
+- Chrome preview, mid-wave reload and recovery, WebKit family and interface passed. Local identity and save checks only. Development 72213006 and rollback a80d0cd2 unchanged. No deployment. Dry comparison found four documentation conflicts. Next, check full-clock defense and reconcile the records privately.
+
+## 2026-12-19 12:41:45 -05:00 · Recover ten-phase scope and preserve pre-integration history
+
+- Recovered the full original consolidation request from the earlier project conversation. The original remote matrix file is still unavailable. Rebuilding traceability from the actual instructions, including the requirement for a secure private dependency build. Current owner instruction prohibits game deployment.
+- Audited all seven clean worktrees and the stacked development history. Preserved main before and after #9, playable branches and reference branch in a verified private Git bundle. No shared history rewritten or drafts closed. No gameplay performance test in this recovery step.
+- Both browser corrections independently approved. Full approval remains pending exact safe tree and reproducibility review. No login, save or Cloudflare changes. Development 72213006 and fallback a80d0cd2 retained. Next, reconcile the four records, isolate restricted inputs, test a clean reconstruction and repeat independent review.
+
+## 2026-12-19 12:43:37 -05:00 · Complete the natural-clock defense and reconstruct consolidation coverage
+
+- Chrome at 1366 × 768 completed Night 3 in 180.7 s, switched styles, reloaded mid-wave, reached Day 4, verified one reward and unchanged personal state. Storybook 119.8 FPS and Blocky 120 FPS with 8.4 ms p95 and zero sampled stalls above 100 ms. Local disposable worlds. No new defect or live login.
+- Reconstructed 145 source-line checks from the recovered ten-phase request, separately from the historical audit count. The first private export hit a Windows command length limit. Writing bounded chunks succeeded. Resolved four governance conflicts in an isolated working index against #8, identical to its snapshot before adding later features. No game integration into main yet.
+- Full release approval remains open. Development 72213006, rollback a80d0cd2. No deployment. Next, verify dependency separation and replay a fresh checkout.
+
+## 2026-12-19 12:44:56 -05:00 · Separate the historical streaming control from the deployed comparison
+
+- A diagnostic comparing two streaming builds incorrectly retained a zero-request assertion from the pre-stream control. The released version loaded 26 tiles where the historical control expects zero. Its short walk measured 120 FPS, p95 8 ms. Corrected the setup by serving the historical pre-stream game separately and repeating the original checks with only loopback ports adjusted. Current-release comparisons stay separate.
+- Synthetic practice only. No real login, save or Worker changes. Development 72213006 and rollback a80d0cd2 unchanged. Full candidate approval pending. Next, check memory, retries and candidate package isolation.
+
+## 2026-12-19 12:45:57 -05:00 · Verify the historical control and isolate owner-held inputs
+
+- Rerun with pre-stream control passed, including zero baseline requests, four 63-request sweeps, retry on the second attempt and exact position reload. Chrome held 120 FPS with 8–9 ms p95, ending each sweep with 100 geometries and seven textures. Heap samples rose from about 11.1 to 11.3 MB. Short run only.
+- Prepared a local candidate from the public chain with a pinned private input loader. No restricted package committed. Login and save behavior unchanged. Development 72213006 with fallback a80d0cd2 retained. No deployment. Next, verify negative cases, two fresh reconstructions and independent publication review.
+
+## 2026-12-19 12:47:55 -05:00 · Confirm reproducible candidate and owner publication scope
+
+- Owner authorized publishing reviewed integrated implementation and tests while keeping original handoffs, restricted maps, art, music assets, identities, private configuration and evidence out of Git. Initial local reconstruction verified 279 owner-held inputs, rejected a mismatched package without creating inputs and created zero duplicates on a second run. A truncated shell pipeline initially obscured the rejection exit code. Direct retest returned 1 as expected.
+- Clean install, zero audit findings, 78 tests passed and build completed in 5.41 s. All 287 outputs matched the corrected private build. Full outgoing history secret scan passed. Local login and save tests passed. Development 72213006 with rollback a80d0cd2 unchanged. No deployment. Next, separate music scheduling code from its private score, reproduce the serving build and re-review both revisions.

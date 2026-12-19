@@ -1,0 +1,362 @@
+/* Quiet panels, illustrated objects, gold for selection. */
+button,
+summary {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+aside {
+  --ink: #183238;
+  --jade: #185451;
+  --paper: #f7ecd3;
+  --edge-gold: #e6af55;
+  color: var(--ink);
+  background: linear-gradient(145deg, #fff4dc, var(--paper));
+  border: 1px solid #ead5a9;
+  box-shadow: 0 12px 36px #07111b66;
+  scrollbar-gutter: stable;
+}
+aside h1 {
+  font:
+    700 clamp(20px, 3vw, 26px) Fraunces,
+    serif;
+}
+aside h2 {
+  font-size: 17px;
+  margin: 0.9em 0 0.35em;
+}
+aside header {
+  background: var(--paper);
+  z-index: 3;
+}
+aside button {
+  background: var(--jade);
+  color: #fff9e9;
+  font-size: 16px;
+  min-height: 46px;
+  border-radius: 12px;
+  box-shadow: 0 2px 0 #0a3236;
+}
+aside button.primary,
+aside button[aria-pressed="true"] {
+  background: #963e22;
+  color: #fff8e9;
+}
+aside button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #2270b3;
+  outline-offset: 2px;
+}
+aside details {
+  width: 100%;
+  margin: 8px 0;
+}
+summary {
+  min-height: 44px;
+  padding: 10px;
+  cursor: pointer;
+  color: var(--jade);
+}
+.ui-row,
+.counts,
+.actions,
+.focus-card,
+.ingredients,
+.ingredients > span,
+.ui-row > span,
+.making,
+.low {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-row {
+  justify-content: space-between;
+  border-bottom: 1px solid #1832381c;
+  padding: 5px 0;
+}
+.ui-row > span {
+  font-size: 15px;
+  overflow-wrap: normal;
+  flex-wrap: wrap;
+}
+.ui-row > button {
+  min-width: 112px;
+}
+aside[data-panel="menu"] .ui-row {
+  flex-direction: row-reverse;
+}
+aside[data-panel="menu"] .ui-row > button {
+  min-width: 136px;
+  justify-content: start;
+}
+.actions,
+.counts,
+.ingredients,
+.focus-card {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.counts {
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.actions button {
+  flex: auto;
+}
+.tiles,
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(77px, 1fr));
+  gap: 9px;
+}
+.plans {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
+.tile,
+.plan {
+  position: relative;
+  background: #ecdfbe;
+  border: 1px solid #ddcba4;
+  border-radius: 14px;
+  text-align: center;
+}
+.tile button {
+  width: 100%;
+  min-height: 84px;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  color: var(--ink);
+}
+.tile button[aria-pressed="true"] {
+  background: #ffdf92;
+  color: var(--ink);
+}
+.tile[data-active="true"],
+.plan[data-active="true"] {
+  outline: 3px solid var(--jade);
+  outline-offset: -1px;
+}
+.tile b,
+.tile i {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  pointer-events: none;
+  background: var(--ink);
+  color: white;
+  min-width: 22px;
+  line-height: 22px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+.tile i {
+  right: auto;
+  left: 3px;
+  top: 3px;
+  bottom: auto;
+  background: #186749;
+  font-style: normal;
+}
+.pic {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  color: #59462c;
+  background: #fff1c9;
+  border-radius: 50%;
+  box-shadow: inset 0 -4px #bd904c40;
+}
+.pic svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.2;
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+.pic-meal,
+.pic-berry,
+.pic-jam {
+  color: #a6382c;
+}
+.pic-clean_water,
+.pic-cup,
+.pic-raw_water {
+  color: #176b91;
+}
+.pic-fiber,
+.pic-wood {
+  color: #1b694b;
+}
+.pic-stone,
+.pic-bat,
+.pic-axe {
+  color: #354964;
+}
+.pic-resin {
+  color: #a14e06;
+}
+.focus-card,
+.ingredients {
+  background: #fff7e7;
+  border-radius: 14px;
+  padding: 10px;
+}
+.focus-card strong,
+.plan strong,
+.ingredients span,
+.ui-row > span {
+  text-transform: capitalize;
+}
+.focus-card button {
+  margin-left: auto;
+}
+.focus-card details {
+  margin: 0;
+}
+.plan {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  gap: 4px;
+  padding: 9px 3px;
+  text-transform: capitalize;
+  font-size: 15px;
+}
+.plan button {
+  font-size: 14px;
+}
+.ingredients > span {
+  gap: 5px;
+  font-size: 14px;
+}
+.ingredients .pic {
+  width: 34px;
+  height: 34px;
+}
+.ingredients svg {
+  width: 24px;
+  height: 24px;
+}
+.pin {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pin > span {
+  font-size: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.atlas .dest .pin button {
+  flex: 1;
+  justify-content: center;
+}
+.atlas .dest .jump:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+.low,
+.making {
+  display: inline-flex;
+  color: #fff1b8;
+  padding: 5px 8px;
+  background: #192e38;
+  border-radius: 12px;
+}
+.low svg,
+#labels svg {
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+}
+#labels progress,
+.making progress {
+  height: 7px;
+  width: 54px;
+  display: block;
+  accent-color: #f4ba61;
+}
+#labels .warning {
+  color: #ffd398;
+  background: #812719;
+}
+#labels .warning b {
+  display: block;
+}
+.guiding .hint button {
+  animation: guide 1.8s ease-in-out 3;
+  outline: 2px solid #f8cf80;
+}
+@keyframes guide {
+  50% {
+    box-shadow: 0 0 12px #ffcb5b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guiding .hint button {
+    animation: none;
+  }
+}
+@media (max-width: 680px) {
+  .atlas .dest .pin {
+    flex-direction: column;
+    gap: 0;
+  }
+  .atlas .dest .pin button {
+    width: 100%;
+  }
+  .pin > span {
+    font-size: 13px;
+  }
+  .ui-row > button {
+    min-width: 90px;
+  }
+  aside[data-panel="menu"] .ui-row > button {
+    min-width: 110px;
+  }
+  aside button {
+    padding: 0 9px;
+  }
+  .tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.firstLook .bar [data-do="look"] {
+  outline: 2px solid #ffdc83;
+  background: #6f4221;
+}
+.alert .time {
+  border-color: #ffb273;
+}
+#tools .held:after {
+  content: "✓";
+  position: absolute;
+  right: 2px;
+  top: 0;
+  font-size: 12px;
+}
+#tools .held {
+  position: relative;
+}
+#hud .hint:empty {
+  display: none;
+}
+aside .pic svg.art {
+  width: 40px;
+  height: 40px;
+  fill: none;
+  fill-opacity: 1;
+  stroke: #382a26;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ingredients .pic svg.art {
+  width: 30px;
+  height: 30px;
+}

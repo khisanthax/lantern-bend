@@ -29,7 +29,7 @@ Review future handoffs privately. Import only approved, sanitized material under
 
 ## Permanent interface rules
 
-Follow the approved UI standard in `docs/decisions/minimal-ui.md` on the playable branch for every current and future surface. One visible action word, descriptive accessible names, picture-first decisions, contextual warnings and responsive checks are required. Update the screen inventory in `docs/playtesting/ui-inventory.md` and rerun the interface and gameplay suites before release.
+Follow the [approved UI standard](docs/decisions/minimal-ui.md) for every current and future surface. One visible action word, descriptive accessible names, picture-first decisions, contextual warnings and responsive checks are required. Update the [screen inventory](docs/playtesting/ui-inventory.md) and rerun the interface and gameplay suites before release.
 
 ## Mandatory progress reporting for all current and future work
 
@@ -48,3 +48,7 @@ After **each** significant implementation step, test phase, failure, fix and dep
 State when a result was unmeasured, unverified or inapplicable. Never infer success. Use disposable test data and keep private evidence separate.
 
 At every checkpoint review the full outgoing history and diff under SECURITY.md, commit the sanitized update, push to GitHub and verify the remote commit matches. Never leave completed work recorded only locally. When implementation history contains private material, mirror the sanitized entry on the clean `codex/progress-record` documentation branch without publishing private ancestry. Read that record at session start even on older branches. If publication fails, record the blocker, report the unsynced checkpoint, resolve and retry, then verify and reconcile missing entries. This does not authorize merging, releasing or publishing private files.
+
+## Private dependencies
+
+Follow the [private build procedure](docs/private-build.md) before game work. Keep owner-held inputs outside commits. Recheck remote progress and approved candidate identity before integration. Never tag an unverified baseline.

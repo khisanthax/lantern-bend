@@ -1,6 +1,6 @@
 # Architecture for the family preview
 
-These are implementation boundaries for the next milestone. The only executable code in this foundation checks infrastructure and reference data.
+The [local preview](../../game/README.md) implements a single-player version of these boundaries. The future room service will need to enforce authority and durable revisions across clients.
 
 | Component | Owns | Boundary |
 | --- | --- | --- |
@@ -23,3 +23,11 @@ Use fixed simulation steps with stable ordering within a tick, including edits w
 Keep save schemas versioned from the first build. Separate normal, practice and test slots. Validate imports into temporary storage, retain the previous good revision and offer recovery on failure. Conserve IDs, item ownership, world phase, attacker queues and currency. Never silently reset, duplicate a reward or replace a shared world with a local save.
 
 See the [account and world contract](accounts-and-worlds.md) for the service boundary.
+
+## Physical stair travel
+
+The upper and lower interaction IDs refer to one continuous flight. The simulation navigates to the exact entry, checks both landings, then advances a normalized position over the sloped distance at the existing movement speed. The optional player field `stair` stores progress and automatic direction. Zero direction allows a manual hold. The departure floor owns the player until arrival, and nearby enemies can still see a player on the lowest part of the flight. A blocked exit prevents starting the climb. The carried item keeps its original ID and stays out of the obstacle and display lists until placed or returned.
+
+The view projects a 3.2 m rise, fourteen steps and the same x/z centerline into the existing isometric camera. The entry apron precedes the treads. Plant and swing phases derive from tread position. Picking uses the current height. The render pass opens the near side before revealing the far rail, and yields the sightline at an attacked window. Neither cutaway changes collision.
+
+Art meshes batch per-part color, material code and surface coordinates. Original painted patterns are generated locally and reused across style changes. Contact shadows use one instanced batch. Shared trees retain separate transforms and growth stages. The renderer owns its deterministic variation independently of the simulation seed. DOM controls are independent of the adaptive 3D buffer.

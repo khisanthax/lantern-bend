@@ -1,0 +1,46 @@
+#player-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 1;
+  padding: 3px 10px;
+  color: #fff6da;
+  background: #102836ed;
+  font:
+    900 clamp(12px, 1.3vw, 16px)/1.25 Nunito,
+    system-ui;
+  border: 1px solid #f4cb80;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+body:has(aside:not([hidden])) #player-tag {
+  visibility: hidden;
+}
+#username-settings strong {
+  display: block;
+  font:
+    700 24px Fraunces,
+    serif;
+  color: #1c615c;
+  margin: 15px 0;
+}
+#username-settings label {
+  display: block;
+  margin: 10px 0;
+}
+#username-settings select,
+#username-settings button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin: 6px 0 12px;
+  font: inherit;
+}
+#username-settings select {
+  padding: 8px;
+  border: 1px solid #937450;
+  border-radius: 9px;
+  color: #193442;
+  background: #fffdf5;
+}

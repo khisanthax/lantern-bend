@@ -2,22 +2,45 @@
 
 All milestones follow the [development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md). Earlier status entries are historical evidence. Verify outstanding criteria separately before claiming completion.
 
-The owner controls sequencing and scope. The targets below describe acceptance criteria. Only the foundation is in scope for this setup.
+The owner controls sequencing and scope. The targets below describe acceptance criteria. The owner authorized local play, a private hosted development preview and draft review. Later work requires a separate decision.
 
 | Stage | Status | Exit check |
 | --- | --- | --- |
 | Foundation | Established | Public development record, reviewed reference data, independent free infrastructure, separate targets and tested safeguards |
-| A · Family preview | Next | Local browser play from the upstairs bedroom through a defense, dawn, save and reload |
-| B · Accounts and live friends | Planned | Private access and recovery, four independent clients, owner away, reconnect and replay without duplicate rewards |
+| A · Family preview | Local and private hosted routes verified, physical iPad review pending | Browser play from the upstairs bedroom through a defense, dawn, save and reload |
+| A · Player login | Verified on the private development site | [Google and managed sign-in](docs/playtesting/login.md) both reach the game. The shared code is retired. Physical iPad testing remains open. |
+| A · Family controls | Live on development · [evidence](docs/playtesting/family-controls.md) | Local walkthroughs and live signed-out checks passed. Verify returning players, physical iPad controls, cold style switching and sustained FPS. |
+| A · Illustrated house and stairs | Live on development, art review and physical iPad checks pending | [Review the four changes](docs/playtesting/illustrated-stairs.md), especially the camera cutaway, movement with the shelf, tree silhouettes and sustained frame time. |
+| A · Google player access | Deployed to development, real-account acceptance pending | Protected assets and sign-in pages passed live checks. Verify a previously unlisted Google player twice, the original manager, managed login and separate browser worlds. See [results](docs/playtesting/login.md#verified-google-player-enrollment). |
+| A · Performance | Deployed privately, signed-in hosted retest pending | [Performance comparison and checks](docs/playtesting/performance-deployment.md). Verify hosted login, progress and play with a disposable player. Sustained 30 FPS in physical iPad Safari remains open. |
+| B · Live friends | Planned | Four independent clients, owner away, reconnect and replay without duplicate rewards |
 | C · Town and forest | Planned | Four blocks, eight shops, renewable resources, routes, professions and collections |
 | D · Neighborhood defense | Planned | Rebuild homes with stable floor plans, invite residents, manage upkeep and defend a street |
 | E · Campaign | Planned | Five sites and bosses, fair solo completion, continued play and compatible save upgrades |
 
 ## First playable review
 
+Follow the [guide](game/README.md) and the [local](docs/playtesting/milestone-a.md) and [hosted](docs/playtesting/hosted-preview.md) verification records. Still needed are a child's first run without prompts from an adult and frame times on a physical iPad.
+
 1. Start with a walkable bedroom, free wardrobe, furniture and durable local edits. Preserve an accessible private checkpoint for review.
 2. Add both floors, carry a bookcase to the kitchen, visit the block, gather supplies and craft a slow mat.
 3. Run Day 1 and Try Night 3 in isolated slots using one clock and simulation. Verify attacks, damage, gold, respawn, sleep and dawn.
 4. Show both art styles on the same running save. Prove state parity headlessly, during a swap and after reload. Check desktop and touch layouts. Follow the [playtest guide](docs/playtesting/README.md).
 
-The scoped operator login is verified. Before any hosted work verify targets again and agree on private access controls. No public game endpoint is authorized. Future provider enrollment, live multiplayer and any production release require their own checks.
+The [development Worker](infrastructure/preview/README.md) requires an approved player account. Reverify the target and access controls before every change. No public game endpoint is authorized. The owner brought player authentication forward from B. Live multiplayer and any production release remain separate decisions.
+
+## Town and grove
+
+The [town update](docs/playtesting/town-release.md) is live on development and supersedes the local road trial. Continue physical Safari testing, especially during defense.
+
+## Player names
+
+Check badge readability and touch selection on physical Safari. Retain independent world slots and manager-controlled names.
+
+## Interface standard
+
+[Screen inventory](docs/playtesting/ui-inventory.md) and [design rules](docs/decisions/minimal-ui.md) apply to Milestone A and all future screens. Verify physical touch layouts with the family.
+
+## Consolidation review
+
+Preserve all Milestone A features and [private build inputs](docs/private-build.md). The Menu fix is a local candidate. Stable designation requires independent acceptance, fresh main verification and matching release evidence. No Milestone B work.

@@ -1,0 +1,844 @@
+{
+  "schema": 1,
+  "units": "meters, [x,z] from northwest, +x east, +z south. Vertical floor is separate. Route points are survey markers, not mandatory paths. Small landmark offsets keep entrances, rear path, bridges and stair links clear. Measure actual nav paths.",
+  "side": 1200,
+  "townBounds": [
+    [
+      300,
+      300
+    ],
+    [
+      900,
+      900
+    ]
+  ],
+  "woodlandFraction": 0.75,
+  "lotSize": [
+    36,
+    30
+  ],
+  "houseSize": [
+    20,
+    14
+  ],
+  "homeReference": [
+    396,
+    828
+  ],
+  "homeLot": "b1-S2",
+  "blocks": [
+    {
+      "street": "Bluebell Lane",
+      "neighborhood": "Maple Row",
+      "roadEnds": [
+        [
+          342,
+          804
+        ],
+        [
+          486,
+          804
+        ]
+      ],
+      "lots": [
+        {
+          "lotId": "b1-N1",
+          "center": [
+            360,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b1-N2",
+          "center": [
+            396,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b1-N3",
+          "center": [
+            432,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b1-N4",
+          "center": [
+            468,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b1-S1",
+          "center": [
+            360,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b1-S2",
+          "center": [
+            396,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": true
+        },
+        {
+          "lotId": "b1-S3",
+          "center": [
+            432,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b1-S4",
+          "center": [
+            468,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": false
+        }
+      ]
+    },
+    {
+      "street": "Kite Hill",
+      "neighborhood": "Maple Row",
+      "roadEnds": [
+        [
+          342,
+          516
+        ],
+        [
+          486,
+          516
+        ]
+      ],
+      "lots": [
+        {
+          "lotId": "b2-N1",
+          "center": [
+            360,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b2-N2",
+          "center": [
+            396,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b2-N3",
+          "center": [
+            432,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b2-N4",
+          "center": [
+            468,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b2-S1",
+          "center": [
+            360,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b2-S2",
+          "center": [
+            396,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b2-S3",
+          "center": [
+            432,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b2-S4",
+          "center": [
+            468,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        }
+      ]
+    },
+    {
+      "street": "Mill Lane",
+      "neighborhood": "Willow Bank",
+      "roadEnds": [
+        [
+          732,
+          516
+        ],
+        [
+          876,
+          516
+        ]
+      ],
+      "lots": [
+        {
+          "lotId": "b3-N1",
+          "center": [
+            750,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b3-N2",
+          "center": [
+            786,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b3-N3",
+          "center": [
+            822,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b3-N4",
+          "center": [
+            858,
+            495
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b3-S1",
+          "center": [
+            750,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b3-S2",
+          "center": [
+            786,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b3-S3",
+          "center": [
+            822,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b3-S4",
+          "center": [
+            858,
+            537
+          ],
+          "frontFaces": "north",
+          "starter": false
+        }
+      ]
+    },
+    {
+      "street": "Lantern Court",
+      "neighborhood": "Willow Bank",
+      "roadEnds": [
+        [
+          732,
+          804
+        ],
+        [
+          876,
+          804
+        ]
+      ],
+      "lots": [
+        {
+          "lotId": "b4-N1",
+          "center": [
+            750,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b4-N2",
+          "center": [
+            786,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b4-N3",
+          "center": [
+            822,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b4-N4",
+          "center": [
+            858,
+            783
+          ],
+          "frontFaces": "south",
+          "starter": false
+        },
+        {
+          "lotId": "b4-S1",
+          "center": [
+            750,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b4-S2",
+          "center": [
+            786,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b4-S3",
+          "center": [
+            822,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": false
+        },
+        {
+          "lotId": "b4-S4",
+          "center": [
+            858,
+            825
+          ],
+          "frontFaces": "north",
+          "starter": false
+        }
+      ]
+    }
+  ],
+  "shops": [
+    {
+      "id": "grocery",
+      "center": [
+        358,
+        707
+      ]
+    },
+    {
+      "id": "cafe",
+      "center": [
+        612,
+        660
+      ]
+    },
+    {
+      "id": "hardware",
+      "center": [
+        535,
+        405
+      ]
+    },
+    {
+      "id": "garden",
+      "center": [
+        380,
+        400
+      ]
+    },
+    {
+      "id": "tailor",
+      "center": [
+        548,
+        842
+      ]
+    },
+    {
+      "id": "furniture",
+      "center": [
+        764,
+        396
+      ]
+    },
+    {
+      "id": "decor",
+      "center": [
+        444,
+        686
+      ]
+    },
+    {
+      "id": "defense",
+      "center": [
+        838,
+        880
+      ]
+    }
+  ],
+  "landmarks": {
+    "clock": [
+      540,
+      624
+    ],
+    "playground": [
+      401,
+      630
+    ],
+    "berry_hollow": [
+      194,
+      679
+    ],
+    "slate_ridge": [
+      447,
+      160
+    ],
+    "reed_flats": [
+      600,
+      1004
+    ],
+    "old_mill": [
+      586,
+      285
+    ],
+    "hushwood": [
+      1048,
+      155
+    ]
+  },
+  "river": {
+    "centerline": "x = 658 + 24*sin(0.012*z) + 8*sin(0.031*z) - 0.25*max(0,z-870), radians",
+    "width": 24,
+    "bridges": [
+      {
+        "name": "Mill Bridge",
+        "z": 516,
+        "width": 10
+      },
+      {
+        "name": "Reed Bridge",
+        "z": 804,
+        "width": 4
+      }
+    ]
+  },
+  "walkSpeed": 2.4,
+  "routes": [
+    {
+      "route": "One block",
+      "waypoints": [
+        [
+          342,
+          804
+        ],
+        [
+          486,
+          804
+        ]
+      ],
+      "meters": 144.0,
+      "clearWalkSeconds": 60.0
+    },
+    {
+      "route": "Tree line",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          900
+        ]
+      ],
+      "meters": 72.0,
+      "clearWalkSeconds": 30.0
+    },
+    {
+      "route": "Grocery approach",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          804
+        ],
+        [
+          378,
+          804
+        ],
+        [
+          378,
+          722
+        ],
+        [
+          358,
+          717
+        ]
+      ],
+      "meters": 144.6,
+      "clearWalkSeconds": 60.3
+    },
+    {
+      "route": "Clock Square",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          804
+        ],
+        [
+          450,
+          804
+        ],
+        [
+          450,
+          732
+        ],
+        [
+          540,
+          624
+        ]
+      ],
+      "meters": 290.6,
+      "clearWalkSeconds": 121.1
+    },
+    {
+      "route": "Lantern Court",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          804
+        ],
+        [
+          804,
+          804
+        ]
+      ],
+      "meters": 432.0,
+      "clearWalkSeconds": 180.0
+    },
+    {
+      "route": "Mill Lane",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          804
+        ],
+        [
+          504,
+          804
+        ],
+        [
+          504,
+          516
+        ],
+        [
+          804,
+          516
+        ]
+      ],
+      "meters": 720.0,
+      "clearWalkSeconds": 300.0
+    },
+    {
+      "route": "Berry Hollow",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          804
+        ],
+        [
+          300,
+          804
+        ],
+        [
+          226,
+          751
+        ],
+        [
+          194,
+          679
+        ]
+      ],
+      "meters": 289.8,
+      "clearWalkSeconds": 120.8
+    },
+    {
+      "route": "Reed Flats",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          900
+        ],
+        [
+          439,
+          948
+        ],
+        [
+          509,
+          962
+        ],
+        [
+          555,
+          997
+        ],
+        [
+          600,
+          1004
+        ]
+      ],
+      "meters": 311.2,
+      "clearWalkSeconds": 129.7
+    },
+    {
+      "route": "Slate Ridge",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          804
+        ],
+        [
+          504,
+          804
+        ],
+        [
+          504,
+          393
+        ],
+        [
+          454,
+          320
+        ],
+        [
+          476,
+          216
+        ],
+        [
+          447,
+          160
+        ]
+      ],
+      "meters": 800.8,
+      "clearWalkSeconds": 333.7
+    },
+    {
+      "route": "Hushwood",
+      "waypoints": [
+        [
+          396,
+          828
+        ],
+        [
+          396,
+          804
+        ],
+        [
+          504,
+          804
+        ],
+        [
+          504,
+          516
+        ],
+        [
+          804,
+          516
+        ],
+        [
+          804,
+          444
+        ],
+        [
+          804,
+          398
+        ],
+        [
+          848,
+          336
+        ],
+        [
+          933,
+          279
+        ],
+        [
+          985,
+          202
+        ],
+        [
+          1048,
+          155
+        ]
+      ],
+      "meters": 1187.9,
+      "clearWalkSeconds": 495.0
+    },
+    {
+      "route": "West trail A to B",
+      "waypoints": [
+        [
+          116,
+          131
+        ],
+        [
+          62,
+          203
+        ],
+        [
+          84,
+          290
+        ],
+        [
+          152,
+          348
+        ],
+        [
+          159,
+          453
+        ],
+        [
+          119,
+          513
+        ],
+        [
+          118,
+          619
+        ],
+        [
+          194,
+          679
+        ],
+        [
+          114,
+          715
+        ],
+        [
+          83,
+          797
+        ],
+        [
+          163,
+          860
+        ],
+        [
+          238,
+          911
+        ],
+        [
+          291,
+          991
+        ],
+        [
+          362,
+          1035
+        ],
+        [
+          282,
+          1087
+        ],
+        [
+          202,
+          1123
+        ],
+        [
+          92,
+          1112
+        ]
+      ],
+      "meters": 1490.4,
+      "clearWalkSeconds": 621.0
+    }
+  ],
+  "navigationNotes": [
+    "Keep an unobstructed walk through the starter hall from the north to the south door at x=396. Routes start in that hall. Keep both side alleys of each lot passable on new worlds.",
+    "Grocery front door at [358,717]. Reed Flats has a pier extending from [588,1004] to [600,1004]. The fixed bridges cross the river at z=516 and 804. All active floors share their horizontal positions.",
+    "Plot waypoints are gameplay guides. For the shop and clock approaches use the corrected side alleys in this file in preference to the schematic art. Recheck full-size walkable routes after placement."
+  ]
+}

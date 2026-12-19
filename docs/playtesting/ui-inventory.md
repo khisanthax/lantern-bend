@@ -1,0 +1,20 @@
+# Screen inventory · Milestone A
+
+| Surface | Presentation and actions | Regression focus |
+| --- | --- | --- |
+| Access and Google | Google entry, icon provider control, setup and backup disclosures, compact Play, Back, Retry and Restore actions | Provider owns its own embedded controls. No identity policy changes. |
+| Profiles and management | Players, backup and devices grouped separately. Use timestamps and device numbers. Preserve one-time credential instructions and confirmations. | Session continuity, permission boundaries and revocation |
+| Username | Read-only assigned name or two approved words and Save | Failed rename, account change and camera tracking |
+| First appearance and wardrobe | Separate current values from Next. Color swatches, outfit preview, single-word extras, Wear | Persist identifiers and hidden overhead badge |
+| HUD, exploration and guidance | Compact meters, balances and clock. Low food and water cues. Highlight one next action. Show tracked direction when selected. | Movement, pinch, camera, interruptions, floor and threat visibility |
+| Equipment and backpack | Illustrated tiles, quantity, equipped check, selection details, real healing values, contextual actions | Available tools only, immediate hotbar, no new equipment stats |
+| Craft, stove and workbench | Product, seconds and readiness. Selected ingredients and counts, gathering links, progress and cancellation | Reservations, refunds, station range, existing recipes |
+| Storage and gathering | Take or Store beside each item stack, contextual gathering and chop count | Limits, depletion, regrowth and transfer |
+| Room and building | Decor state, furniture rows, preview, orientation and validity via shared placement rules, undo | Paths, stairs, shelf socket, repairs, placement and carried objects |
+| Town and nearby | Selection, symbol, distance, Walk, Track, Travel, Nearby and Center | Locked, dangerous and safe destinations, persistent discovery |
+| Combat and survival | Directional offscreen threat, damage, enemy and structure bars, countdown and brief alerts | Wave timing, combat inputs, death, respawn and rewards |
+| Worlds and settings | Personal and practice status, separate current setting values, optional Help | Practice reset confirmation, graphics, audio and saved preferences |
+| Backup and errors | Preserve restore, import, export, protected sign-out, WebGL retry and recovery | Both save slots, invalid files and previous revisions |
+| Shops, trading, professions, multiplayer, quest log and standalone skill or loot screens | No such interactive panels in this revision. Resources and skill gain remain in existing simulation. | Apply the permanent standard when introduced. |
+
+No new gameplay systems or irreversible shortcuts. Ordinary travel remains immediate after explicit selection. Craft cancellation returns reserved materials. Existing operating system confirmations retain system-localized controls.
