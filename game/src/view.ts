@@ -158,7 +158,8 @@ export class View {
   private deskLamp: THREE.PointLight
   private rim = new THREE.PointLight(0xffdfa2, 1.68, 3.2)
   private software = false
-  readonly quality = new FrameQuality()
+  // Limit the cold-start buffer on dense touch displays. Four fast windows restore full detail.
+  readonly quality = new FrameQuality((navigator.maxTouchPoints>0 || matchMedia("(pointer: coarse)").matches) && devicePixelRatio>=1.5 && innerWidth*innerHeight*devicePixelRatio**2>1650000?1:0)
   resize() {
     // High-density tablets can otherwise allocate several million shaded pixels per frame.
     const pixels = Math.max(1, innerWidth * innerHeight)

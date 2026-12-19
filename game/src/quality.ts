@@ -11,6 +11,9 @@ export class FrameQuality {
     return [1, 0.87, 0.74][this.level]
   }
 
+  constructor(initialLevel: 0 | 1 = 0) {
+    this.level = initialLevel
+  }
   reset() {
     this.frames = this.seconds = this.slow = this.trend = 0
   }
