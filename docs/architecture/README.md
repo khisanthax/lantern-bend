@@ -1,6 +1,6 @@
 # Architecture for the family preview
 
-The [local preview](../../game/README.md) implements a single-player version of these boundaries. The future room service will need to enforce authority and durable revisions across clients.
+The [local preview](../../game/README.md) implements a single-player version of these boundaries. The approved Milestone A shared-world service must enforce authority and durable revisions across clients.
 
 | Component | Owns | Boundary |
 | --- | --- | --- |

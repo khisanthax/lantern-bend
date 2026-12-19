@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Milestone A shared worlds and invitations
+
+Owner authorized real-time cooperative shared worlds, single-use QR invitations and customizable usernames. Implementation and acceptance remain in progress.
+
 ### Milestone A consolidation candidate
 
 Keep Menu and Map mounted during saves. Verify attack input during the third touch and require a reviewed private package for the game build. No deployment or save change.

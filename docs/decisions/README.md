@@ -1,6 +1,8 @@
 # Decision register
 
-These decisions record the owner's setup requirements. Keep superseded entries and link their successors. Record the date, owner approval, impact on existing saves and verification for future changes.
+These decisions record the owner's setup requirements.
+
+The [2026-12-19 shared-world decision](shared-worlds.md) supersedes the earlier deferral of live multiplayer to B and the reusable admission-code proposal. Keep superseded entries and link their successors. Record the date, owner approval, impact on existing saves and verification for future changes.
 
 | Accepted on | Decision | Consequence |
 | --- | --- | --- |
