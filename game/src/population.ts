@@ -65,7 +65,7 @@ export function retire(s: State, u: Enemy) {
     delete g.injuries[j]
   }
 }
-export function stream(s: State, boxes: Box[]) {
+export function stream(s: State, boxes: Box[], visible: (point: Point) => boolean = () => false) {
   const groups = (s.work!.groups ??= seedGroups(boxes))
   // A rendezvous combines routes, never ownership or live member counts.
   if (s.tick % (30 * T) === 0)
@@ -78,7 +78,7 @@ export function stream(s: State, boxes: Box[]) {
   const budget = s.wave || s.day % 3 === 0 ? 24 : 30
   s.units = s.units.filter((u) => {
     if (!u.id.startsWith("mob_")) return true
-    if (dist(u, s.p) < 75 || u.investigate > s.tick) {
+    if (dist(u, s.p) < 75 || visible(u) || u.investigate > s.tick) {
       ids.add(u.id)
       return true
     }
@@ -109,6 +109,24 @@ export function stream(s: State, boxes: Box[]) {
         s.units.some((u) => dist(q, u) < 0.9)
       )
         continue
+      if (visible(q)) {
+        // Approach the formation from just beyond the visible edge. Never
+        // move a live actor here or use an unseen shortcut through terrain.
+        let entry = false
+        const dx = q.x - s.p.x,
+          dz = q.z - s.p.z,
+          d = Math.hypot(dx, dz)
+        for (let offset = 1; offset <= 30; offset++) {
+          const v = pos(q.x + (dx * offset) / d, q.z + (dz * offset) / d)
+          if (!valid(0, v, boxes) || yard(v)) break
+          if (visible(v) || stops.some((stop) => dist(stop, v) < 12) || s.units.some((u) => dist(v, u) < 0.9))
+            continue
+          Object.assign(q, v)
+          entry = true
+          break
+        }
+        if (!entry) continue
+      }
       s.units.push({
         ...q,
         id,

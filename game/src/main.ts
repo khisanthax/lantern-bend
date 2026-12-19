@@ -286,6 +286,7 @@ view.reduced =
   localStorage[streamPrefix + "lbReduced"] === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches
 view.mode = Math.max(0, modes.indexOf(localStorage[streamPrefix + prefix + "quality"]))
 view.resize()
+g.entryVisible=q=>view.entryVisible(q,g.s.p)
 view.daylight = localStorage[streamPrefix + prefix + "daylight"] === "1"
 const keys = new Set<string>()
 function cmd(action: Action) {

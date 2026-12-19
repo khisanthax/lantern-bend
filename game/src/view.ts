@@ -79,6 +79,23 @@ export class View {
   zoom = gameplaySpan
   span = this.zoom
   focus: Point | null = null
+
+  // Include both the currently rendered footprint and the landing camera after
+  // travel. Expand by the silhouette, zoom easing and a one-step movement margin.
+  entryVisible(q:Point,player:Point){
+    const aspect = innerWidth/innerHeight
+    const wide=this.zoom>50
+    const yaw=wide||this.preview?initialYaw:this.yaw
+    const pitch=wide||this.preview?initialPitch:this.pitch
+    const span=Math.max(this.span,this.zoom*Math.max(1,(wide?1.39:.79)/aspect))
+    const sin=Math.sin(yaw),cos=Math.cos(yaw)
+    const covers=(center:Point)=>{
+      const x=q.x-center.x,z=q.z-center.z
+      return Math.abs(x*cos-z*sin)<span*.5*aspect+1.4 &&
+        Math.abs((x*sin+z*cos)*Math.sin(pitch))<span*.5+2+this.height
+    }
+    return covers(this.at)||covers(player)||!!this.focus&&covers(this.focus)
+  }
   reduced = false
   init = true
   driver = ""

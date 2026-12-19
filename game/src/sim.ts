@@ -331,6 +331,7 @@ export function travelReason(s: State, name: string) {
   return ""
 }
 export class Game {
+  entryVisible:(point:Point)=>boolean=()=>false
  station=""
   constructor(public s: State) {}
   events: { text: string; panel?: string }[] = []
@@ -844,11 +845,21 @@ export class Game {
       const q =
         lane === "window" ? pos(-19, n * 3 + this.random()) : pos(((s.reserve-1)%3)*2-2, 17 + this.random())
       const terrain=obstacles(s,0,true)
-      const safe=(x:Point)=>(s.p.f||dist(x,s.p)>10)&&valid(0,x,terrain)&&s.units.every(u=>dist(x,u)>.8)&&stops.every(t=>dist(t,x)>5)
+      const safe=(x:Point)=>!this.entryVisible(x)&&(s.p.f||dist(x,s.p)>10)&&valid(0,x,terrain)&&s.units.every(u=>dist(x,u)>.8)&&stops.every(t=>dist(t,x)>5)
       if(!safe(q)){
        const alternative=Array.from({length:30},(_,i)=>lane==="window"?pos(-18-i%4,-9+i*.65):pos(i-15,16+i%3)).find(safe)
-       if(!alternative)return
-       Object.assign(q,alternative)
+       if(alternative)Object.assign(q,alternative)
+       else{
+        let found=false
+        for(let radius=20;radius<=145&&!found;radius+=3){
+         for(let step=0;step<23;step++){
+          const a=(lane==="window"?-Math.PI/2:0)+Math.ceil(step/2)*(step%2?1:-1)*.13
+          const v=pos(radius*Math.sin(a),radius*Math.cos(a))
+          if(safe(v)){Object.assign(q,v);found=true;break}
+         }
+        }
+        if(!found)return
+       }
       }
       s.units.push({
         ...q,
@@ -1011,7 +1022,7 @@ export class Game {
       }
     if(!p.f&&!home(p)&&!s.items.at(-1)?.id.startsWith("supply_")&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
     if (!s.explored && !p.f && (p.z > 15 || p.z < -14 || Math.abs(p.x) > 17)) this.explore()
-    else if(s.explored&&s.tick%T===0){kit(s);stream(s,obstacles(s,0,true))}
+    else if(s.explored&&s.tick%T===0){kit(s);stream(s,obstacles(s,0,true),this.entryVisible)}
     runDevices(this)
     if (s.units.length) this.ai()
     if (s.wave) {
@@ -1022,7 +1033,7 @@ export class Game {
   explore() {
     const s = this.s
     s.explored = true
-    kit(s);stream(s,obstacles(s,0,true))
+    kit(s);stream(s,obstacles(s,0,true),this.entryVisible)
     this.changed = true
     this.note("Wild walkers ahead · Keep your bat handy")
   }
