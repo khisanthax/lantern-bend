@@ -66,7 +66,7 @@ export function retire(s: State, u: Enemy) {
     delete g.injuries[j]
   }
 }
-export function stream(s: State, boxes: Box[], visible: (point: Point) => boolean = () => false) {
+export function stream(s: State, boxes: Box[], visible: (point: Point) => boolean = () => false, players = [s.p]) {
   const groups = (s.work!.groups ??= seedGroups(boxes))
   // A rendezvous combines routes, never ownership or live member counts.
   if (s.tick % (30 * T) === 0)
@@ -79,7 +79,7 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
   const budget = s.wave || s.day % 3 === 0 ? 24 : 30
   s.units = s.units.filter((u) => {
     if (!u.id.startsWith("mob_")) return true
-    if (dist(u, s.p) < 75 || visible(u) || u.investigate > s.tick) {
+    if (players.some(p=>dist(u,p)<75) || visible(u) || u.investigate > s.tick) {
       ids.add(u.id)
       return true
     }
@@ -89,13 +89,14 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
   })
   for (const [i, g] of groups.entries()) {
     site(g, boxes)
-    const distance = dist(g, s.p)
+    const player=players.filter(p=>!p.f&&!p.dead).sort((a,b)=>dist(g,a)-dist(g,b))[0]
+    const distance=player?dist(g,player):Infinity
     const drift = g.size >= 16 ? 0.89 : 0.48
     const next = pos(g.x + drift * Math.cos(g.course), g.z + drift * Math.sin(g.course))
     if (yard(next) || !valid(0, next, boxes)) g.course += 1.74
     else Object.assign(g, next)
     if ((Math.floor(s.tick / T) + i) % 24 === 0) g.course += g.size >= 16 ? 0.18 : 1.43
-    if (distance > 53 || s.p.f || s.p.dead || s.units.length >= budget) continue
+    if (distance > 53 || !player || s.units.length >= budget) continue
     for (let j = 0; j < g.size && s.units.length < budget; j++) {
       const id = "mob_" + i + "_" + j
       if (ids.has(id) || g.rest[j] > s.tick) continue
@@ -104,7 +105,7 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
       const q = pos(g.x + rad * Math.cos(angle), g.z + rad * Math.sin(angle))
       if (
         yard(q) ||
-        dist(q, s.p) < 16 ||
+        players.some(p=>dist(q,p)<16) ||
         stops.some((d) => dist(d, q) < 12) ||
         !valid(0, q, boxes) ||
         s.units.some((u) => dist(q, u) < 0.9)
@@ -114,8 +115,8 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
         // Approach the formation from just beyond the visible edge. Never
         // move a live actor here or use an unseen shortcut through terrain.
         let entry = false
-        const dx = q.x - s.p.x,
-          dz = q.z - s.p.z,
+        const dx = q.x - player.x,
+          dz = q.z - player.z,
           d = Math.hypot(dx, dz)
         for (let offset = 1; offset <= 30; offset++) {
           const v = pos(q.x + (dx * offset) / d, q.z + (dz * offset) / d)

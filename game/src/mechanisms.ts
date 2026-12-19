@@ -30,7 +30,7 @@ export const barriers = [
   "curtains",
   "blackout_drapes",
 ]
-export const placed = (s: State, i: Item) => i.on && i.f === 0 && i.gone < 0 && i.id !== s.carry
+export const placed = (s: State, i: Item) => i.on && i.f === 0 && i.gone < 0 && i.id !== s.carry && !s.roomCarried?.includes(i.id)
 export const protectionFor = (s: State, target: Item) =>
   s.items.find(
     (i) =>
@@ -48,7 +48,7 @@ export function activate(g: Game, i: Item) {
   if (storageKinds.includes(k)) return g.note("", "storage")
   if (openableDefense(k)) {
     const a = kit(s).depleted
-    if(a[i.id]&&[s.p,...s.units.filter(()=>i.f===0)].some(actor=>near(actor,defenseBox(i))))return g.note("Wait until the opening is clear")
+    if(a[i.id]&&[s.p,...(s.roomPlayers||[]).filter(p=>p.f===i.f&&!p.dead),...s.units.filter(()=>i.f===0)].some(actor=>near(actor,defenseBox(i))))return g.note("Wait until the opening is clear")
     a[i.id] = a[i.id] ? 0 : 1
     return g.note(a[i.id] ? "Defense open" : "Defense closed")
   }
@@ -148,7 +148,7 @@ function fire(g: Game, i: Item, manual = false) {
             }
           }
           u.immobilized = Math.max(s.tick, u.pushed || 0) + 3 * T
-          if (!s.p.f && dist(i, s.p) < 1.5) kit(s).buffs.chilled = s.tick + 3 * T
+          for(const p of g.participants())if(!p.f&&dist(i,p)<1.5)g.withPlayer(p.id,()=>{kit(s).buffs.chilled=s.tick+3*T})
         }
       } else if (/plate|bumper|repulsor|spring_pad/.test(k)) {
         const boxes = obstacles(s, 0, true),
@@ -158,9 +158,9 @@ function fire(g: Game, i: Item, manual = false) {
           u.path = [q]
           u.pushed = s.tick + 2 * T
         }
-        if (k === "bumper") g.damage(u, 12, s.p.id)
+        if (k === "bumper") g.damage(u, 12, g.deviceOwner(i.id))
         u.hitAt = s.tick + T
-      } else g.damage(u, 4 + l * 4, s.p.id)
+      } else g.damage(u, 4 + l * 4, g.deviceOwner(i.id))
     }
   }
   i.charges--

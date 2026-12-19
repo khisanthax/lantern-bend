@@ -132,7 +132,7 @@ export function stationFor(s: State, kind: string, id?: string) {
         i.on &&
         i.gone < 0 &&
         i.f === s.p.f &&
-        i.id !== s.carry &&
+        i.id !== s.carry && !s.roomCarried?.includes(i.id) &&
         dist(i, s.p) <= 2.45,
     )
     .sort((a, b) => dist(a, s.p) - dist(b, s.p))[0];
