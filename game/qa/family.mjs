@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 const tablet = process.argv.includes("webkit")
 const name = tablet ? "webkit" : "chrome"
-const b = tablet ? await webkit.launch() : await chromium.launch({ channel: "chrome" })
+const b = tablet ? await webkit.launch() : await chromium.launch(process.argv.includes("software") ? { args: ["--enable-unsafe-swiftshader"] } : { channel: "chrome" })
 fs.mkdirSync("evidence", { recursive: true })
 const video = process.argv.includes("video")
 const viewport = { width: 1024, height: 768 }
@@ -85,10 +85,19 @@ try {
       await send("Move", push, finger)
       await settle(36)
     }
+    // Read during the real input event, after the game's pointer handler.
+    // A slow presentation can consume the entire cooldown before the next CDP call.
+    await p.evaluate(() => {
+      window.attackSample = null
+      document.querySelector(".attack").addEventListener("pointerdown", () => {
+        window.attackSample = [lb.g.s.p.x, lb.view.yaw, lb.g.s.p.cool, lb.g.s.p.path.length]
+      }, { once: true })
+    })
     await send("Start", push, finger, attack)
     await send("End", push, finger)
     await settle(120)
-    const active = await p.evaluate(() => [lb.g.s.p.x, lb.view.yaw, lb.g.s.p.cool, lb.g.s.p.path.length])
+    const active = await p.evaluate(() => window.attackSample)
+    assert(active, "attack must receive the third pointer")
     await send("Cancel")
     console.log("multi", first, active)
     assert(active[0] !== first[0] && active[1] !== first[1] && active[2] > 0 && active[3] === 0)

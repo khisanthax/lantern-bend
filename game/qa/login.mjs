@@ -240,7 +240,12 @@ try {
   const tag = a.locator("#player-tag")
   await a.waitForFunction(() => / [0-9]+$/.test(document.querySelector("#player-tag")?.textContent))
   const originalName = await tag.textContent()
+  const menu = await button(a, "menu").elementHandle()
   await button(a,"menu").click()
+  await button(a, "save").click()
+  await a.locator(".menu small").filter({ hasText: "Saved" }).waitFor()
+  assert(await menu.evaluate(el => el.isConnected), "saving must preserve the Menu button")
+  await button(a, "menu").click()
   await button(a,"username").click()
   const choices = a.locator("#username-settings select")
   const first = originalName.startsWith("Amber ") ? "River" : "Amber"

@@ -1549,9 +1549,7 @@ function update() {
     '<div class="menu">' +
     btn("menu", "Menu", "Menu") +
     square("map", streaming ? "Town map" : "Walk and map", "Map") +
-    "<small>" +
-    saving +
-    "</small></div>" +
+    '<small id="save-status"></small></div>' +
     '<div class="side">' +
     square("homeView", "Recenter camera", "RotateCw") +
     square("plus", "Zoom in", "Plus") +
@@ -1612,6 +1610,9 @@ function update() {
     })
     html = h
   }
+  // A save can finish between pointerdown and click. Keep Menu and Map mounted.
+  const statusNode = hud.querySelector("#save-status")
+  if (statusNode && statusNode.textContent !== saving) statusNode.textContent = saving
   if (s.craft) {
     const time = hud.querySelector(".making time")
     if (time && time.textContent !== clock(s.craft)) time.textContent = clock(s.craft)
