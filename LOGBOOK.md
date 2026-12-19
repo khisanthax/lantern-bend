@@ -243,3 +243,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Added 16 policy sections, five templates and three read-only checks. Reconciled setup-era guidance with current interface, reporting and release safeguards. Main baseline 12/12 in 181 ms. Candidate node --test passed 15/15 in 199 ms including missing evidence and prechecked release gate cases. No failures or skips.
 - Governance only. No runtime measurement, login or save change or live check. Cloudflare development last recorded 72213006 with a80d0cd2 fallback. No deployment. No known test defect.
 - Items 1–26 implemented. Next, obtain independent review, correct findings and confirm remote inheritance. Default branch adoption awaits authorized merge.
+
+## 2026-12-19 11:33:21 -05:00 · Verify governance on three branches and correct the private checklist
+
+- Draft #9 targets main. Verified both public branch tips. The first independent review approved d7a08af and its mirrors. The author then found nested steps had shifted headings 7–16 in private evidence. An initial filter missed hyphenated headings. Regenerated and checked all 16 against the source and retained all 31 rows. Requesting independent recheck.
+- Playable npm test passed 35 plus 43 checks in 832 ms and 6.17 s, including local identity and save regression coverage. Progress branch documentation and policy tests passed 8/8 in 196 ms. Zero suite failures or skips. No runtime performance claims.
+- Development last recorded 72213006, rollback a80d0cd2. No deployment or live login or save check. All three active rules files match. Main still requires owner-authorized integration. Next, recheck evidence and publish the review outcome.
