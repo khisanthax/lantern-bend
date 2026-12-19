@@ -339,3 +339,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - Rerun with pre-stream control passed, including zero baseline requests, four 63-request sweeps, retry on the second attempt and exact position reload. Chrome held 120 FPS with 8–9 ms p95, ending each sweep with 100 geometries and seven textures. Heap samples rose from about 11.1 to 11.3 MB. Short run only.
 - Prepared a local candidate from the public chain with a pinned private input loader. No restricted package committed. Login and save behavior unchanged. Development 72213006 with fallback a80d0cd2 retained. No deployment. Next, verify negative cases, two fresh reconstructions and independent publication review.
+
+## 2026-12-19 12:47:55 -05:00 · Confirm reproducible candidate and owner publication scope
+
+- Owner authorized publishing reviewed integrated implementation and tests while keeping original handoffs, restricted maps, art, music assets, identities, private configuration and evidence out of Git. Initial local reconstruction verified 279 owner-held inputs, rejected a mismatched package without creating inputs and created zero duplicates on a second run. A truncated shell pipeline initially obscured the rejection exit code. Direct retest returned 1 as expected.
+- Clean install, zero audit findings, 78 tests passed and build completed in 5.41 s. All 287 outputs matched the corrected private build. Full outgoing history secret scan passed. Local login and save tests passed. Development 72213006 with rollback a80d0cd2 unchanged. No deployment. Next, separate music scheduling code from its private score, reproduce the serving build and re-review both revisions.
