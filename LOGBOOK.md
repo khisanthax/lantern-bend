@@ -404,3 +404,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Clean install and audit passed with zero findings, 37 infrastructure and 43 game checks passed. TypeScript and build passed. Disposable 120-frame bedroom baseline on Windows, load to ready and pointer to menu frame in ms. Chrome 118.0 FPS, median 8.3, p95 8.4, heap 79.4 MB, load 4273, input 102. Simulated tablet WebKit 20.2 FPS, median 34, p95 84, load 1689, input 35. Physical iPad unmeasured.
 - Next establish permanent traceability, verify compatible rollback and implement the expansion. No candidate approval or signed-in live test yet.
 - Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:40:30 -05:00 · Test permanent execution and interface standards
+
+- C02 and C06 on codex/crafting-185-v2 at 8d4a8bf. Added the seven lifecycle states, evidence columns, resumption and escalation rules and natural action placement guidance. The old exact header test rejected five additional columns. Extended the expected header and status assertions while retaining every previous field. Governance retest 3/3 passed, diff check clean.
+- Independent governance review requested. No new performance measurement or account or save test for this documentation change. Next verify inheritance and continue recovery and gameplay work.
+- Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
