@@ -117,7 +117,9 @@ try {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(350)
     const issues = await page.evaluate(() => {
-      const buttons = [...document.querySelectorAll("#hud button")].filter((b) => b.offsetHeight)
+      const buttons = [...document.querySelectorAll("#hud button,#deck button,#stick")].filter(
+        (b) => b.offsetHeight,
+      )
       return buttons
         .filter((b) => {
           const r = b.getBoundingClientRect()

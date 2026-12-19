@@ -1,0 +1,214 @@
+// Fresh test profiles, loopback only. Real concurrent touch streams via Chromium input.
+import { chromium, webkit } from "playwright"
+import assert from "node:assert/strict"
+import fs from "node:fs"
+const tablet = process.argv.includes("webkit")
+const name = tablet ? "webkit" : "chrome"
+const b = tablet ? await webkit.launch() : await chromium.launch({ channel: "chrome" })
+fs.mkdirSync("evidence", { recursive: true })
+const video = process.argv.includes("video")
+const viewport = { width: 1024, height: 768 }
+const context = await b.newContext({
+  hasTouch: true,
+  isMobile: true,
+  viewport,
+  deviceScaleFactor: 2,
+  ...(video ? { recordVideo: { dir: ".work", size: viewport } } : {}),
+})
+try {
+  const p = await context.newPage()
+  const errors = []
+  p.on("pageerror", (e) => errors.push(e.message))
+  p.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text().slice(0, 100))
+  })
+  p.setDefaultTimeout(12000)
+  const wait = (fn) => p.waitForFunction(fn)
+  const settle = (t = 270) => p.waitForTimeout(t)
+  const snap = async (key) => {
+    await settle()
+    await p.screenshot({ path: "evidence/family-" + name + "-" + key + ".jpg", quality: 93 })
+  }
+  const tap = async (id) =>
+    p
+      .locator("[data-do='" + id + "']:visible")
+      .first()
+      .tap()
+  const warp = async (f, x, z) => {
+    await p.evaluate(
+      ({ f, x, z }) => {
+        const { g, view } = lb
+        Object.assign(g.s.p, { f, x, z, path: [], intent: "" })
+        view.init = true
+      },
+      { f, x, z },
+    )
+    await settle()
+  }
+  await p.goto("http://127.0.0.1:5177/")
+  await wait(() => window.lb?.view.items.size)
+  await snap("home")
+  await tap("look")
+  for (let j = 0; j < 6; j++) await tap("detail-" + j)
+  await snap("outfit")
+  await tap("wear")
+  await wait(() => lb.g.s.p.look.details === 63)
+  await tap("axe")
+  await wait(() => lb.view.actionTool?.name === "axe")
+  await tap("bat")
+  await wait(() => lb.view.actionTool?.name === "bat")
+  if (!tablet) {
+    const c = await context.newCDPSession(p)
+    const at = async (sel, id) => {
+      const r = await p.locator(sel).boundingBox()
+      return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    }
+    const stick = await at("#stick", 1),
+      finger = { id: 2, x: 657, y: 385 },
+      attack = await at(".attack", 3)
+    const send = (type, ...touchPoints) =>
+      c.send("Input.dispatchTouchEvent", { type: "touch" + type, touchPoints })
+    const push = { ...stick, x: stick.x + 42 }
+    await p.evaluate(() => {
+      window.inputTimes = []
+      document.addEventListener("pointermove", () => {
+        const t = performance.now()
+        requestAnimationFrame(() => inputTimes.push(performance.now() - t))
+      })
+    })
+    const first = await p.evaluate(() => [lb.g.s.p.x, lb.view.yaw])
+    await send("Start", stick)
+    await send("Move", push)
+    await send("Start", push, finger)
+    for (let j = 0; j < 8; j++) {
+      finger.x -= 19
+      await send("Move", push, finger)
+      await settle(36)
+    }
+    await send("Start", push, finger, attack)
+    await send("End", push, finger)
+    await settle(120)
+    const active = await p.evaluate(() => [lb.g.s.p.x, lb.view.yaw, lb.g.s.p.cool, lb.g.s.p.path.length])
+    await send("Cancel")
+    console.log("multi", first, active)
+    assert(active[0] !== first[0] && active[1] !== first[1] && active[2] > 0 && active[3] === 0)
+    await settle()
+    const stopped = () => p.evaluate(() => [lb.g.s.p.x, lb.g.s.p.z])
+    const before = await stopped()
+    await settle()
+    assert.deepEqual(await stopped(), before)
+    console.log("event to animation frame ms", await p.evaluate(() => inputTimes))
+    await tap("homeView")
+  }
+  const sweep = async (key) => {
+    const seq = await p.evaluate(() => lb.g.s.seq)
+    for (let j = 0; j < 4; j++) {
+      await p.mouse.move(688, 380)
+      await p.mouse.down()
+      await p.mouse.move(463, 380 + (j % 2 ? -32 : 32), { steps: 9 })
+      await p.mouse.up()
+      await settle(140)
+      if (j === 1) await snap(key)
+    }
+    assert.equal(await p.evaluate(() => lb.g.s.seq), seq)
+    await tap("homeView")
+  }
+  await sweep("bedroom-orbit")
+  await tap("stairs")
+  await wait(() => lb.g.s.p.stair?.progress < 0.68)
+  await tap("halt")
+  await sweep("stairs")
+  await tap("descend")
+  await wait(() => lb.g.s.p.f === 0 && !lb.g.s.p.stair)
+  await warp(0, 0, 4.6)
+  await tap("map")
+  await tap("back")
+  await wait(() => Math.abs(lb.view.items.get("back").getObjectByName("leaf").rotation.y) > 1)
+  await snap("door")
+  await wait(() => lb.g.s.p.z > 8)
+  await tap("look")
+  await wait(() => document.querySelector("#toast").textContent === "GO INSIDE TO CHANGE CLOTHES.")
+  await sweep("yard")
+  await warp(0, -8.5, 3.5)
+  await wait(() => Math.abs(lb.view.items.get("back").getObjectByName("leaf").rotation.y) < 0.2)
+  await p.evaluate(() => {
+    lb.g.s.p.bag.wood = 5
+  })
+  for (let j = 0; j < 5; j++) {
+    await tap("smash")
+    await wait(() => lb.g.s.p.cool === 0)
+    if (j === 2) await snap("cracks")
+  }
+  await wait(() => lb.g.s.items.find((i) => i.id === "window").hp === 0)
+  await p.evaluate(() => lb.save())
+  await p.reload()
+  await wait(() => window.lb?.g.s.items.find((i) => i.id === "window").hp === 0)
+  await tap("bag")
+  await tap("repair")
+  await wait(() => lb.g.s.items.find((i) => i.id === "window").hp === 30)
+  await context.setOffline(true)
+  await tap("bat")
+  await wait(() => lb.view.actionTool?.name === "bat")
+  await p.evaluate(() => lb.save())
+  await context.setOffline(false)
+  await tap("menu")
+  await tap("quality")
+  await tap("light")
+  await tap("close")
+  await p.reload()
+  await wait(() => window.lb?.view.mode === 1 && lb.view.daylight)
+  await tap("practice")
+  await wait(() => lb.g.s.slot === "practice")
+  await tap("dusk")
+  await tap("look")
+  await wait(() => document.querySelector("#toast").textContent.startsWith("ZOMBIE WAVE"))
+  await snap("alert")
+  await warp(0, 0, 5)
+  await sweep("defense")
+  await wait(() => lb.g.s.items.find((i) => i.id === "back").hp < 100)
+  await snap("pounding")
+  await p.evaluate(() => {
+    const { g } = lb
+    for (let i = 0; i < 2300 && g.s.items.find((i) => i.id === "back").hp; i++) g.tick()
+  })
+  await wait(() => !lb.view.items.get("back")?.getObjectByName("leaf"))
+  assert.equal(await p.evaluate(() => lb.g.s.items.find((i) => i.id === "back").hp), 0)
+  await snap("breach")
+  await p.evaluate(() => {
+    const { g } = lb
+    const u = g.s.units.find((u) => u.wave)
+    if (!u) throw Error("expected active wave")
+    Object.assign(u, { x: g.s.p.x, z: g.s.p.z + 1, path: [] })
+    window.targetId = u.id
+    window.priorHp = u.hp
+  })
+  await tap("swing")
+  await wait(() => lb.g.s.units.find((u) => u.id === targetId)?.hp === priorHp - 12)
+  await snap("hit")
+  await tap("menu")
+  p.once("dialog", (d) => d.dismiss())
+  await tap("retry")
+  assert(await p.evaluate(() => lb.g.s.wave > 0))
+  p.once("dialog", (d) => d.accept())
+  await tap("retry")
+  await wait(() => !lb.g.s.wave)
+  await tap("menu")
+  await tap("return")
+  await wait(() => lb.g.s.slot === "normal")
+  assert.deepEqual(
+    await p.evaluate(() => [
+      lb.g.s.p.look.details,
+      lb.g.s.items.find((i) => i.id === "window").hp,
+      lb.g.s.p.bag.wood,
+    ]),
+    [63, 30, 4],
+  )
+  await wait(() => document.querySelector(".slot").innerText.includes("Resume Night 3"))
+  assert.deepEqual(errors, [])
+  console.log(name, "family walkthrough PASS")
+  const recording = p.video()
+  await context.close()
+  if (recording) await recording.saveAs("evidence/family-" + name + ".webm")
+} finally {
+  await b.close()
+}
