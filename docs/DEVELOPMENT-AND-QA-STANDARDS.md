@@ -16,7 +16,7 @@ Apply stricter safeguards together. Later owner decisions supersede only the spe
 
 Before implementing substantial work, copy the [requirements matrix](templates/Requirements.md). Number each explicit requirement separately with its original wording, affected systems, acceptance criteria, implementation location, verification method, evidence, current status and independent review result. Keep sensitive wording private and sanitize reports. Maintain rows throughout, including each concrete example, screenshot, complaint and reproduction. Never silently combine, drop, weaken or reinterpret scope.
 
-Use NOT STARTED, IN PROGRESS, IMPLEMENTED, VERIFIED, FAILED, BLOCKED or REVIEW PASSED. Implementation means integrated work exists. Verification needs observed passing evidence. Review passage needs independent approval of that evidence and version. Retain failure history and reopen invalidated rows.
+Record FAILED as a test outcome and REVIEW PASSED as an independent review result. Use the objective statuses below. Implementation means integrated work exists. Verification needs observed passing evidence. Review passage needs independent approval of that evidence and version. Retain failure history and reopen invalidated rows.
 
 ## 4. Define observable outcomes first
 
@@ -86,3 +86,13 @@ Use the [completion report](templates/Completion.md) for every substantial assig
 ## 16. Autonomy and scope
 
 Proceed through authorized implementation, testing, debugging and correction without repeated routine permission requests. Avoid unrelated features and unnecessary complexity or infrastructure. On a genuine blocker complete independent work and report the precise obstacle, attempts and remaining work. Minor documentation and narrow corrections may use proportionate checklists but still require verification. All deployments containing implementation changes require independent review.
+
+### Permanent goal-driven execution
+
+For each approved assignment define the objective, measurable acceptance criteria and a numbered completion matrix before implementation. Record a unique ID, expected behavior, implementation status and location, required tests, actual results, evidence, defects, corrective actions, final verification and remaining blockers per requirement and example. Use NOT STARTED, IN PROGRESS, IMPLEMENTED, TESTED, VERIFIED, BLOCKED and COMPLETE. Preserve failure and review history separately. Code, documents, configuration or compilation alone cannot prove completion.
+
+Within approved scope choose order and techniques, branch, resolve compatible conflicts, install dependencies, implement, refactor, test in browsers, profile and optimize, debug and retry. Obtain fresh independent reviewer-agent evaluations, correct findings and repeat review. Document, commit and push permitted changes through protected workflows. Integrate verified work within authorization. Only deploy explicitly authorized releases to their specified private development target. Verify live and perform compatible application rollback when necessary.
+
+Continue without routine permission or progress acknowledgments. Investigate failed approaches, try reasonable alternatives and complete independent objectives while blocked. Maintain durable checkpoints with exact revisions, evidence, outstanding IDs and safe resumption instructions across sessions. Never bypass safeguards, weaken tests, hide failures or silently narrow scope.
+
+Stop only for unavailable access, required human or physical acceptance, unresolved material account or save risk, irreversible operations beyond authority, material design decisions outside scope or technical blockers after exhausting reasonable alternatives and independent work. Report the exact blocker, attempts, completed and remaining work and smallest required owner action.

@@ -52,3 +52,13 @@ At every checkpoint review the full outgoing history and diff under SECURITY.md,
 ## Private dependencies
 
 Follow the [private build procedure](docs/private-build.md) before game work. Keep owner-held inputs outside commits. Recheck remote progress and approved candidate identity before integration. Never tag an unverified baseline.
+
+### Permanent goal-driven execution
+
+For each approved assignment define the objective, measurable acceptance criteria and a numbered completion matrix before implementation. Record a unique ID, expected behavior, implementation status and location, required tests, actual results, evidence, defects, corrective actions, final verification and remaining blockers per requirement and example. Use NOT STARTED, IN PROGRESS, IMPLEMENTED, TESTED, VERIFIED, BLOCKED and COMPLETE. Preserve failure and review history separately. Code, documents, configuration or compilation alone cannot prove completion.
+
+Within approved scope choose order and techniques, branch, resolve compatible conflicts, install dependencies, implement, refactor, test in browsers, profile and optimize, debug and retry. Obtain fresh independent reviewer-agent evaluations, correct findings and repeat review. Document, commit and push permitted changes through protected workflows. Integrate verified work within authorization. Only deploy explicitly authorized releases to their specified private development target. Verify live and perform compatible application rollback when necessary.
+
+Continue without routine permission or progress acknowledgments. Investigate failed approaches, try reasonable alternatives and complete independent objectives while blocked. Maintain durable checkpoints with exact revisions, evidence, outstanding IDs and safe resumption instructions across sessions. Never bypass safeguards, weaken tests, hide failures or silently narrow scope.
+
+Stop only for unavailable access, required human or physical acceptance, unresolved material account or save risk, irreversible operations beyond authority, material design decisions outside scope or technical blockers after exhausting reasonable alternatives and independent work. Report the exact blocker, attempts, completed and remaining work and smallest required owner action.
