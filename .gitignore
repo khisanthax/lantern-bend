@@ -99,3 +99,4 @@ Lantern-Bend-*.json
 /game/src/town.json
 /game/assets/images/roads.svg
 /game/src/audio.ts
+/game/src/workshop.private.json

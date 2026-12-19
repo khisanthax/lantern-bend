@@ -1,5 +1,5 @@
 import { streaming, stops, forestContains } from "./district"
-import { recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
+import { workshop,newKit,kit,capacity,stations,bind,changePack,recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
 import { z } from "zod"
 import {
   B,
@@ -77,6 +77,7 @@ export const enemy = point.extend({
 export type Enemy = z.infer<typeof enemy>
 const edit = z.object({ items: item.array(), look })
 export const schema = z.object({
+  work: workshop.optional(),
   version: z.literal(1),
   id: z.string(),
   slot: z.enum(["normal", "practice", "test"]),
@@ -144,9 +145,12 @@ export function canReachGlass(s: State) {
 export const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("travel"), name: z.enum(["Home", "Forest", "School", "Field", "Library"]) }),
   z.object({ type: z.literal("hold"), tool: z.enum(["bat", "axe", "cup"]) }),
-  z.object({ type: z.literal("make"), id: z.string() }),
+  z.object({ type: z.literal("make"), id: z.string(), station:z.string().optional() }),
+ z.object({type:z.literal("upgrade"),station:z.string(),id:z.string()}),
+ z.object({type:z.literal("bind"),key:z.string(),slot:count.max(9)}),
+ z.object({type:z.literal("pack"),key:z.string()}),
   z.object({ type: z.literal("transfer"), key: z.string(), take: z.boolean() }),
-  z.object({ type: z.literal("furnish"), id: z.enum(["chair", "table"]) }),
+  z.object({ type: z.literal("furnish"), id:z.string() }),
   z.object({ type: z.literal("climb"), direction: z.int().min(-1).max(1) }),
   z.object({ type: z.literal("walk"), to: point }),
   z.object({ type: z.literal("use"), id: z.string() }),
@@ -178,6 +182,7 @@ export const get = (s: State, id: string) => s.items.find((i) => i.id === id)!
 export const home = (p: Point) => Math.abs(p.x) < 10 && Math.abs(p.z) < 7
 export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State =>
   schema.parse({
+    work:newKit(),
     version: 1,
     id,
     slot,
@@ -247,7 +252,7 @@ export function validate(data: unknown, slot: Slot) {
     throw Error("Slot or item links invalid")
   const order = recipeFor(s.order)
   if (
-    !order ||
+    !order || (!!s.work?.job && (!s.craft || s.order!==s.work.job.output)) || (s.craft&&!s.work?.job&&!["slow_mat","meal","clean_water","jam","cloth","bat","axe","cup","chair","table"].includes(s.order)) ||
     s.craft > order.seconds * T ||
     s.wave > B.clock.waveLimit * T ||
     s.units.length > 30 ||
@@ -304,6 +309,7 @@ export function travelReason(s: State, name: string) {
   return ""
 }
 export class Game {
+ station=""
   constructor(public s: State) {}
   events: { text: string; panel?: string }[] = []
   changed = false
@@ -418,9 +424,9 @@ export class Game {
     } else if (i.kind === "bed") this.command({ type: "sleep" })
     else if (i.kind === "bookcase") this.command({ type: "carry", id })
     else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") this.note("", "storage")
-    else if (i.kind === "stove" || i.kind === "workbench") this.note("", i.kind)
+    else if(stations.has(i.kind)){this.station=i.id;this.note("",i.kind)}
     else if (i.kind === "well" || i.kind === "sink") {
-      if (!s.craft && p.bag.cup && fits(p.bag, "raw_water", 1)) {
+      if (!s.craft && p.bag.cup && fits(p.bag, "raw_water", 1,capacity(s))) {
         p.bag.raw_water++
         this.note("Cup filled · Boil at the stove")
       } else this.note("You need your cup and space in your bag")
@@ -439,7 +445,7 @@ export class Game {
           trial.wood += 4
           trial.resin = (trial.resin || 0) + 1
         } else trial[i.kind] = (trial[i.kind] || 0) + 4
-        if (slots(trial) > B.player.basePackSlots) return this.note("Your bag is full · Visit a cupboard")
+        if (slots(trial) > capacity(s)) return this.note("Your bag is full · Visit a cupboard")
       }
       p.cool = 9
       this.sound(i.kind === "tree" ? 14 : 3, p)
@@ -566,7 +572,7 @@ export class Game {
           i.gone >= 0 ||
           s.carry ||
           i.owner ||
-          !["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
+          !stations.has(i.kind)&&!["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
             i.kind,
           ) ||
           (!s.paused && dist(p, i) > range(i))
@@ -585,7 +591,7 @@ export class Game {
       case "cancel": {
         const held = get(s, s.carry)
         if (held?.id.startsWith("made_") && !held.on) {
-          const key = held.kind === "seat" ? "chair" : "table"
+          const key = held.kind === "seat" ? "chair" : held.kind
           p.bag[key]++
           s.items.splice(s.items.indexOf(held), 1)
         }
@@ -600,24 +606,27 @@ export class Game {
         this.note(transfer(s, a.key, a.take), "storage")
         break
       case "make":
-        this.note(startOrder(s, a.id))
+        this.note(startOrder(s,a.id,a.station))
+ break
+ case "upgrade":this.note(startOrder(s,a.id,a.station,true));break
+ case "bind":this.note(bind(s,a.slot,a.key));break
+ case "pack":this.note(changePack(s,a.key))
         break
       case "furnish": {
-        if (s.carry || s.craft || !home(p) || !p.bag[a.id])
+        if ((!stations.has(a.id)&&!["chair","table"].includes(a.id))||s.items.length>=1000||s.carry || s.craft || !home(p) || !p.bag[a.id])
           return this.note("Use this inside with empty hands")
         const i = prop(
           "made_" + s.seq,
-          a.id === "chair" ? "seat" : "table",
+          a.id === "chair" ? "seat" : a.id,
           p.f,
           p.x,
           p.z,
-          a.id === "chair" ? 0.94 : 2.3,
+          a.id === "chair" ? 0.94 : stations.has(a.id)?1.4:2.3,
           a.id === "chair" ? 0.94 : 1.3,
         )
         i.on = false
         s.items.push(i)
         p.bag[a.id]--
-        if (!i.on || s.craft) return this.note("Finish your task first")
         s.carry = i.id
         this.note("Tap a spot, then Place")
         break
@@ -886,10 +895,11 @@ export class Game {
       } else if (B.clock.waveWarningsBeforeDusk.includes((day - s.time) / T))
         this.note("Wave in " + (day - s.time) / T / 60 + " min · Come home!")
     }
-    if (s.craft && !--s.craft) {
+    if (s.craft===1) {
       this.note(settle(s))
       this.changed = true
     }
+    else if(s.craft)s.craft--
     if (p.cool) p.cool--
     if (p.shield) p.shield--
     if (p.dead) {
@@ -1069,12 +1079,13 @@ export class Game {
         if (!p.hp) {
           this.stand()
           delete p.stair
+          if(s.craft)settle(s,true)
           p.dead = 100
           p.path = []
           p.intent = ""
           const held = get(s, s.carry)
           if (held && !held.on && held.id.startsWith("made_")) {
-            p.bag[held.kind === "seat" ? "chair" : "table"]++
+            p.bag[held.kind === "seat" ? "chair" : held.kind]++
             s.items.splice(s.items.indexOf(held), 1)
           }
           s.carry = ""

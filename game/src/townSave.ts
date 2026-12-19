@@ -5,6 +5,8 @@ import type { Point } from "./content"
 // Only a rollback reader needs the home fallback for players outside the old lane.
 export function laneView(source: State): State {
   const s = structuredClone(source)
+  delete s.work
+  if(source.work?.job){s.order="slow_mat";s.craft=0}
   const inside = (q: Point) => q.x >= -60 && q.x <= 96 && q.z >= -63 && q.z <= 55
   const walkable = (q: Point) => q.x >= -54 && q.x <= 90 && q.z >= -57 && q.z <= 42
   const home = { x: 0, z: 10 }
@@ -26,12 +28,28 @@ export function laneView(source: State): State {
   }
   return s
 }
-export function packWorld(s: State) {
-  return { ...laneView(s), townV1: structuredClone(s) }
+export function snapshot(s:State,stamp:number){
+ return {stamp,id:s.id,slot:s.slot,player:s.p.id,tick:s.tick,work:s.work}
 }
-export function readWorld(data: unknown, slot: Slot, continuity?: unknown) {
-  const raw = data as { townV1?: unknown }
-  if (raw?.townV1 !== undefined) return validate(raw.townV1, slot)
+type WorkshopCopy=ReturnType<typeof snapshot>
+export function packWorld(s: State) {
+  const townV1=structuredClone(s)
+  // The previous client escrows ingredients. Project an unspent order as idle there.
+  if(townV1.work?.job){townV1.order="slow_mat";townV1.craft=0}
+  return {...laneView(s),townV1, pending:s.work?.job?{order:s.order,craft:s.craft}:undefined}
+}
+export function readWorld(data: unknown, slot: Slot, continuity?: unknown, side?: WorkshopCopy) {
+  const raw=data as {townV1?:State,pending?:{order:string,craft:number}}
+  if(raw?.townV1!==undefined){
+    const copy=structuredClone(raw.townV1)
+    if(copy.work?.job&&raw.pending){copy.order=raw.pending.order;copy.craft=raw.pending.craft}
+    if(!copy.work&&side?.stamp&&side.stamp===copy.p.xp.workshop_stamp&&side.id===copy.id&&side.slot===slot&&side.player===copy.p.id&&copy.tick>=side.tick){
+      copy.work=structuredClone(side.work)
+      // During rollback the cancelled order was never charged.
+      if(copy.work)delete copy.work.job
+    }
+    return validate(copy,slot)
+  }
   const result = validate(data, slot)
   // A legacy writer drops unknown fields. Only reattach the grove and discoveries
   // from this player's same world, never replace progress made during rollback.
