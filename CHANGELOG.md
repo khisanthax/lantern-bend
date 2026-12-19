@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-19 · Development and QA
+
+Added mandatory evidence, independent review, correction and release checks with five reusable templates. No game or data changes.
+
 ### 2026-12-18 · Family controls and display settings
 
 - Steer with the stick, orbit by dragging and use a separate Attack button. The selected bat, axe or cup appears in hand. A deliberate Strike glass action damages kitchen glass. Walkers visibly pound doors and windows. Broken door frames remain and repairs restore the panel.
