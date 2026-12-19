@@ -35,6 +35,7 @@ test("one versus three attackers, a barricaded kitchen and early victory with th
     const g = new Game(fresh("practice")),
       s = g.s
     g.command({ type: "dusk" })
+    s.reserve=0 // isolate exactly one or three attackers throughout
     s.units = s.units.slice(0, count)
     s.units.forEach((u, i) => Object.assign(u, pos(-11, 3 + i * 0.5)))
     const shelf = get(s, "shelf")
@@ -151,6 +152,7 @@ test("patrol is attracted by noise, paths around obstacles and survives wave cle
   advance(g, 140)
   const u = s.units.find((u) => !u.wave)!
   assert.ok(u)
+  s.work!.groups=[] // isolate this patrol from streaming neighbors
   s.units = [u]
   Object.assign(u, { x: -13, z: 17, path: [], focus: "" })
   g.sound(16, s.p)

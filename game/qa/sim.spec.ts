@@ -83,11 +83,18 @@ test("day schedule with and without sleep, early wave and reserve timeout", () =
     assert.equal(s.tick, (sleep ? 90 : 130) * 60 * T)
     assert.equal(s.units.length, 6)
     const t = s.tick
-    ticks(g, 120 * T - 1)
+    assert.equal(s.reserve,6)
+    ticks(g, 116*T-1)
+    for(const u of [...s.units])g.damage(u,100)
+    g.tick()
+    assert.ok(s.wave>0)
+    ticks(g,4*T-1)
+    assert.equal(s.units.length,6)
+    assert.equal(s.reserve,0)
     for (const u of [...s.units]) g.damage(u, 100)
     g.tick()
     assert.equal(s.wave, 0)
-    assert.equal(s.house, 78)
+    assert.equal(s.house, 138)
     for (let j = 0; j < 3; j++) {
       if (sleep) g.command({ type: "sleep" })
       else ticks(g, cycle - s.time)
@@ -100,7 +107,7 @@ test("day schedule with and without sleep, early wave and reserve timeout", () =
     assert.equal(s.reserve, 0)
     assert.equal(s.units.length, 1)
     assert.equal(s.units[0].id, "roamer")
-    assert.equal(s.house, 96)
+    assert.equal(s.house, 156)
   }
 })
 test("seated fixtures leave access from landing to desk around seats and fourth seat", () => {
@@ -217,15 +224,16 @@ test("seeded replay with both art adapters, switch mid-wave then reload", () => 
     return hashes
   }
   const plain = run()
-  // Full reference digests from the unchanged player-login preview (27aab58).
+  // First two legacy checkpoints remain identical. From tick 930 onward the new twelve-enemy
+  // reserve, spawn IDs and capped movement change the wave. Replay f882b13 separately for old digests.
   assert.deepEqual(run(undefined,false,true), [
     "3adb41c74813edee4e02c59f82f9f78b259694b6ae28297b16a979c37b8b6550",
     "73ce8a6cd87c5cf64aca5d3de761cec5f11fc3aaee79ae2155643c43260abbc1",
-    "f876b44d801a012d4f9d33dfde32cf686f22f58f946cd6bbd1df44901414fe42",
-    "068347da5aaeb56e63539ed656898dd8750c5f2eb0579bb68219bd2a9879aa20",
-    "2f7214bb1232339388da6475dcec19c6cc76f58888e08cabf9363c3d644bbeda",
-    "e70763de71ca550d22a2beb122376eba8ec14f03a801dc058ff726a2be90b054",
-    "2870105250099389a5f1920950a39443449548922a759a02716ad20808c1b97d",
+    "67f8d461173d6b9663157f0d04daafa29235c26f5ae94fe688feabbe954ab089",
+    "888fcb04a6a3869034c307d4787f199d4e1c98d3765b8c6958e90af0a5db95c3",
+    "f6fb16eb36f14c52578d9f276cc3df9faeb7828f0b4564972b38260e5ec58e09",
+    "1033100b48d9635a55bdd32854ec48ec9a174936b3e12a316a7b1dc5c51d4ca2",
+    "0a4d16cfc24515399591eaf259ea95f59369963102f3e621d741a2d98c45e64b",
   ])
   assert.deepEqual(run("Blocky"), plain)
   assert.deepEqual(run("Storybook"), plain)

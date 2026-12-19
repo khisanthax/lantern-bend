@@ -1,3 +1,4 @@
+import {stream,roam,retire,forget,capped,waveSize} from "./population"
 import {gather,seedSites} from "./forage"
 import {useGear,active,protection,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
@@ -780,6 +781,7 @@ export class Game {
     p.intent = ""
     Object.assign(i, { x, z, rot, f: p.f, on: true })
     s.carry = ""
+    this.sound(12,p)
     this.note(snap ? "Window barricaded · " + i.hp + " shelf HP" : "Placed " + label[i.kind])
   }
   dawn(slept = false) {
@@ -807,7 +809,8 @@ export class Game {
     if (s.wave || s.paid.includes(s.id + "-" + s.day)) return
     s.wave = B.clock.waveLimit * T
     s.held = 0
-    s.reserve = Math.round(w.soloBaseByBossesCleared[s.bosses] * (1 + 0.35 * (members - 1)))
+    kit(s).nextBurst=0
+    s.reserve=Math.round(waveSize(s.day)*(1+w.additionalFractionPerExtraPlayer*(members-1)))
     s.waveHP = Math.round(30 * (1 + 0.1 * s.bosses) * (1 + boost(deployed(s))))
     this.fill()
     this.changed = true
@@ -815,11 +818,15 @@ export class Game {
   }
   fill() {
     const s = this.s
-    while (s.reserve && s.units.filter((u) => u.wave).length < 8) {
+    if(!s.reserve||kit(s).nextBurst>s.tick)return
+    let count=0
+    while (s.reserve && s.units.filter((u) => u.wave).length < 6&&s.units.length<30&&count++<6) {
+      kit(s).nextBurst=s.tick+3*T
       const n = s.units.filter((u) => u.wave && u.lane === "window").length,
         lane = n < 3 ? "window" : "back"
       const q =
-        lane === "window" ? pos(-19, n * 3 + this.random()) : pos(s.reserve * 2 - 4, 17 + this.random())
+        lane === "window" ? pos(-19, n * 3 + this.random()) : pos(((s.reserve-1)%3)*2-2, 17 + this.random())
+      if(!s.p.f&&dist(q,s.p)<10)q.z+=14
       s.units.push({
         ...q,
         id: s.day + "-" + s.reserve--,
@@ -847,7 +854,7 @@ export class Game {
     const reach=weapon.includes("bow")||weapon==="sling"?active(s,"focus_drops")?14:10:weapon.includes("spear")?3.6:2
     if (weapon === "cup" || !p.bag[weapon]) return this.note("Equip the bat or axe to attack")
     p.cool = 14
-    p.shield = 0
+    // Respawn protection lasts the entire recovery window.
     this.sound(8, p)
     const u = s.units
       .filter((u) => !p.f && dist(p, u) <= reach && clear(p, u, obstacles(s, 0, true), 0.05))
@@ -865,6 +872,7 @@ export class Game {
     u.hurt = 5
     this.changed = true
     if (u.hp > 0) return this.note("Bonk! −" + n)
+    retire(s,u)
     s.units.splice(s.units.indexOf(u), 1)
     const credit = u.credit.length ? 7 : 0
     s.house += 10 - credit
@@ -973,6 +981,7 @@ export class Game {
       }
     if(!p.f&&!home(p)&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
     if (!s.explored && !p.f && (p.z > 15 || p.z < -14 || Math.abs(p.x) > 17)) this.explore()
+    else if(s.explored&&s.tick%T===0){kit(s);stream(s,obstacles(s,0,true))}
     if (s.units.length) this.ai()
     if (s.wave) {
       if (!--s.wave || (!s.reserve && !s.units.some((u) => u.wave))) this.finish()
@@ -982,26 +991,7 @@ export class Game {
   explore() {
     const s = this.s
     s.explored = true
-    const terrain = obstacles(s, 0, true)
-    for (const [j, spot] of [pos(-8, 22), pos(14, 29), pos(-17, -20), pos(30, -22), pos(56, 20)].entries()) {
-      if (!valid(0, spot, terrain) || dist(spot, s.p) < 5) continue
-      s.units.push({
-        ...spot,
-        id: "patrol" + j,
-        hp: 30,
-        max: 30,
-        path: [],
-        lane: "patrol",
-        hitAt: 0,
-        focus: "",
-        slow: 0,
-        wave: false,
-        credit: [],
-        hurt: 0,
-        investigate: 0,
-        noise: spot,
-      })
-    }
+    kit(s);stream(s,obstacles(s,0,true))
     this.changed = true
     this.note("Wild walkers ahead · Keep your bat handy")
   }
@@ -1020,7 +1010,7 @@ export class Game {
       if (u.slow) u.slow--
 
       const win = u.lane === "window",
-        idx = win ? wi++ : bi++
+        idx = !u.wave?0:win ? wi++ : bi++
       const obstacle = !u.wave
         ? null
         : win
@@ -1033,26 +1023,19 @@ export class Game {
             ? get(s, "back")
             : null
       const aim = win ? pos(-11, 3 + (idx % 3) * 0.5) : pos(((idx % 3) - 1) * 0.5, 8)
-      if (s.heard > s.tick && dist(u, s.noise) <= s.radius && !p.f && (!home(s.noise) || !u.wave)) {
-        u.investigate = s.tick + 120
+      if (s.heard === s.tick+T || s.heard===s.tick+T-1) if( dist(u, s.noise) <= s.radius && !p.f && (!home(s.noise) || !u.wave)) {
+        u.investigate = s.tick + 12*T
         u.noise = { ...s.noise }
       }
       const sees =
         (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < (active(s,"hidden")?4:kit(s).wear.body==="camouflage_coat"?8:12) && clear(u, p, boxes, 0.1)
-      if (!sees && u.focus === "player") {
-        u.noise = { ...u.noise, x: p.x, z: p.z }
-        u.investigate = s.tick + 6 * T
+      if(sees){
+       if(u.focus!=="player"||s.tick%T===0)for(const ally of s.units)if(!ally.wave&&ally!==u&&dist(u,ally)<8&&ally.focus!=="player"){
+        ally.noise=pos(p.x,p.z);ally.investigate=s.tick+12*T
+       }
+       u.noise=pos(p.x,p.z);u.investigate=s.tick+12*T
       }
-      if (!u.wave && !sees && u.investigate <= s.tick) {
-        u.hitAt = 0
-        u.focus = "patrol"
-        if (!u.path.length && (s.tick + u.id.length) % 180 === 0) {
-          const q = pos(u.x + this.random() * 9 - 4.5, u.z + this.random() * 9 - 4.5)
-          if (!home(q) && valid(0, q, boxes)) u.path = route(0, u, q, boxes, 0.5) || []
-        }
-        follow(u, u.path, 0.7 / T)
-        continue
-      }
+      if(!u.wave&&!sees&&u.investigate<=s.tick){roam(s,u,boxes);continue}
       const dest = sees ? p : u.investigate > s.tick ? u.noise : obstacle ? aim : pos(-3, 1)
       const focus = sees ? "player" : dest === aim ? obstacle!.id : "search"
       const close = sees ? dist(p, u) <= 1.35 : dest === aim && dist(u, aim) < 0.24
@@ -1075,7 +1058,7 @@ export class Game {
           (sees && s.tick % 10 === 0)
         )
           u.path = route(0, u, dest, boxes, sees ? 0.8 : dest === aim ? 0.18 : 0.45) || []
-        follow(u, u.path, (1.35 / T) * (u.slow ? 0.5 : 1))
+        follow(u,u.path,capped((u.wave?1.4:[.9,1.4,1.4,2.6,3.3][(Number(u.id.split("_")[2])||0)%5])*(u.slow?.5:1)))
         continue
       }
       if (!u.hitAt) u.hitAt = s.tick + 40
@@ -1088,6 +1071,7 @@ export class Game {
           this.stand()
           delete p.stair
           if(s.craft)settle(s,true)
+          forget(s)
           p.dead = 100
           p.path = []
           p.intent = ""

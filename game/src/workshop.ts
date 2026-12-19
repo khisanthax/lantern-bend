@@ -1,3 +1,4 @@
+import {group} from "./population"
 import { z } from "zod";
 import data from "./workshop.private.json";
 import { B, T, dist, type Item } from "./content";
@@ -57,6 +58,7 @@ export const workshop = z
     buffs: numbers,
     job: z.object({ station: z.string(), output: ident }).optional(),
     depleted: z.record(z.string(), z.int().nonnegative()),
+    groups:group.array().max(100).optional(),
     nextBurst: z.int().nonnegative().default(0),
   })
   .passthrough();
