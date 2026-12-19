@@ -217,3 +217,10 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - The initial operator check stopped before writing. Fresh checks passed unchanged. Verified two builds, activated Cloudflare 72213006 and confirmed matching assets, routing, bindings and rollback a80d0cd2. No production change.
 - Chrome, Edge and simulated WebKit passed signed-out setup, Google frame, login module and asset denial checks. Save verification used disposable local copies only. No hosted FPS sample. Next, repeat independent release checks and retain physical tablet and signed-in acceptance as open items.
+
+## 2026-12-19 11:25:15 -05:00 · Verify the backfill and repeat release tests and package comparison
+
+- Published the policy and historical entries, verified remote commits 5f0d713 and 9373b30, and opened draft #8. Both outgoing commits passed the secret scan. Streaming, map, travel, player labels and interface runtime remain unchanged.
+- npm test passed 32 infrastructure checks in 678 ms and 43 game checks in 4.90 s with no failures or skips. This included Google enrollment, managed access, recovery, per-world travel rollback and grove regrowth. No real accounts or saves used.
+- TypeScript and production build passed. Vite took 3.45 s. All 287 files matched the release package by directory diff. No new defect. The existing chunk size advisory remains. No new frame sample.
+- Cloudflare development last verified at 72213006 with a80d0cd2 retained. Identical assets require no redeployment. Next, repeat signed-out hosted checks. Physical performance and interactive sign-in remain unverified.
