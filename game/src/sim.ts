@@ -1,6 +1,7 @@
+import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
 import {stream,roam,retire,forget,capped,waveSize} from "./population"
 import {gather,seedSites} from "./forage"
-import {useGear,active,protection,tier,deployable} from "./gear"
+import {occupied,useGear,active,protection,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
 import { workshop,newKit,kit,capacity,stations,bind,changePack,recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
 import { z } from "zod"
@@ -282,7 +283,7 @@ export function validate(data: unknown, slot: Slot) {
   }
   checkItems(s.items)
   if (s.undo) checkItems(s.undo.items)
-  if (s.p.seat && get(s, s.p.seat).kind !== "seat") throw Error("Invalid seat")
+  if (s.p.seat && !["seat","armchair"].includes(get(s,s.p.seat).kind)) throw Error("Invalid seat")
   s.p.bag.berry ??= 0
   s.p.bag.raw_water ??= 0
   if (s.p.stair) {
@@ -417,7 +418,7 @@ export class Game {
       if (!this.openStairs()) return this.note("Clear both stair landings first")
       p.stair = { progress: p.f, direction: 0 }
       this.driveStairs(p.f ? -1 : 1)
-    } else if (i.kind === "seat") {
+    } else if (i.kind === "seat"||i.kind==="armchair") {
       if (i.owner) return this.note("This seat is taken")
       p.seat = id
       i.owner = p.id
@@ -429,6 +430,7 @@ export class Game {
     else if (i.kind === "bookcase") this.command({ type: "carry", id })
     else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") this.note("", "storage")
     else if(stations.has(i.kind)){this.station=i.id;this.note("",i.kind)}
+    else if(deployable(i.kind)) activate(this,i)
     else if (i.kind === "well" || i.kind === "sink") {
       if (!s.craft && p.bag.cup && fits(p.bag, "raw_water", 1,capacity(s))) {
         p.bag.raw_water++
@@ -551,7 +553,7 @@ export class Game {
           s.items = s.undo.items
           p.look = s.undo.look
           s.undo = null
-          s.carry = ""
+          s.carry = s.items.find(i=>i.id.startsWith("made_")&&!i.on)?.id||""
         }
         break
       case "walk":
@@ -626,9 +628,12 @@ export class Game {
           p.f,
           p.x,
           p.z,
-          a.id === "chair" ? 0.94 : stations.has(a.id)?1.4:2.3,
+          a.id === "chair" ? 0.94 : device(a.id)||barriers.includes(a.id)?0:stations.has(a.id)?1.4:a.id==="bookcase"?1.9:1.1,
           a.id === "chair" ? 0.94 : 1.3,
         )
+        if(device(i.kind))i.charges=10
+        if(barriers.includes(i.kind))i.hp=40*(recipeFor(i.kind)?.level||1)
+        if(i.kind==="bookcase")i.hp=120
         i.on = false
         s.items.push(i)
         p.bag[a.id]--
@@ -687,17 +692,7 @@ export class Game {
           .map((k) => get(s, k))
           .find((i) => !p.f && i.f === 0 && dist(p, i) < 2.7 && i.hp < max[i.id] && i.id !== s.carry)
         if (!i || !p.bag.wood) return this.note("Bring 1 wood near damaged glass, door or shelf")
-        if (
-          !i.hp &&
-          [p, ...s.units].some((q) =>
-            near(
-              q,
-              i.w
-                ? bounds(i)
-                : { x: i.x, z: i.z, w: i.id === "window" ? 0.2 : 2, d: i.id === "window" ? 2 : 0.2 },
-            ),
-          )
-        )
+        if(occupied(s,i))
           return this.note("Wait for the opening to clear")
         i.hp = Math.min(max[i.id], i.hp + 30)
         i.gone = -1
@@ -853,6 +848,7 @@ export class Game {
     const weapon = kit(s).weapon||p.held||"bat"
     const reach=weapon.includes("bow")||weapon==="sling"?active(s,"focus_drops")?14:10:weapon.includes("spear")?3.6:2
     if (weapon === "cup" || !p.bag[weapon]) return this.note("Equip the bat or axe to attack")
+    if(weapon==="sling"){if(!p.bag.stone)return this.note("Gather stones for your sling");p.bag.stone--}
     p.cool = 14
     // Respawn protection lasts the entire recovery window.
     this.sound(8, p)
@@ -982,6 +978,7 @@ export class Game {
     if(!p.f&&!home(p)&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
     if (!s.explored && !p.f && (p.z > 15 || p.z < -14 || Math.abs(p.x) > 17)) this.explore()
     else if(s.explored&&s.tick%T===0){kit(s);stream(s,obstacles(s,0,true))}
+    runDevices(this)
     if (s.units.length) this.ai()
     if (s.wave) {
       if (!--s.wave || (!s.reserve && !s.units.some((u) => u.wave))) this.finish()
@@ -1084,6 +1081,8 @@ export class Game {
           this.note("Home in 5 seconds")
         }
       } else if (!sees && obstacle && obstacle.hp) {
+        const shield=protectionFor(s,obstacle)
+        if(shield){shield.hp=Math.max(0,shield.hp-2);this.note(shield.kind+" · "+shield.hp+" HP");continue}
         obstacle.hp = Math.max(0, obstacle.hp - 2)
         if (!obstacle.hp && obstacle === shelf) {
           shelf.gone = s.day

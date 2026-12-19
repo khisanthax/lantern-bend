@@ -53,9 +53,10 @@ export const store: SaveStore = {
       const key = prefix + slot + (previous ? ":backup" : "")
       const req = table.get(key),
         extra = table.get(key + ":town"),side=table.get(key+":workshop")
-      side.onsuccess = () => {
+      const alternate=table.get(prefix+slot+(previous?"":":backup")+":workshop")
+      alternate.onsuccess = () => {
         try {
-          resolve(req.result === undefined ? undefined : readWorld(req.result, slot, extra.result,side.result))
+          resolve(req.result === undefined ? undefined : readWorld(req.result, slot, extra.result,side.result,alternate.result))
         } catch (e) {
           reject(e)
         }
@@ -67,7 +68,8 @@ export const store: SaveStore = {
   async save(state: State) {
     const value = packWorld(state),
       key = prefix + value.slot
-    const stamp=crypto.getRandomValues(new Uint32Array(1))[0]||1
+    const [hi,lo]=crypto.getRandomValues(new Uint32Array(2))
+    const stamp=(hi&0xfffff)*4294967296+lo||1
     if(value.townV1.work)value.townV1.p.xp.workshop_stamp=stamp
     const db = await open
     return new Promise<void>((resolve, reject) => {

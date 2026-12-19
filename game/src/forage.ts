@@ -37,7 +37,7 @@ export function seedSites(s:State){
 }
 export function gather(s:State,i:Item){
  const p=s.p,b=p.bag,k=i.kind.slice(7)
- if(p.cool||s.carry||s.craft||i.gone>=0)return "Wait until ready"
+ if(kit(s).depleted[i.id]>s.day||p.cool||s.carry||s.craft||i.gone>=0)return "Wait until ready"
  const owns=(tool:string)=>Object.keys(b).filter(k=>b[k]&&(k===tool||k.endsWith("_"+tool))).sort((x,y)=>tier(y)-tier(x))[0]
  const tool=k==="resin"?"axe":k==="raw_water"?"cup":i.id.includes("rocky_forest")?"pick":""
  const held=tool&&owns(tool)

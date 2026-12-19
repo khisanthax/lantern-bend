@@ -32,21 +32,50 @@ export function snapshot(s:State,stamp:number){
  return {stamp,id:s.id,slot:s.slot,player:s.p.id,tick:s.tick,work:s.work}
 }
 type WorkshopCopy=ReturnType<typeof snapshot>
+function refundPlacement(copy:State){
+ const i=copy.items.find(q=>q.id===copy.carry&&!q.on&&q.id.startsWith("made_"))
+ if(!i)return
+ const key=i.kind==="seat"?"chair":i.kind
+ copy.p.bag[key]=(copy.p.bag[key]||0)+1
+ copy.items.splice(copy.items.indexOf(i),1)
+ copy.carry=""
+}
 export function packWorld(s: State) {
   const townV1=structuredClone(s)
   // The previous client escrows ingredients. Project an unspent order as idle there.
   if(townV1.work?.job){townV1.order="slow_mat";townV1.craft=0}
-  return {...laneView(s),townV1, pending:s.work?.job?{order:s.order,craft:s.craft}:undefined}
+  const lane=laneView(s)
+  refundPlacement(lane)
+  const placed=townV1.items.find(q=>q.id===townV1.carry&&!q.on&&q.id.startsWith("made_"))
+  refundPlacement(townV1)
+  return {...lane,townV1,placing:placed, pending:s.work?.job?{order:s.order,craft:s.craft}:undefined}
 }
-export function readWorld(data: unknown, slot: Slot, continuity?: unknown, side?: WorkshopCopy) {
-  const raw=data as {townV1?:State,pending?:{order:string,craft:number}}
+export function readWorld(data: unknown, slot: Slot, continuity?: unknown, primary?:WorkshopCopy,alternate?:WorkshopCopy) {
+  const raw=data as {townV1?:State,placing?:State["items"][number],pending?:{order:string,craft:number}}
   if(raw?.townV1!==undefined){
     const copy=structuredClone(raw.townV1)
+    const side=[primary,alternate].find(x=>x&&x.stamp===copy.p.xp.workshop_stamp)
+    if(raw.placing){
+     const i=raw.placing,k=i.kind==="seat"?"chair":i.kind
+     if(!i.id.startsWith("made_")||i.on||!copy.p.bag[k]||copy.carry)throw Error("Invalid pending placement")
+     copy.p.bag[k]--
+     copy.items.push(i)
+     copy.carry=i.id
+    }
     if(copy.work?.job&&raw.pending){copy.order=raw.pending.order;copy.craft=raw.pending.craft}
     if(!copy.work&&side?.stamp&&side.stamp===copy.p.xp.workshop_stamp&&side.id===copy.id&&side.slot===slot&&side.player===copy.p.id&&copy.tick>=side.tick){
       copy.work=structuredClone(side.work)
       // During rollback the cancelled order was never charged.
-      if(copy.work)delete copy.work.job
+      if(copy.work){
+       delete copy.work.job
+       if(!copy.p.bag[copy.work.pack])copy.work.pack=""
+       if(!copy.p.bag[copy.work.weapon])copy.work.weapon=""
+       for(const [key,id] of Object.entries(copy.work.wear))if(!copy.p.bag[id])delete copy.work.wear[key]
+       for(const i of copy.items){
+         const expiry=copy.work.depleted[i.id]
+         if(i.id.startsWith("supply_")&&expiry>copy.day&&i.gone<0)i.gone=copy.day
+       }
+      }
     }
     return validate(copy,slot)
   }

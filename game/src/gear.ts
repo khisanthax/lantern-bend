@@ -1,7 +1,10 @@
-import {dist,T} from "./content"
+import {near,bounds,type Item,dist,T} from "./content"
 import type {State} from "./sim"
 import {kit,recipeFor,changePack,packs,friendly,stations} from "./workshop"
-export const weapon=(k:string)=>/^(bat|axe|pick|bucket|sling|spear|greatsword|mallet|crossbow)$|_(sword|bat|axe|pick|mace|spear|crossbow|maul)$/.test(k)
+export function occupied(s:State,i:Item){
+ return !i.hp&&[s.p,...s.units].some(q=>near(q,i.w?bounds(i):{x:i.x,z:i.z,w:i.id==="window"?.2:2,d:i.id==="window"?2:.2}))
+}
+export const weapon=(k:string)=>/^(bat|axe|pick|bucket|sling|spear|greatsword|crossbow)$|_(sword|bat|axe|pick|mace|spear|crossbow|maul)$/.test(k)
 export const tier=(k:string)=>k.startsWith("steel_")||k.startsWith("heavy_")||k==="greatsword"?4:k.startsWith("iron_")?3:/^(metal_|scrap_|reinforced_|studded_)/.test(k)?2:1
 export function gearSlot(id:string){
  for(const [slot,pattern] of Object.entries({arms:/shield$/,body:/vest$|coat$/,feet:/shoes$|boots$/,legs:/pants$/,head:/hood$|cap$|^hat$/,hands:/gloves$/,belt:/^tool_belt$/,neck:/^scarf$/,strap:/^rescue_sling$/}))if(pattern.test(id))return slot
@@ -42,6 +45,8 @@ export function useGear(s:State,id:string){
  }else if(id==="repair_kit"||id==="mallet"){
  const fixture=s.items.find(i=>i.f===p.f&&dist(i,p)<3&&["door","window","bookcase"].includes(i.kind)&&i.hp<({door:100,window:60,bookcase:120} as Record<string,number>)[i.kind])
  if(!fixture)return "Stand by a damaged door, window or shelf"
+ if(occupied(s,fixture))return "Wait for the opening to clear"
+ if(id==="mallet"){if(!p.bag.wood)return "Bring wood for repairs";p.bag.wood--}
  fixture.hp=fixture.kind==="door"?100:fixture.kind==="window"?60:120
  fixture.on=true;fixture.gone=-1
  }else if(id==="bandage"||r.station==="apothecary_table"){
@@ -57,6 +62,6 @@ export function useGear(s:State,id:string){
  else if(id==="antidote")delete a.buffs.upset
  else boost(id,45*r.level)
  }else return "Ingredient · check Craft"
- p.bag[id]--
+ if(id!=="mallet")p.bag[id]--
  return r.name+" used"
 }

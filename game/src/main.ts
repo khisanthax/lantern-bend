@@ -675,7 +675,7 @@ function renderPanel() {
           (tool(id) && id !== "cup"
             ? ico("Swords") + "12 · 2 m" + (equipped !== "cup" && equipped !== id ? " =" : "")
             : "") +
-          '<details><summary>Shortcuts</summary><div class="bindings">'+kit(s).quick.map((k,i)=>btn("link-"+i,"Link to slot "+((i+1)%10),undefined,k===id?"primary":"",String((i+1)%10))).join("")+(kit(s).quick.includes(id)?btn("unlink","Clear"):"")+'</div></details>'+
+          '<details><summary>Shortcuts</summary><div class="bindings">'+kit(s).quick.map((k,i)=>btn("link-"+i,"Link to slot "+((i+1)%10),undefined,k===id?"primary":"",'<b data-count="'+((i+1)%10)+'"></b>')).join("")+(kit(s).quick.includes(id)?btn("unlink","Clear"):"")+'</div></details>'+
           (deployable(id)?btn("furnish-"+id,"Place"):
            !tool(id)&&id!=="meal"&&id!=="clean_water"&&id!=="slow_mat"&&recipeFor(id)&&!["thread","cloth","rope","nails","spring","metal_plate","wire","hinge"].includes(id)?
            btn("usegear-"+id,kit(s).pack===id||Object.values(kit(s).wear).includes(id)?"Remove":weapon(id)||gearSlot(id)||packs[id]?"Equip":"Use"):
@@ -1397,7 +1397,7 @@ function update() {
    $("#tools").innerHTML=bar.map((k,i)=>{
     const n=bag[k]||0,digit=(i+1)%10
     const code=n&&["bat","axe","cup"].includes(k)?k:"quick-"+i
-    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n:"empty"),undefined,n&&equipped===k?"held":"","<small>"+digit+"</small>"+(n?picture(k,ico(iconFor[k]||(weapon(k)?"Swords":"Package")))+"<b>"+n+"</b>":"＋"))
+    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n:"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(iconFor[k]||(weapon(k)?"Swords":"Package")))+'<b data-count="'+n+'"></b>':'<i data-count="＋"></i>'))
    }).join("")+(smash?btn("smash","Strike glass","Hammer"):"")
   }
   if (balances?.[0] === s) {
@@ -1477,7 +1477,7 @@ function update() {
                           window: "Inspect",
                           lamp: "Light",
                         } as Record<string, string>
-                      )[near.kind] || (near.kind.startsWith("supply_")?friendly(near.kind.slice(7)):stations.has(near.kind)?"Craft":"Use"),
+                      )[near.kind] || (near.kind.startsWith("supply_")?near.kind==="supply_raw_water"?"Water":friendly(near.kind.slice(7)):stations.has(near.kind)?"Craft":"Use"),
                     )
                   : streaming && forestContains(p.x, p.z)
                     ? btn("nearby", "Gather…", "TreePine")
@@ -1608,7 +1608,7 @@ function update() {
               ? ""
               : task || hint) +
     '</div><div class="bar pane">' +
-    quick.map(([id, name, i]) => btn(id, name, i, "",id==="bag"?"Bag "+slots(bag)+"/"+capacity(s):undefined)).join("") +
+    quick.map(([id, name, i]) => btn(id, id==="bag"?name+" "+slots(bag)+"/"+capacity(s):name, i, "",id==="bag"?'Bag<b data-count="'+slots(bag)+'/'+capacity(s)+'"></b>':undefined)).join("") +
     "</div></div>" +
     '<div class="travel">' +
     (p.stair

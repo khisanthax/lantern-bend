@@ -568,10 +568,17 @@ export function climbPose(body: THREE.Mesh, phase: number, facing: number, held:
 export function tool(style: Style, held: string) {
   const a = new Art(style)
   a.round("#814228", 0, -0.38, 0.245, 0.085, 0.09, 0.68)
-  if (held === "cup") {
+  if (held === "cup"||held==="bucket") {
     a.disc("#8ee1da", 0, -0.32, 0.36, 0.16, 0.31)
     a.disc("#2f5664", 0, -0.159, 0.36, 0.135, 0.015)
-  } else if (held === "axe") {
+  }else if(/sword|spear/.test(held)){
+ const metal=held.startsWith("wood")?"#daae74":held.startsWith("steel")?"#d6f4fc":"#96aabe"
+ a.box(metal,0,-.38,.83,.08,.12,held.includes("spear")?1.52:.88)
+ a.round("#ebb340",0,-.38,.39,.14,.48,.07)
+ }else if(/bow|sling/.test(held)){
+ a.round("#754626",0,-.38,.55,.72,.1,.08)
+ a.box("#f2d599",0,-.38,.23,.7,.02,.02)
+ }else if (held.endsWith("axe")||held.endsWith("pick")) {
     a.round("#798999", 0, -0.37, 0.574, 0.14, 0.352, 0.21)
     a.box("#dfede8", 0, -0.553, 0.574, 0.145, 0.05, 0.244)
   } else {
@@ -701,7 +708,7 @@ export function model(i: Item, style: Style, day: number) {
     case "bookcase":
     case "cupboard":
     case "wardrobe":
-    case "chest": {
+    case "storage_wall":case "crate":case "large_crate":case "repair_post":case "chest": {
       const h = i.kind === "chest" ? 0.86 : 2.1,
         books = i.kind === "bookcase",
         wid = i.w,
@@ -747,7 +754,7 @@ export function model(i: Item, style: Style, day: number) {
       }
       break
     }
-    case "lamp":
+    case "reading_lamp":case "light_beacon":case "candle":case "lamp":
       r(w, 0, 0.32, 0, 0.67, 0.63, 0.67)
       r(maple, 0, 0.37, 0.344, 0.52, 0.34, 0.074)
       a.orb(gold, 0, 0.391, 0.394, 0.09)
@@ -755,7 +762,7 @@ export function model(i: Item, style: Style, day: number) {
       a.lantern(0, 0.68, 0)
       break
     case "desk":
-    case "table":
+    case "long_table":case "table":
     case "forge":
     case "engineering_table":
     case "sewing_table":
@@ -823,6 +830,10 @@ export function model(i: Item, style: Style, day: number) {
       r("#3f958b", 0, 0.86, -0.39, 3, 0.9, 0.26)
       for (const t of [-1, 1]) r(cream, t, 1, 0, 0.51, 0.567, 0.21)
       break
+    case "armchair":
+    r(teal,0,.43,0,1.15,.68,1.12);r(teal,0,.88,-.48,1.18,.86,.24)
+    for(const sign of [-1,1])r(cream,.51*sign,.65,0,.2,.32,1)
+    break
     case "seat": {
       const c = ["#ac76c5", "#edaf43", "#548fc9", "#d85f59"][Number(i.id.at(-1))] || teal
       a.surface = finish.weave
@@ -1065,7 +1076,17 @@ export function model(i: Item, style: Style, day: number) {
       for (let k = -2; k <= 2; k++) b(gold, 0, 0.12, k * 0.37, 1.9, 0.038, 0.105)
       break
     default:
-      if(i.kind.startsWith("supply_")){
+      if(/shutter|drapes|curtains|bars|grille|iron_door|steel_gate/.test(i.kind)){
+ const cloth=/curtains|drapes/.test(i.kind)
+ for(let j=-3;j<=3;j++)b(cloth?teal:"#646c77",j*.24,.9,0,cloth?.25:.14,1.8,.15)
+ for(const h of [.23,1.5])b(gold,0,h,.1,1.76,.09,.07)
+ break
+ }
+ if(i.kind==="bouquet"){a.plant(0,0,0);break}
+ if(i.kind==="water_filter"){a.disc("#698084",0,.5,0,.55,1);a.disc("#7bcfd9",0,1,0,.48,.08);break}
+ if(/quilt|blanket|cushion|pennant/.test(i.kind)){r(teal,0,.12,0,1,.21,1);for(const d of [-.32,0,.32])b(gold,d,.23,0,.07,.04,.96);break}
+ if(i.kind==="folding_ladder"){for(const x of [-.34,.34])b(oak,x,1,0,.09,2,.14);for(let j=1;j<7;j++)b(maple,0,j*.28,0,.76,.1,.11);break}
+ if(i.kind.startsWith("supply_")){
  const k=i.kind.slice(7)
  const tint:Record<string,string>={wood:"#c88950",fiber:"#b4ca5b",stone:"#a4aaba",resin:"#ea9120",berry:"#a33e71",raw_water:"#56cde2",scrap:"#bd775d",flower:"#ffcbee",herb:"#75c57f",apple:"#d24939",tomato:"#ec653d",potato:"#d5954d",flour:"#efd7ac",sugar:"#fffaed",nuts:"#8b4b2b",hide:"#b36543",iron:"#778591",coal:"#373441"}
  const c=tint[k]
@@ -1076,6 +1097,16 @@ export function model(i: Item, style: Style, day: number) {
  for(let j=-1;j<=1;j++)if(/wood|iron|scrap/.test(k))r(c,.14*j,.34,.13*j,.61,.14,.13,0,.45*j)
  else a.orb(c,.21*j,.4-.08*Math.abs(j),.1*j,.27)
  }
+ break
+ }
+      if(i.id.startsWith("made_")){
+ const spikes=/spike|crusher|clamp|snare|net/.test(i.kind)
+ const color=spikes?"#be663d":/ice|frost|mat/.test(i.kind)?"#4dbcc5":"#c18b39"
+ r(dark,0,.085,0,1.08,.17,1.08)
+ for(const x of [-.38,0,.38])r(i.charges?color:"#666974",x,.2,0,.31,.09,.95)
+ if(spikes)for(const x of [-.3,0,.3])for(const z of [-.22,.22])a.disc(cream,x,.36,z,.1,.29)
+ if(/dart|bolt|turret/.test(i.kind)){a.disc(dark,0,.42,0,.45,.35);r(cream,0,.6,.22,.21,.21,.84)}
+ if(/alarm|lure|bell|decoy|noise/.test(i.kind)){b(oak,0,.66,0,.09,.93,.09);a.orb(gold,0,1.15,0,.47)}
  break
  }
       r("#de6991", 0, 0.6, 0, 0.75, 1.1, 0.75)

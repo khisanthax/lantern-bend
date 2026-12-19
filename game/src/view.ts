@@ -346,11 +346,11 @@ export class View {
       .set(story ? "#d4deff" : "#fff1dc")
       .lerp(new THREE.Color(story ? "#8ca4dd" : "#a6b4fc"), warm)
     this.sun.color.set(story ? "#ffeae0" : "#ffe0bb").lerp(new THREE.Color("#ffbf91"), warm)
-    const lamp = get(s, "lamp")
+    const lamp = s.items.filter(i=>i.on&&i.f===f&&s.carry!==i.id&&["lamp","reading_lamp","light_beacon","candle"].includes(i.kind)).sort((a,b)=>dist(a,p)-dist(b,p))[0]||get(s,"lamp")
     this.light.position.set(lamp.x, lamp.f * rise + 1.43, lamp.z)
-    this.light.visible = lamp.on && lamp.f === f && s.carry !== "lamp"
+    this.light.visible = lamp.on && lamp.f === f && s.carry !== lamp.id
     this.rim.position.set(p.x + 1.12, this.height + 1.76, p.z + 1.05)
-    this.rim.intensity = 1.48 + warm * 3.45
+    this.rim.intensity = 1.48 + warm * 3.45+((s.work?.buffs.night_tonic||0)>s.tick?3:0)
     const desk = get(s, "desk"),
       angle = (desk.rot * Math.PI) / 2
     this.deskLamp.position.set(
@@ -417,7 +417,7 @@ export class View {
     } else if (s.carry && !s.paused) {
       for (const i of [1, 3]) this.hero.userData.joints[i].rotation.x = -1.25
     }
-    const held = p.held ?? "bat",
+    const held = s.work?.weapon||p.held||"bat",
       display = !seat && !this.preview && !p.dead && !s.carry && !!p.bag[held]
     if (this.actionTool && (!display || this.actionTool.name !== held)) {
       dispose(this.actionTool)

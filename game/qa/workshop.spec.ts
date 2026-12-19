@@ -136,3 +136,35 @@ test("rollback keeps intervening gains, cancels unspent orders and checks owners
     undefined,
   );
 });
+
+test("undo restores pending placement, cancellation refunds one real item",()=>{
+ const s=fresh("normal"),g=new Game(s)
+ s.p.bag.forge=1
+ g.command({type:"furnish",id:"forge"})
+ const id=s.carry
+ assert.ok(id)
+ const saved=packWorld(s)
+ assert.equal(saved.townV1.p.bag.forge,1)
+ assert.equal(saved.townV1.carry,"")
+ assert.equal(readWorld(saved,"normal").carry,id)
+ g.command({type:"pause"})
+ for(let x=-8;x<=8&&s.carry;x++)for(let z=-5;z<=5&&s.carry;z++)if(g.previewPlacement({x,z},0))g.place({x,z},0)
+ assert.equal(s.carry,"")
+ g.command({type:"undo"})
+ assert.equal(s.carry,id)
+ g.command({type:"cancel"});g.command({type:"cancel"})
+ assert.equal(s.p.bag.forge,1)
+ assert.ok(!s.items.some(i=>i.id===id))
+})
+test("repair kits cannot close an occupied entrance",()=>{
+ const s=fresh("normal"),g=new Game(s)
+ const door=s.items.find(i=>i.id==="back")!
+ door.hp=0
+ Object.assign(s.p,{x:door.x,z:door.z,f:0})
+ s.p.bag.repair_kit=1
+ g.command({type:"gear",key:"repair_kit"})
+ assert.equal(door.hp,0);assert.equal(s.p.bag.repair_kit,1)
+ s.p.z-=1.8
+ g.command({type:"gear",key:"repair_kit"})
+ assert.equal(door.hp,100);assert.equal(s.p.bag.repair_kit,0)
+})

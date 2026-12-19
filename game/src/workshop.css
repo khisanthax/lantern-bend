@@ -18,3 +18,14 @@ aside .plans{max-height:27dvh;overflow:auto}
 @media(max-width:600px){#hud .bottom{bottom:54px}#hud .bar button{min-width:38px}#deck #stick{bottom:120px}#deck .attack{bottom:120px}}
 
 #deck #tools .pic{width:74%;height:74%;background:none;color:#fcd991;padding:0}#deck #tools .pic svg{width:100%;height:100%;max-height:100%;opacity:1}#deck #tools small,#deck #tools b{background:#152a33;border-radius:4px;padding:1px;z-index:1}
+
+[data-count]::after{content:attr(data-count)}#hud .bar button{min-width:48px;min-height:48px}#deck #tools .pic{display:grid;place-items:center}#deck #tools b{color:white}.source{color:#643619!important}
+
+@media(max-width:522px) {
+ #deck #tools{--slot:48px;display:grid;grid-template-columns:repeat(5,48px)}
+ #hud .bottom{bottom:calc(112px + env(safe-area-inset-bottom))}
+ #deck #stick{bottom:180px;width:96px;height:96px}
+ #deck .attack{bottom:180px}
+ #hud .slot,#hud .travel{bottom:289px}
+ #hud .bar button{padding:1px}
+}
