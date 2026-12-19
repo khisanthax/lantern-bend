@@ -285,3 +285,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Read all four audit checkpoints through 3bd5844. Fresh independent review approved #9 alone. Merged at e9f49bb with the reviewed tree and expected parents. A fresh branch from main inherited all rules and passed 15/15 in 168 ms. Existing older branches need integration. No other PR merged.
 - Located the Windows playable tree and operator profile. Read-only development checks confirmed 72213006, matching candidate assets, player directory and rollback a80d0cd2. Anonymous asset, retired access and unsigned nickname checks passed. No activation, real login or save writes. No frame sample.
 - The remote environment gap is resolved locally. Original ten-phase matrix is absent from the audit commits. Next, replay both browser failures and compare release artifacts without publishing private inputs. No game merge until independently approved.
+
+## 2026-12-19 12:26:47 -05:00 · Match a clean Windows build to the 287-file release
+
+- Isolated the current playable revision from unrelated work. Clean npm ci, zero npm audit findings, 35 infrastructure and 43 game tests passed with no skips in 758 ms and 5.43 s. Login, identity separation, slot recovery, discovery and travel tests included. TypeScript and Vite passed with the existing size warning. Vite took 3.67 s. All 287 files matched the private release package. No frame measurement yet.
+- No new defect in this phase. Development 72213006 and fallback a80d0cd2 unchanged. No deployment or real account use. Public branch alone still lacks release inputs. Next, isolate slow-browser menu replacement and attack sampling. Original matrix and publication boundaries remain under review.
