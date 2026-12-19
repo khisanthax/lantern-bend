@@ -45,7 +45,7 @@ for(const r of available)test("output interaction "+r.output,()=>{
  }else{
  Object.assign(p,{hp:25,food:10,energy:10,water:10})
  if(k==="mallet"||k==="repair_kit"){
- Object.assign(p,{x:0,z:5.5,f:0});get(s,"back").hp=30;p.bag.wood=2
+ Object.assign(p,{x:0,z:5.5,f:0});get(s,"back").hp=30;p.bag.wood=3
  }
  if(k==="antidote")kit(s).buffs.upset=500
  g.command({type:"gear",key:k})

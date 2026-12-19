@@ -25,3 +25,5 @@ These decisions record the owner's setup requirements. Keep superseded entries a
 | 2026-12-19 | Approved integrated implementation and tests may be published after review. | Keep private inputs, original handoffs, assets without redistribution rights, infrastructure details, personal data and evidence out of Git. [Verify a fresh reconstruction](../private-build.md). Preserve all save identifiers and access policies. |
 
 The proposed implementation choices in [architecture](../architecture/README.md) can evolve within these constraints. Record product decisions here only after approval.
+
+Approved 2026-12-19. Teach significant gameplay mechanics through optional introductory quests or contextual guidance suitable for a nine-year-old. The owner approved the thirty Survivor’s Journal objectives, 775 XP total, unlimited conventional ranged ammunition, full analog sprint at 4.8 m/s, walker cap at 3.0 m/s, lower outdoor hearing and layered household defenses. Keep the same authentication, personal and practice saves, world map and private development origin.

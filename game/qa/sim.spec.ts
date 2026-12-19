@@ -226,13 +226,13 @@ test("seeded replay with both art adapters, switch mid-wave then reload", () => 
   const plain = run()
   // The approved starter sling, durability, hearing and quest receipts change the state at all seven checkpoints. The previous main passed its original replay before these changes.
   assert.deepEqual(run(undefined,false,true), [
-    "5b80f9a1c18f8207e902b445805399a4861dc9c7de9cef25ef868d8db9ac4c3c",
-    "802c3d0f9e274b4d8adc24f29969627dbc14ea57e6a125720c4dd6b61edaf871",
-    "e0b13508bd8f1ac93bef00aeb0e74947e818f3d6f02d22095ff46080ca50d871",
-    "8da7edd424d8d8657f9ffce1f2e6c1db2839cbe924b7e387daa64c06f9b6d91e",
-    "c968a64236d74c3f7750f30424aa6da3ec520c3e28b67c3d75f23534e3de69d2",
-    "5feaf0c47a46247e4896c369d8b46c068cc36b9a3ef45593bcad838075370538",
-    "fc98d75ea4e5a2a2bfd567ab93e945c01c2c972d098bfa8119dd109c966d4679",
+    "d907ce412aa53d8464ac1bca336b3e5e81c39a326c8f520606b7e0d4a5c7deb6",
+    "3c332d0c074651d9ae9e7fc9bf0f4d38a7619262a85f3a960aaf488ef9b37f1a",
+    "ecfe0e91be8e83a0bb98c60f40bfdb929fad6120b20c030b6b203f0e9589701a",
+    "4b4557983c5ed5ba8d6725f0336bdd4975825c92bc381fa036e20c9d590eccf4",
+    "8f8d04b3856bdcbb0063f22229d1eb59654dd6ca93cf61bf13b1ab508ebd7766",
+    "22992d3fe2dcdbae8b64779eede9ccec7cfdc1d3cbbf89a11abbc4a00e3c1a18",
+    "9970dcd4646ffbe29fba7d2212354d23e25373282e224f9fd5d80cf8897af659",
   ])
   assert.deepEqual(run("Blocky"), plain)
   assert.deepEqual(run("Storybook"), plain)

@@ -153,9 +153,8 @@ try {
   await p.evaluate(() => lb.save())
   await p.reload()
   await wait(() => window.lb?.g.s.items.find((i) => i.id === "window").hp === 0)
-  await tap("bag")
   await tap("repair")
-  await wait(() => lb.g.s.items.find((i) => i.id === "window").hp === 30)
+  await wait(() => lb.g.s.items.find((i) => i.id === "window").hp === 60)
   await context.setOffline(true)
   await tap("bat")
   await wait(() => lb.view.actionTool?.name === "bat")
@@ -175,7 +174,7 @@ try {
   await snap("alert")
   await warp(0, 0, 5)
   await sweep("defense")
-  await wait(() => lb.g.s.items.find((i) => i.id === "back").hp < 100)
+  await wait(() => lb.g.s.items.find((i) => i.id === "back").hp < 250)
   await snap("pounding")
   await p.evaluate(() => {
     const { g } = lb
@@ -211,7 +210,7 @@ try {
       lb.g.s.items.find((i) => i.id === "window").hp,
       lb.g.s.p.bag.wood,
     ]),
-    [63, 30, 4],
+    [63, 60, 4],
   )
   await wait(() => document.querySelector(".slot button")?.getAttribute("aria-label")==="Resume Night 3")
   assert.deepEqual(errors, [])

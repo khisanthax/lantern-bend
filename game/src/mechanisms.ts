@@ -1,3 +1,4 @@
+import {maximum} from "./defense"
 import { dist, T, type Item, pos } from "./content"
 import type { Game, State, Enemy } from "./sim"
 import { valid, clear, obstacles } from "./nav"
@@ -114,11 +115,11 @@ function fire(g: Game, i: Item, manual = false) {
         placed(s, x) &&
         dist(i, x) < 5 &&
         x.hp > 0 &&
-        ((x.kind === "door" && x.hp < 100) || (x.kind === "window" && x.hp < 60)),
+        ((x.kind === "door" && x.hp < maximum(x.kind)) || (x.kind === "window" && x.hp < 60)),
     )
     if (!part || !s.storage.wood) return
     s.storage.wood--
-    part.hp = Math.min(part.kind === "door" ? 100 : 60, part.hp + 20)
+    part.hp = Math.min(maximum(part.kind), part.hp + 20)
     g.note("Repaired " + part.kind)
   } else if (lure) {
     g.sound(9 + 5 * l, i, true)

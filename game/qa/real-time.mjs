@@ -100,8 +100,10 @@ try {
   await page.locator('[data-do="rotate"]:visible').first().waitFor()
   await tap("stairs")
   await wait("Barricade")
-  await tap("window")
-  await wait("Window barricaded")
+  await tap("barricade")
+  await page.waitForFunction(()=>!lb.g.s.p.path.length)
+  await tap("confirm")
+  await page.waitForFunction(()=>!lb.g.s.carry)
   for (let i = 0; i < 3; i++) {
     await tap("tree")
     await wait(i === 0 ? "Chop! 2" : i === 1 ? "Chop! 1" : "+4 wood")

@@ -64,3 +64,9 @@ Open Menu and choose Username. Pick a first word and an animal and tap Save user
 ## Quick controls
 
 Choose Bag, then a picture to equip a tool or use an item. The check marks your current tool. In Craft, select a recipe and compare the quantities before crafting. In Room, choose Move, tap a spot and look for a check before placing it. Use the Map icon for Track, Walk or Travel. Nearby opens local shortcuts. Menu contains Help, preferences and recovery.
+
+## Survivor’s Journal
+
+Tap Journal beside the right-side quest tracker. Choose an objective for its guidance, progress, reward and requirements. Track up to three. Complete tasks in any order. Use Collapse when exploring. The starting sling fires unlimited shots. Tap Run or hold Shift while moving to sprint at full speed, even with a small joystick extension. Watch the energy bar and rest when needed.
+
+Carry heavy furniture downstairs and approach a window or entrance. Tap Barricade to align the preview. Check the position and tap Place. Walk near a damaged defense to see its durability and repair supplies. A full repair uses the displayed materials. With fewer materials, the game indicates how much you can partially repair. During waves, aim ranged weapons through a clear broken window or other legitimate defensive gap. Solid walls and opaque doors obstruct shots.

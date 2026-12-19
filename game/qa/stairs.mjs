@@ -173,11 +173,13 @@ try {
     await act("swap")
   }
   await wait(() => lb.g.s.p.f === 0 && !lb.g.s.p.stair)
-  await act("window")
+  await act("barricade")
+  await wait(() => !lb.g.s.p.path.length)
+  await act("confirm")
   await wait(() => !lb.g.s.carry)
   assert.deepEqual(
     await p.evaluate(() => lb.g.s.items.filter((i) => i.id === "shelf").map((i) => [i.f, i.x, i.z, i.hp])),
-    [[0, -9.5, 3.5, 120]],
+    [[0, -9.5, 3.5, 1000]],
   )
   console.log("carried and barricaded")
   await report()

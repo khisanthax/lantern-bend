@@ -1,4 +1,5 @@
-import { maximum, repairable } from "./defense"
+import {rangedWeapon} from "./combat"
+import { maximum, repairable,repairDefense } from "./defense"
 import {record} from "./journal"
 import { B, near, bounds, type Item, dist, T } from "./content"
 import type { State } from "./sim"
@@ -6,7 +7,7 @@ import { kit, recipeFor, changePack, packs, friendly, stations } from "./worksho
 export function occupied(s: State, i: Item) {
   return (
     !i.hp &&
-    [s.p, ...s.units].some((q) =>
+    [s.p, ...s.units.filter(()=>i.f===0)].some((q) =>
       near(
         q,
         i.w ? bounds(i) : { x: i.x, z: i.z, w: i.id === "window" ? 0.2 : 2, d: i.id === "window" ? 2 : 0.2 },
@@ -14,7 +15,7 @@ export function occupied(s: State, i: Item) {
     )
   )
 }
-export const weapon = (k: string) =>
+export const weapon = (k: string) => rangedWeapon(k)||
   /^(bat|axe|pick|bucket|sling|spear|greatsword|crossbow)$|_(sword|bat|axe|pick|mace|spear|crossbow|maul)$/.test(
     k,
   )
@@ -173,10 +174,9 @@ export function useGear(s: State, id: string) {
     if (!fixture) return "Stand by a damaged door, window or shelf"
     if (occupied(s, fixture)) return "Wait for the opening to clear"
     if (id === "mallet") {
-      if (!p.bag.wood) return "Bring wood for repairs"
-      p.bag.wood--
-    }
-    fixture.hp = maximum(fixture.kind)
+      const result=repairDefense(s,fixture)
+      if(result!=="Repaired")return result
+    }else fixture.hp = maximum(fixture.kind)
     record(s,"repair")
     fixture.on = true
     fixture.gone = -1

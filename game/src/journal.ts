@@ -1,7 +1,20 @@
+import { forestContains } from "./district"
 import type { State } from "./sim"
 
 type QuestLocation = "Upstairs" | "House" | "Downstairs" | "Yard" | "Forest" | "Anywhere" | "Outdoors"
-export type Quest = { id:string; chapter:number; order:number; title:string; location:QuestLocation; objective:string; guidance:string; icon:string; requirements:Record<string,number>; reward:number; prerequisites:string[] }
+export type Quest = {
+  id: string
+  chapter: number
+  order: number
+  title: string
+  location: QuestLocation
+  objective: string
+  guidance: string
+  icon: string
+  requirements: Record<string, number>
+  reward: number
+  prerequisites: string[]
+}
 const rows = [
   [
     "welcome",
@@ -11,10 +24,10 @@ const rows = [
     "Walk or use the joystick; explore both upstairs rooms.",
     "Footprints",
     {
-      "room": 1,
-      "hall": 1
+      room: 1,
+      hall: 1,
     },
-    10
+    10,
   ],
   [
     "bag",
@@ -24,10 +37,10 @@ const rows = [
     "Tap Bag, then select a starting item.",
     "Backpack",
     {
-      "bag": 1,
-      "inspect": 1
+      bag: 1,
+      inspect: 1,
     },
-    10
+    10,
   ],
   [
     "bat",
@@ -37,9 +50,9 @@ const rows = [
     "Tap the bat shortcut or press its number.",
     "Swords",
     {
-      "bat": 1
+      bat: 1,
     },
-    10
+    10,
   ],
   [
     "aim",
@@ -49,10 +62,10 @@ const rows = [
     "Select the sling. Tap Attack to practice. Shots are unlimited.",
     "Target",
     {
-      "sling": 1,
-      "shot": 1
+      sling: 1,
+      shot: 1,
     },
-    20
+    20,
   ],
   [
     "care",
@@ -62,10 +75,10 @@ const rows = [
     "Open Bag; select a meal and clean water. Hunger and thirst affect energy.",
     "Apple",
     {
-      "eat": 1,
-      "drink": 1
+      eat: 1,
+      drink: 1,
     },
-    15
+    15,
   ],
   [
     "look",
@@ -75,9 +88,9 @@ const rows = [
     "Use Dress while safe inside, then Wear.",
     "Shirt",
     {
-      "dress": 1
+      dress: 1,
     },
-    10
+    10,
   ],
   [
     "rest",
@@ -87,9 +100,9 @@ const rows = [
     "Tap a bed. Sleep after dusk when the wave has ended.",
     "Moon",
     {
-      "bed": 1
+      bed: 1,
     },
-    10
+    10,
   ],
   [
     "stairs",
@@ -99,9 +112,9 @@ const rows = [
     "Use the stairs; walk to the other landing.",
     "Footprints",
     {
-      "stairs": 1
+      stairs: 1,
     },
-    15
+    15,
   ],
   [
     "move",
@@ -111,10 +124,10 @@ const rows = [
     "Tap a bookcase or heavy furnishing; carry, rotate and place it.",
     "Armchair",
     {
-      "carry": 1,
-      "place": 1
+      carry: 1,
+      place: 1,
     },
-    20
+    20,
   ],
   [
     "window",
@@ -124,9 +137,9 @@ const rows = [
     "Carry a bookcase to the kitchen window. Select Barricade.",
     "Shield",
     {
-      "window": 1
+      window: 1,
     },
-    30
+    30,
   ],
   [
     "workshop",
@@ -136,9 +149,9 @@ const rows = [
     "Walk to the workbench or stove and tap Craft.",
     "Hammer",
     {
-      "station": 1
+      station: 1,
     },
-    25
+    25,
   ],
   [
     "inspect",
@@ -148,9 +161,9 @@ const rows = [
     "Select a door or window to view its durability.",
     "Shield",
     {
-      "defense": 1
+      defense: 1,
     },
-    15
+    15,
   ],
   [
     "gather",
@@ -160,10 +173,10 @@ const rows = [
     "Leave through the back door; find loose branches and fiber.",
     "TreePine",
     {
-      "wood_hand": 1,
-      "fiber_hand": 1
+      wood_hand: 1,
+      fiber_hand: 1,
     },
-    15
+    15,
   ],
   [
     "stone",
@@ -173,9 +186,9 @@ const rows = [
     "Pick up loose stones by hand. A pick helps at rocky deposits.",
     "Mountain",
     {
-      "stone": 5
+      stone: 5,
     },
-    20
+    20,
   ],
   [
     "forest",
@@ -185,9 +198,9 @@ const rows = [
     "Follow the town map to the forest edge on foot.",
     "TreePine",
     {
-      "forest": 1
+      forest: 1,
     },
-    10
+    10,
   ],
   [
     "timber",
@@ -197,9 +210,9 @@ const rows = [
     "Equip an axe. Chop until each tree falls.",
     "Axe",
     {
-      "tree": 3
+      tree: 3,
     },
-    25
+    25,
   ],
   [
     "berries",
@@ -209,9 +222,9 @@ const rows = [
     "Tap a berry bush or supply site; pick the fruit.",
     "Apple",
     {
-      "berries": 5
+      berries: 5,
     },
-    15
+    15,
   ],
   [
     "water",
@@ -221,9 +234,9 @@ const rows = [
     "Bring the cup or bucket to a well, stream or sink. Boil it first.",
     "Droplet",
     {
-      "water": 1
+      water: 1,
     },
-    15
+    15,
   ],
   [
     "hand",
@@ -233,9 +246,9 @@ const rows = [
     "Open Craft. Gather the listed supplies and make an unlocked recipe.",
     "Hammer",
     {
-      "hand": 1
+      hand: 1,
     },
-    25
+    25,
   ],
   [
     "weapon",
@@ -245,9 +258,9 @@ const rows = [
     "Handcraft a wooden bat or sword using wood and fiber.",
     "Swords",
     {
-      "weapon": 1
+      weapon: 1,
     },
-    30
+    30,
   ],
   [
     "boil",
@@ -257,9 +270,9 @@ const rows = [
     "Collect raw water and walk to the stove. Select clean water.",
     "Droplet",
     {
-      "boil": 1
+      boil: 1,
     },
-    20
+    20,
   ],
   [
     "cook",
@@ -269,21 +282,21 @@ const rows = [
     "Inspect the stove recipe and gather its ingredients.",
     "Apple",
     {
-      "cook": 1
+      cook: 1,
     },
-    30
+    30,
   ],
   [
     "trade",
     "Learning the Trade",
     "Downstairs",
     "Craft at three different stations.",
-    "Build specialists at the bench. Stove cooks, sewing makes packs, forge makes weapons, engineering makes defenses, apothecary makes remedies.",
+    "Build specialists at the bench. Stove cooks, sewing makes packs, forge makes weapons, engineering makes defenses, apothecary makes remedies. Equip a sewn pack in Bag for more spaces.",
     "Hammer",
     {
-      "station_types": 3
+      station_types: 3,
     },
-    50
+    50,
   ],
   [
     "upgrade",
@@ -293,9 +306,9 @@ const rows = [
     "Open that station's Upgrade button and collect missing materials.",
     "Hammer",
     {
-      "upgrade": 1
+      upgrade: 1,
     },
-    40
+    40,
   ],
   [
     "door",
@@ -305,9 +318,9 @@ const rows = [
     "Carry heavy furniture near an entrance. Leave a safe route out.",
     "Shield",
     {
-      "door": 1
+      door: 1,
     },
-    30
+    30,
   ],
   [
     "trap",
@@ -317,10 +330,10 @@ const rows = [
     "Make a slow mat and place it near an entrance.",
     "Footprints",
     {
-      "trap_craft": 1,
-      "trap_place": 1
+      trap_craft: 1,
+      trap_place: 1,
     },
-    40
+    40,
   ],
   [
     "cover",
@@ -330,9 +343,9 @@ const rows = [
     "Use the slingshot through a broken or barred window; face an outdoor target.",
     "Target",
     {
-      "cover": 1
+      cover: 1,
     },
-    35
+    35,
   ],
   [
     "kill",
@@ -342,9 +355,9 @@ const rows = [
     "Use Attack. Sprint away, break sight, and hide until they lose interest.",
     "Swords",
     {
-      "kill": 3
+      kill: 3,
     },
-    50
+    50,
   ],
   [
     "wave",
@@ -354,9 +367,9 @@ const rows = [
     "Prepare traps and barricades. Defend or retreat. Death keeps your possessions.",
     "Moon",
     {
-      "wave": 1
+      wave: 1,
     },
-    100
+    100,
   ],
   [
     "repair",
@@ -366,55 +379,125 @@ const rows = [
     "Approach a damaged defense, check its materials and select Repair.",
     "Hammer",
     {
-      "repair": 1
+      repair: 1,
     },
-    35
-  ]
+    35,
+  ],
 ] as const
-export const quests: Quest[] = rows.map(([id,title,location,objective,guidance,icon,requirements,reward],order)=>({
- id, title, location, objective, guidance, icon, requirements:{...requirements}, reward, order,
- chapter: order<7?1:order<12?2:order<18?3:order<24?4:order<27?5:6,
- prerequisites: ({trade:["workshop"],upgrade:["workshop"],boil:["water"],cook:["workshop"],cover:["aim"],repair:["wave"]} as Record<string,string[]>)[id]||[]
-}))
-export const questTotal = quests.reduce((sum,q)=>sum+q.reward,0)
-export const completed = (s:State,q:Quest)=>!!s.p.xp["done_"+q.id]
-const value = (s:State,key:string)=>s.p.xp["quest_"+key]||0
-export function progress(s:State,q:Quest){
- const entries=Object.entries(q.requirements)
- const total=entries.reduce((sum,[,n])=>sum+n,0)
- return {done:entries.reduce((sum,[key,n])=>sum+Math.min(n,value(s,key)),0),total}
+export const quests: Quest[] = rows.map(
+  ([id, title, location, objective, guidance, icon, requirements, reward], order) => ({
+    id,
+    title,
+    location,
+    objective,
+    guidance,
+    icon,
+    requirements: { ...requirements },
+    reward,
+    order,
+    chapter: order < 7 ? 1 : order < 12 ? 2 : order < 18 ? 3 : order < 24 ? 4 : order < 27 ? 5 : 6,
+    prerequisites:
+      (
+        {
+          trade: ["workshop", "hand"],
+          upgrade: ["workshop", "hand"],
+          hand: ["gather"],
+          weapon: ["gather"],
+          boil: ["water"],
+          cook: ["workshop", "gather"],
+          cover: ["aim", "window"],
+          trap: ["hand"],
+          repair: ["wave"],
+        } as Record<string, string[]>
+      )[id] || [],
+  }),
+)
+const limits: Record<string, number> = {}
+for (const q of quests)
+  for (const [key, n] of Object.entries(q.requirements)) limits[key] = Math.max(limits[key] || 0, n)
+const revisions = new WeakMap<State, number>()
+const awarded = new WeakMap<State, number>()
+export const journalRevision = (s: State) => revisions.get(s) || 0
+const touch = (s: State) => revisions.set(s, journalRevision(s) + 1)
+export const questTotal = quests.reduce((sum, q) => sum + q.reward, 0)
+export const completed = (s: State, q: Quest) => !!s.p.xp["done_" + q.id]
+const value = (s: State, key: string) => s.p.xp["quest_" + key] || 0
+export function progress(s: State, q: Quest) {
+  const entries = Object.entries(q.requirements)
+  const total = entries.reduce((sum, [, n]) => sum + n, 0)
+  return { done: entries.reduce((sum, [key, n]) => sum + Math.min(n, value(s, key)), 0), total }
 }
-export const unlocked=(s:State,q:Quest)=>q.prerequisites.every(id=>!!s.p.xp["done_"+id])
-export function award(s:State,notify:(message:string)=>void=()=>{}){
- for(const q of quests){
- if(completed(s,q))continue
- const p=progress(s,q)
- if(p.done<p.total)continue
- s.p.xp["done_"+q.id]=1
- s.p.xp.survivor=(s.p.xp.survivor||0)+q.reward
- notify(q.title+" · +"+q.reward+" XP")
- }
+export const unlocked = (s: State, q: Quest) => q.prerequisites.every((id) => !!s.p.xp["done_" + id])
+export function award(s: State, notify: (message: string) => void = () => {}) {
+  const revision = journalRevision(s)
+  if (awarded.get(s) === revision) return
+  let granted = false
+  for (const q of quests) {
+    if (completed(s, q)) continue
+    const p = progress(s, q)
+    if (p.done < p.total) continue
+    s.p.xp["done_" + q.id] = 1
+    s.p.xp.survivor = (s.p.xp.survivor || 0) + q.reward
+    notify(q.title + " · +" + q.reward + " XP")
+    granted = true
+  }
+  if (granted) touch(s)
+  awarded.set(s, journalRevision(s))
 }
-export function record(s:State,key:string,n=1){
- const limit=Math.max(0,...quests.map(q=>q.requirements[key]||0))
- if(!limit)return
- s.p.xp["quest_"+key]=Math.min(limit,value(s,key)+n)
+export function record(s: State, key: string, n = 1) {
+  const limit = limits[key]
+  if (!limit) return
+  const before = value(s, key),
+    after = Math.min(limit, before + n)
+  if (after === before) return
+  s.p.xp["quest_" + key] = after
+  touch(s)
 }
-export function stationCredit(s:State,kind:string){
- const key="quest_used_"+kind
- if(s.p.xp[key])return
- s.p.xp[key]=1
- record(s,"station_types")
+export function stationCredit(s: State, kind: string) {
+  const key = "quest_used_" + kind
+  if (s.p.xp[key]) return
+  s.p.xp[key] = 1
+  record(s, "station_types")
 }
-export function recommended(s:State){
- const current=s.p.f?"Upstairs":Math.abs(s.p.x)<10&&Math.abs(s.p.z)<7?"Downstairs":s.p.z>=43?"Forest":"Yard"
- const priority=(q:Quest)=>s.wave?[5,6].includes(q.chapter)?0:3:q.location===current?0:q.location==="House"||q.location==="Anywhere"?1:2
- const tracked=quests.filter(q=>s.p.xp["track_"+q.id]&&!completed(s,q)&&unlocked(s,q))
- const available=quests.filter(q=>!completed(s,q)&&unlocked(s,q)&&!tracked.includes(q)).sort((a,b)=>priority(a)-priority(b)||a.order-b.order)
- return (s.wave?[...tracked,...available].sort((a,b)=>priority(a)-priority(b)): [...tracked,...available]).slice(0,3)
+export function recommended(s: State) {
+  const current = s.p.f
+    ? "Upstairs"
+    : Math.abs(s.p.x) < 10 && Math.abs(s.p.z) < 7
+      ? "Downstairs"
+      : forestContains(s.p.x, s.p.z)
+        ? "Forest"
+        : "Yard"
+  const priority = (q: Quest) =>
+    s.wave
+      ? [5, 6].includes(q.chapter)
+        ? 0
+        : 3
+      : q.location === current
+        ? 0
+        : q.location === "House" || q.location === "Anywhere"
+          ? 1
+          : 2
+  const tracked = quests.filter((q) => s.p.xp["track_" + q.id] && !completed(s, q) && unlocked(s, q))
+  const available = quests
+    .filter((q) => !completed(s, q) && unlocked(s, q) && !tracked.includes(q))
+    .sort((a, b) => priority(a) - priority(b) || a.order - b.order)
+  return (
+    s.wave ? [...tracked, ...available].sort((a, b) => priority(a) - priority(b)) : [...tracked, ...available]
+  ).slice(0, 3)
 }
-export function toggleTrack(s:State,q:Quest){
- const key="track_"+q.id
- if(s.p.xp[key]){delete s.p.xp[key];return}
- if(!completed(s,q)&&unlocked(s,q)&&quests.filter(v=>s.p.xp["track_"+v.id]&&!completed(s,v)).length<3)s.p.xp[key]=1
+export function toggleTrack(s: State, q: Quest) {
+  const key = "track_" + q.id
+  if (s.p.xp[key]) {
+    delete s.p.xp[key]
+    touch(s)
+    return
+  }
+  if (
+    !completed(s, q) &&
+    unlocked(s, q) &&
+    quests.filter((v) => s.p.xp["track_" + v.id] && !completed(s, v)).length < 3
+  ) {
+    s.p.xp[key] = 1
+    touch(s)
+  }
 }

@@ -1,4 +1,4 @@
-import {heavyKinds} from "./defense"
+import {heavyKinds,exteriorKinds,maximum} from "./defense"
 import { streaming } from "./district"
 import { rise, treads } from "./content"
 import { lighting } from "./paint"
@@ -197,7 +197,7 @@ export class View {
     this.economical = economical
     document.body.classList.toggle("economical", economical)
     const budget = [
-      this.quality.scale<.8?360000:this.software?400000:this.quality.scale<.9?680000:1650000,
+      this.quality.scale<.8?360000:this.software?400000:this.quality.scale<.9?540000:1650000,
       400000,
       850000,
       1650000,
@@ -523,7 +523,7 @@ export class View {
         if (m) m.visible = false
         continue
       }
-      const structure = i.kind === "door" || i.kind === "window" || i.id === "shelf"
+      const structure = maximum(i.kind)>0
       let impact = this.impacts.get(i.id)
       if (structure && impact?.hp !== i.hp) {
         impact = { hp: i.hp, at: impact && impact.hp > i.hp ? t : -9999 }
@@ -531,14 +531,14 @@ export class View {
       }
       const damage =
         i.kind === "door"
-          ? Math.ceil(i.hp / 20)
+          ? Math.ceil(i.hp / 50)
           : i.kind === "window"
             ? i.hp === 60
               ? 6
               : Math.ceil(i.hp / 12)
-            : i.id === "shelf"
+            : heavyKinds.has(i.kind)
               ? Number(i.hp > 0)
-              : i.hp
+              : exteriorKinds.has(i.kind)?Math.ceil(i.hp/maximum(i.kind)*2):i.hp
       const key = i.kind + ":" + damage + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)
       if (!m || m.userData.key !== key) {
         if (m) this.scenery.remove(m)
@@ -601,7 +601,7 @@ export class View {
           i.d * 1.57 + 0.47,
           (i.rot * Math.PI) / 2,
         )
-      m.rotation.y = (i.rot * Math.PI) / 2
+      m.rotation.y = (i.rot * Math.PI) / 2 + (exteriorKinds.has(i.kind)&&s.work?.depleted[i.id]?Math.PI/2:0)
       if (i.kind === "tree") {
         m.castShadow = false
         if (i.gone < 0) this.shadows.add(i.x - 0.38, 0.017, i.z - 0.26, 4.3, 3.8)
@@ -617,11 +617,13 @@ export class View {
         m.removeFromParent()
         this.actors.delete(id)
       }
+    const compactWalkers=this.mode===1||(this.mode===0&&this.quality.scale<.8)
+    if(this.walkers&&this.walkers.compact!==compactWalkers){for(const actor of this.actors.values())actor.removeFromParent();this.actors.clear();this.releaseWalkers()}
     if (!s.units.length && this.walkers) this.releaseWalkers()
     for (const u of s.units) {
       let m = this.actors.get(u.id)
       if (!m) {
-        this.walkers ??= new WalkerModels(this.style)
+        this.walkers ??= new WalkerModels(this.style,compactWalkers)
         m = this.walkers.create(u.id)
         this.actors.set(u.id, m)
         this.scene.add(m)
