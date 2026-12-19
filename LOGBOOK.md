@@ -553,3 +553,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - 7c208a1 · PR 12 now records C01–C20, practical controls, owner-approved phone layout, performance comparisons and recovery. No runtime change from 9772de4. Reviewed outgoing history, scan clean, confirmed remote commit. No new login, save or performance claims. Browser repetitions continue before final release decision.
 - Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:44:44 -05:00 · Reconstruct the reviewed candidate from GitHub and authorized inputs
+
+- b5a3066 on PR 12 merges only chronological log history through 1d1e08d into the candidate. A separate GitHub clone restored 279 private inputs plus v2, verified original recipe coverage, passed clean install, audit, 477 checks and build. All 287 asset hashes reproduce the original manifest 62d93df62e93. No working tree changes in the clone.
+- Chromium passed the walkthrough including mid-wave reload, world separation and fallback. WebKit preview passed. Chrome family test passed with event-to-frame samples of 0.8–2 ms. Local authentication code unchanged. Remaining browser runs and exact review in progress.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
