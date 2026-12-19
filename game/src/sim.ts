@@ -392,7 +392,7 @@ export class Game {
     this.note(
       p.f
         ? "Upstairs · Tap your bed to sleep"
-        : s.carry === "shelf"
+        : get(s,s.carry)?.kind==="bookcase"
           ? "Kitchen · Tap Barricade to fit your shelf"
           : "Downstairs · Kitchen to the left",
     )
@@ -480,7 +480,7 @@ export class Game {
       const dir = i.z > 0 ? 1 : -1
       const out = i.kind === "gate" ? p.z < i.z : home(p)
       this.go(pos(0, i.z + dir * (out ? 1.5 : -1.5)))
-    } else if (i.id === "window" && s.carry === "shelf") {
+    } else if (i.id === "window" && get(s,s.carry)?.kind==="bookcase") {
       this.command({ type: "place", to: socket, rot: 1 })
     } else if (i.id === "window") this.note("Glass " + i.hp + "/60 · Carry the bookcase here to block it")
     else if (i.kind === "locked") this.note("This house is locked")
@@ -590,7 +590,7 @@ export class Game {
         p.path = []
         p.intent = ""
         s.carry = i.id
-        this.note("Carrying " + label[i.kind] + " · Tap a spot or use stairs")
+        this.note("Carrying " + (label[i.kind]||i.kind.replaceAll("_"," ")) + " · Tap a spot or use stairs")
         break
       }
       case "place":
@@ -631,8 +631,8 @@ export class Game {
           p.f,
           p.x,
           p.z,
-          a.id === "chair" ? 0.94 : a.id==="long_table"?2.8:a.id==="storage_wall"?2.6:a.id==="large_crate"?1.65:device(a.id)||barriers.includes(a.id)?0:stations.has(a.id)?1.4:a.id==="bookcase"?1.9:1.1,
-          a.id === "chair" ? 0.94 : 1.3,
+          a.id === "chair" ? 0.94 : a.id==="long_table"?2.8:a.id==="storage_wall"?2.6:a.id==="large_crate"?1.65:device(a.id)||barriers.includes(a.id)?0:stations.has(a.id)?1.4:a.id==="bookcase"?1.6:1.1,
+          a.id === "chair" ? 0.94 : a.id==="bookcase"?.58:1.3,
         )
         if(device(i.kind))i.charges=Object.entries(B.tools).find(([key])=>key===i.kind)?.[1].charges??10
         if(barriers.includes(i.kind))i.hp=40*(recipeFor(i.kind)?.level||1)
@@ -734,7 +734,7 @@ export class Game {
     if (!i) return "Missing"
     let x = Math.round(q.x * 4) / 4,
       z = Math.round(q.z * 4) / 4
-    const snap = i.id === "shelf" && !p.f && dist({ x, z }, socket) < 1.2
+    const snap = i.kind === "bookcase" && !p.f && dist({ x, z }, socket) < 1.2
     if (snap) {
       x = socket.x
       z = socket.z
@@ -780,7 +780,7 @@ export class Game {
     Object.assign(i, { x, z, rot, f: p.f, on: true })
     s.carry = ""
     this.sound(12,p)
-    this.note(snap ? "Window barricaded · " + i.hp + " shelf HP" : "Placed " + label[i.kind])
+    this.note(snap ? "Window barricaded · " + i.hp + " shelf HP" : "Placed " + (label[i.kind]||i.kind.replaceAll("_"," ")))
   }
   dawn(slept = false) {
     const s = this.s
@@ -824,7 +824,13 @@ export class Game {
         lane = n < 3 ? "window" : "back"
       const q =
         lane === "window" ? pos(-19, n * 3 + this.random()) : pos(((s.reserve-1)%3)*2-2, 17 + this.random())
-      if(!s.p.f&&dist(q,s.p)<10)q.z+=14
+      const terrain=obstacles(s,0,true)
+      const safe=(x:Point)=>(s.p.f||dist(x,s.p)>10)&&valid(0,x,terrain)&&s.units.every(u=>dist(x,u)>.8)&&stops.every(t=>dist(t,x)>5)
+      if(!safe(q)){
+       const alternative=Array.from({length:30},(_,i)=>lane==="window"?pos(-18-i%4,-9+i*.65):pos(i-15,16+i%3)).find(safe)
+       if(!alternative)return
+       Object.assign(q,alternative)
+      }
       s.units.push({
         ...q,
         id: s.day + "-" + s.reserve--,
@@ -1003,7 +1009,7 @@ export class Game {
       p = s.p,
       boxes = obstacles(s, 0, true),
       glass = get(s, "window"),
-      shelf = get(s, "shelf")
+      shelf = s.items.find(i=>i.kind==="bookcase"&&i.on&&i.f===0&&dist(i,socket)<.1)??get(s,"shelf")
     const blocked = shelf.f === 0 && dist(shelf, socket) < 0.1 && s.carry !== shelf.id && shelf.hp > 0
     if (blocked && !glass.hp && s.units.some((u) => u.lane === "window" && dist(u, target) < 1.8)) s.held++
     let wi = 0,
@@ -1030,7 +1036,7 @@ export class Game {
             ? get(s, "back")
             : null
       const aim = win ? pos(-11, 3 + (idx % 3) * 0.5) : pos(((idx % 3) - 1) * 0.5, 8)
-      if (s.heard === s.tick+T || s.heard===s.tick+T-1) if( dist(u, s.noise) <= s.radius && !p.f && (!home(s.noise) || !u.wave)) {
+      if ((s.heard === s.tick+T || s.heard===s.tick+T-1)&&dist(u,s.noise)<=s.radius&&(!p.f||s.noise.x!==p.x||s.noise.z!==p.z)&&(!home(s.noise)||!u.wave)) {
         u.investigate = s.tick + 12*T
         u.noise = { ...s.noise }
       }

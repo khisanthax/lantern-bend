@@ -12,6 +12,7 @@ import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
 import {deployable,weapon,gearSlot} from "./gear"
 import {kit,capacity,stations,level,upgrades,reason,stationFor,packs} from "./workshop"
+import materialGuide from "./workshop.private.json"
 import { available, friendly, slots, recipeFor } from "./kitchen"
 import {
   createElement,
@@ -426,6 +427,32 @@ function open(name: string) {
   keys.clear()
   renderPanel()
 }
+function supplyIcon(k:string):Icon{
+ if(iconFor[k])return iconFor[k]
+ if(k.endsWith("axe")||k.endsWith("pick"))return "Axe"
+ if(k.includes("shield")||/bars|shutter|grille|gate/.test(k))return "Shield"
+ if(weapon(k))return "Swords"
+ if(k.endsWith("_pack"))return "Backpack"
+ if(/cap|vest|shirt|pants|coat|hood|hat|scarf|gloves/.test(k))return "Shirt"
+ if(/shoe|boot/.test(k))return "Footprints"
+ if(/water|bucket|tea/.test(k))return "GlassWater"
+ if(/lamp|candle|beacon/.test(k))return "Lamp"
+ if(/herb|flower|bouquet/.test(k))return "Flower2"
+ if(/chair|desk|table|case|cupboard/.test(k))return "Armchair"
+ if(/coal|iron|stone/.test(k))return "Mountain"
+ if(stations.has(k))return "Hammer"
+ const r=recipeFor(k)
+ if(r?.station==="stove")return "CookingPot"
+ if(r?.station==="apothecary_table"||k==="bandage")return "Heart"
+ if(r?.station==="engineering_table")return "Zap"
+ return "Package"
+}
+function sourceHint(k:string){
+ const r=recipeFor(k)
+ if(r)return r.name+" · "+friendly(r.station)+(r.level?" "+r.level:"")
+ const sources:Record<string,string>=materialGuide.Sources
+ return sources[k]||friendly(k)
+}
 const iconFor: Record<string, Icon> = {
   resin: "Droplet",
   cloth: "Shirt",
@@ -479,7 +506,7 @@ function renderPanel() {
   const heading = (title: string) =>
     "<header><h1>" + title + "</h1>" + square("close", "Close", "X") + "</header>"
   let html = ""
-  const itemIcon = (k: string) => picture(k, ico(iconFor[k] || "Package"))
+  const itemIcon = (k: string) => picture(k, ico(supplyIcon(k)))
   const setting = (id: string, word: string, value: string, i?: Icon) =>
     row(value, btn(id, word + " · " + value, i, "", word))
   const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
@@ -770,7 +797,7 @@ function renderPanel() {
       "</div>" +
       (!enough(active)
         ? '<small class="source">' +
-          (station === "hands" ? (p.f ? "↓ Downstairs" : "↗ Grove") : "↗ Cupboard") +
+          Object.entries(active.inputs).filter(([k,n])=>(p.bag[k]||0)<n).map(([k])=>sourceHint(k)).join("<br>") +
           "</small>"
         : "") +
       btn(
@@ -1397,7 +1424,7 @@ function update() {
    $("#tools").innerHTML=bar.map((k,i)=>{
     const n=bag[k]||0,digit=(i+1)%10
     const code=n&&["bat","axe","cup"].includes(k)?k:"quick-"+i
-    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n:"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(iconFor[k]||(weapon(k)?"Swords":"Package")))+'<b data-count="'+n+'"></b>':'<i data-count="＋"></i>'))
+    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n:"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(supplyIcon(k)))+'<b data-count="'+n+'"></b>':'<i data-count="＋"></i>'))
    }).join("")+(smash?btn("smash","Strike glass","Hammer"):"")
   }
   if (balances?.[0] === s) {
@@ -1615,7 +1642,7 @@ function update() {
       ? ""
       : s.carry && s.paused
         ? btn("carryOut", "Carry with me", "Footprints")
-        : s.carry === "shelf" && !p.f
+        : get(s,s.carry)?.kind==="bookcase" && !p.f
           ? btn("window", "Barricade", "Shield", "primary", "Barricade")
           : streaming && !p.f && dist(p, pos(0, 0)) > 32
             ? ""
