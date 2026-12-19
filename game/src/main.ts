@@ -1460,11 +1460,18 @@ let placementKey = "",
   placement = false
 let barKey = "",
   balances: [State, number, number] | undefined
+let balanceNotice: HTMLDivElement | undefined, balanceNoticeTimer: number | undefined
+const balanceDelta = [0, 0]
 const hudTemplates: string[] = []
 function update() {
   const hideTracker=!!panel||!!recovery
   if(journalTracker.hidden!==hideTracker)journalTracker.hidden=hideTracker
   if(questRewardUntil<performance.now()&&questRewards.length){questReward.textContent=questRewards.shift()!;questReward.hidden=false;questRewardUntil=performance.now()+2300}else if(questRewardUntil<performance.now()&&!questReward.hidden)questReward.hidden=true
+  const panelHeader = panel && !aside.hidden ? aside.querySelector("header") : null
+  for (const notice of [toast, questReward]) {
+    const parent = panelHeader && !notice.hidden ? panelHeader : document.body
+    if (notice.parentElement !== parent) parent.append(notice)
+  }
   const trackerSignature=[journalRevision(s),s.p.xp.quest_collapsed||0,!!s.wave,s.p.f,home(s.p),forestContains(s.p.x,s.p.z)].join(":")
   if(!journalTracker.hidden&&(trackerWorld!==s||trackerKey!==trackerSignature)){
     trackerWorld=s;trackerKey=trackerSignature
@@ -1486,16 +1493,31 @@ function update() {
     return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n+(/sling|bow/.test(k)?" · ∞ shots":""):"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(supplyIcon(k)))+'<b data-count="'+(/sling|bow/.test(k)?"∞":n)+'"></b>':'<i data-count="＋"></i>'))
    }).join("")+(smash?btn("smash","Strike glass","Hammer"):"")
   }
-  if (balances?.[0] === s) {
+  if (balances?.[0] !== s) {
+    clearTimeout(balanceNoticeTimer)
+    balanceNotice?.remove()
+    balanceNotice = undefined
+    balanceDelta.fill(0)
+  } else {
     const delta = [s.p.gold - balances[1], s.house - balances[2]]
-      .map((n, i) => (n ? (i ? "House Gold " : "My Gold ") + (n > 0 ? "+" : "") + n : ""))
-      .filter(Boolean)
-    if (delta.length) {
-      const pop = document.createElement("div")
-      pop.className = "earn"
-      pop.textContent = delta.join(" · ")
-      document.body.append(pop)
-      setTimeout(() => pop.remove(), 2600)
+    if (delta.some(Boolean)) {
+      delta.forEach((n, i) => {
+        if (n) balanceDelta[i] = Math.sign(n) === Math.sign(balanceDelta[i]) ? balanceDelta[i] + n : n
+      })
+      if (!balanceNotice) {
+        balanceNotice = document.createElement("div")
+        balanceNotice.className = "earn"
+        document.body.append(balanceNotice)
+      }
+      balanceNotice.textContent = balanceDelta
+        .map((n, i) => (n ? (i ? "House Gold " : "My Gold ") + (n > 0 ? "+" : "") + n : ""))
+        .filter(Boolean).join(" · ")
+      clearTimeout(balanceNoticeTimer)
+      balanceNoticeTimer = window.setTimeout(() => {
+        balanceNotice?.remove()
+        balanceNotice = undefined
+        balanceDelta.fill(0)
+      }, 2600)
     }
   }
   balances = [s, s.p.gold, s.house]

@@ -156,4 +156,11 @@
 #quest-tracker .quest-track-row button{height:48px;min-height:48px;padding:2px 34px 6px 3px;font-size:12px;line-height:1.1}
 #quest-tracker .quest-track-row small{position:absolute;right:2px;top:16px;color:#fff2bf;font-size:11px;pointer-events:none}
 #quest-tracker .quest-track-row progress{position:absolute;height:3px;bottom:2px;left:3px;width:calc(100% - 6px);pointer-events:none}
-@media(max-width:522px){#quest-tracker{width:150px}}
+@media(max-width:522px){
+  #quest-tracker{width:150px}
+  #quest-tracker .quest-head button{display:flex;flex-direction:column;gap:2px;padding:2px;font-size:11px;min-height:48px}
+}
+
+/* Keep notifications within an open panel's header, clear of its content. */
+aside header:has(:is(#toast,#quest-reward):not([hidden])){flex-wrap:wrap}
+aside header :is(#toast,#quest-reward){position:static;transform:none;flex:0 0 100%;width:100%;max-width:none;margin:0;box-sizing:border-box;line-height:1.2;border-radius:8px}
