@@ -9,7 +9,8 @@ const open = new Promise<IDBDatabase>((resolve, reject) => {
 // Existing unassigned local worlds remain intact. Copy only on confirmation and only
 // into empty slots. A second player cannot silently inherit another player's import.
 export async function importPreview() {
-  if (!player) return
+  // Newly self-enrolled players should never be offered old, unassigned family saves.
+  if (!player || !document.querySelector('meta[name="lb-preview-import"][content="allowed"]')) return
   const db = await open
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction("worlds", "readwrite")
