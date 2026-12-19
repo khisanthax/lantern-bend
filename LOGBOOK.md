@@ -548,3 +548,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - 9772de4 · first exploration, arrival and scheduled entry checks passed in Chrome and WebKit for 36 combinations each. Exclude current and destination footprints with silhouette margins. Incoming groups approach from outside the camera. New keyboard, mouse and touch shortcut suite published. All 477 tests and build passed. The 287-file local asset manifest digest begins 62d93df62e93.
 - Old and new client rehear­sals repeated on both engines including dense saves and both revisions of both slots. No login changes or new timing. Rerunning gameplay and submitting for exact review.
 - Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:43:31 -05:00 · Publish release matrix, player guide and recovery procedure
+
+- 7c208a1 · PR 12 now records C01–C20, practical controls, owner-approved phone layout, performance comparisons and recovery. No runtime change from 9772de4. Reviewed outgoing history, scan clean, confirmed remote commit. No new login, save or performance claims. Browser repetitions continue before final release decision.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
