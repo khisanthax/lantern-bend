@@ -93,3 +93,9 @@ No game version has been released.
 - Added hand and station recipes, individual station improvements, renewable supplies, ten linked shortcuts and backpack tiers.
 - Added wandering groups, sound investigation, bounded pursuit and grouped defenses. Protected possessions through respawn.
 - Added adaptive dense touch startup, camera-aware entry checks and backward-compatible save views. See [verification scope](docs/playtesting/crafting-v2.md).
+
+### Unreleased · Survivor’s Journal and home defense
+
+- Added 30 optional introductory objectives, 775 Survivor XP, a collapsible right-side tracker and permanent journal.
+- Added the one-time starting slingshot entitlement, unlimited ranged ammunition, visible projectile feedback, full-speed analog sprint and reduced exterior hearing.
+- Expanded furniture and layered defense placement across the playable house, increased durability, added proportional material repairs and retained destroyed furniture identity.

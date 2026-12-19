@@ -1,4 +1,5 @@
-import { dist, T, type Item, pos } from "./content"
+import {maximum,openableDefense} from "./defense"
+import { dist, T, type Item, pos, near, defenseBox } from "./content"
 import type { Game, State, Enemy } from "./sim"
 import { valid, clear, obstacles } from "./nav"
 import { slots, capacity, recipeFor, kit, friendly } from "./workshop"
@@ -45,10 +46,11 @@ export function activate(g: Game, i: Item) {
   const s = g.s,
     k = i.kind
   if (storageKinds.includes(k)) return g.note("", "storage")
-  if (/shutter|grille/.test(k)) {
+  if (openableDefense(k)) {
     const a = kit(s).depleted
+    if(a[i.id]&&[s.p,...s.units.filter(()=>i.f===0)].some(actor=>near(actor,defenseBox(i))))return g.note("Wait until the opening is clear")
     a[i.id] = a[i.id] ? 0 : 1
-    return g.note(a[i.id] ? "Shutter open" : "Shutter closed")
+    return g.note(a[i.id] ? "Defense open" : "Defense closed")
   }
   if (k === "reading_lamp") {
     i.charges = (i.charges + 1) % 3
@@ -114,14 +116,14 @@ function fire(g: Game, i: Item, manual = false) {
         placed(s, x) &&
         dist(i, x) < 5 &&
         x.hp > 0 &&
-        ((x.kind === "door" && x.hp < 100) || (x.kind === "window" && x.hp < 60)),
+        ((x.kind === "door" && x.hp < maximum(x.kind)) || (x.kind === "window" && x.hp < 60)),
     )
     if (!part || !s.storage.wood) return
     s.storage.wood--
-    part.hp = Math.min(part.kind === "door" ? 100 : 60, part.hp + 20)
+    part.hp = Math.min(maximum(part.kind), part.hp + 20)
     g.note("Repaired " + part.kind)
   } else if (lure) {
-    g.sound(9 + 5 * l, i)
+    g.sound(9 + 5 * l, i, true)
   } else if (!targets.length) return
   else if (alarm) g.note("Walkers · " + (targets[0].x < i.x ? "west" : "east") + " · " + targets.length)
   else if (k === "pressure_switch") trigger(g, i)

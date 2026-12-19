@@ -31,6 +31,10 @@ Review future handoffs privately. Import only approved, sanitized material under
 
 Follow the [approved UI standard](docs/decisions/minimal-ui.md) for every current and future surface. One visible action word, descriptive accessible names, picture-first decisions, contextual warnings and responsive checks are required. Update the [screen inventory](docs/playtesting/ui-inventory.md) and rerun the interface and gameplay suites before release.
 
+## Permanent gameplay teaching
+
+Evaluate every significant mechanic for an optional introductory quest or contextual teaching. Teach the prerequisite, location, required supplies, actual controls and successful outcome in understandable language for a nine-year-old. Record only successful actions, preserve out-of-order credit and grant rewards exactly once. Follow the one natural location interface rule.
+
 ## Mandatory progress reporting for all current and future work
 
 After **each** significant implementation step, test phase, failure, fix and deployment, append a chronological checkpoint to [LOGBOOK.md](LOGBOOK.md) immediately, including unfinished and blocked work. Do not wait for a milestone or successful release. Include all of the following in every entry.

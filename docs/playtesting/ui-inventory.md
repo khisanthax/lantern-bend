@@ -22,3 +22,7 @@ No new gameplay systems or irreversible shortcuts. Ordinary travel remains immed
 ### Crafting v2 candidate
 
 Verify **Bag** capacity, item actions and ten shortcut links. Test all keys, touch and mouse. Confirm narrow screens show two rows of five. In each physical station check the level, requirements, missing quantities, unlocks, movement, its single upgrade action and maximum state. Inspect hand recipes separately. Check [the acceptance matrix](crafting-v2.md).
+
+### Survivor’s Journal candidate
+
+Inspect Journal, Active, Upcoming and Completed groups, individual details, guidance, progress, reward, prerequisite and location information. Verify Track and Untrack, automatic recommendations, collapse and restore, narrow landscape scrolling, 48px touch targets and clear camera/attack controls. Check the contextual barricade preview and repair materials at each opening.

@@ -1,3 +1,4 @@
+import {heavyKinds,exteriorKinds,maximum} from "./defense"
 import { crown } from "./canopy"
 import { painted, finish } from "./paint"
 import { rise, treads, run } from "./content"
@@ -7,6 +8,7 @@ import { firstLook, colors, skins, hairColors, type Item, type Look } from "./co
 export type Style = "Blocky" | "Storybook"
 const box = new THREE.BoxGeometry(),
   ball = new THREE.SphereGeometry(0.5, 8, 6),
+  compactBall=new THREE.SphereGeometry(.5,6,4),
   poly = new THREE.DodecahedronGeometry(0.54),
   cylinder = new THREE.CylinderGeometry(0.5, 0.5, 1, 16),
   cone = new THREE.CylinderGeometry(0.32, 0.5, 1, 12),
@@ -74,7 +76,7 @@ export class Art {
   }[] = []
   surface: number | null = null
   soft: boolean
-  constructor(public style: Style) {
+  constructor(public style: Style,public compact=false) {
     this.soft = style === "Storybook"
   }
   add(
@@ -188,9 +190,9 @@ export class Art {
     rx = 0,
     ry = 0,
     rz = 0,
-  ) => this.add(bevel, c, x, y, z, w, h, d, rx, ry, rz)
+  ) => this.add(this.compact?box:bevel, c, x, y, z, w, h, d, rx, ry, rz)
   orb = (c: string, x: number, y: number, z: number, w: number, h = w, d = w) =>
-    this.add(ball, c, x, y, z, w, h, d)
+    this.add(this.compact?compactBall:ball, c, x, y, z, w, h, d)
   disc = (c: string, x: number, y: number, z: number, w: number, h: number, d = w) =>
     this.add(cylinder, c, x, y, z, w, h, d)
   star = (c: string, x: number, y: number, z: number, w: number, rx = 0) =>
@@ -338,8 +340,8 @@ export class Art {
     return m
   }
 }
-export function avatar(style: Style, l: Look, sit = false, monster = false,gear:Record<string,string>={}) {
-  const a = new Art(style),
+export function avatar(style: Style, l: Look, sit = false, monster = false,gear:Record<string,string>={},compact=false) {
+  const a = new Art(style,compact),
     b = a.round,
     head = a.soft ? a.orb : b
   const joints: THREE.Mesh[] = []
@@ -350,9 +352,9 @@ export function avatar(style: Style, l: Look, sit = false, monster = false,gear:
     pants = monster ? "#425970" : trim & 256 ? "#788356" : colors[l.pants],
     shoe = colors[l.feet]
   for (const s of [-1, 1]) {
-    const leg = new Art(style),
-      arm = new Art(style)
-    const shin = new Art(style)
+    const leg = new Art(style,compact),
+      arm = new Art(style,compact)
+    const shin = new Art(style,compact)
     leg.round(pants, 0, -0.088, sit ? 0.23 : 0, 0.24, sit ? 0.43 : 0.265, 0.25, sit ? -1.4 : 0)
     shin.round(l.bottom === 1 ? skin : pants, 0, -0.052, sit ? 0.41 : 0, 0.22, 0.219, 0.23)
     shin.round(shoe, 0, -0.136, sit ? 0.5 : 0.045, 0.255, l.shoe === 1 ? 0.32 : 0.2, 0.36)
@@ -520,8 +522,8 @@ export function avatar(style: Style, l: Look, sit = false, monster = false,gear:
 // transform hierarchy and picking ID. Only this owner releases the shared buffers.
 export class WalkerModels {
   private readonly template: THREE.Mesh
-  constructor(style: Style) {
-    this.template = avatar(style, firstLook, false, true)
+  constructor(style: Style,readonly compact=false) {
+    this.template = avatar(style, firstLook, false, true,{},compact)
     // Object3D.clone serializes userData. Rebind joints to the cloned children instead.
     this.template.userData = {}
   }
@@ -681,6 +683,10 @@ export function model(i: Item, style: Style, day: number) {
     w = soft ? "#a7644b" : oak
   const leg = (x: number, z: number, h: number) => {
     for (const t of [-1, 1]) for (const j of [-1, 1]) b(dark, x * t, h / 2, z * j, 0.117, h, 0.117)
+  }
+  if((heavyKinds.has(i.kind)||exteriorKinds.has(i.kind))&&!i.hp){
+    for(let j=0;j<7;j++)r(j%2?oak:dark,Math.sin(j*2.4)*i.w*.28,.1+(.03*j),Math.cos(j*2.4)*i.d*.26,Math.max(.3,i.w*.44),.14,.18,0,j*.65)
+    return a.mesh(true)
   }
   switch (i.kind) {
     case "bed":
@@ -984,7 +990,7 @@ export function model(i: Item, style: Style, day: number) {
             }
           for (const y of [0.36, 1.36, 2.32]) leaf.box("#33303a", 0.104, y, 0.101 * side, 0.236, 0.11, 0.072)
           leaf.orb(gold, 1.62, 1.24, side * 0.181, 0.173)
-          for (let k = 0; k < Math.floor((100 - i.hp) / 20); k++)
+          for (let k = 0; k < Math.floor((250 - i.hp) / 50); k++)
             leaf.box(
               "#241e24",
               0.4 + k * 0.28,
@@ -1118,8 +1124,10 @@ export function model(i: Item, style: Style, day: number) {
     default:
       if(/shutter|drapes|curtains|bars|grille|iron_door|steel_gate/.test(i.kind)){
  const cloth=/curtains|drapes/.test(i.kind)
- for(let j=-3;j<=3;j++)b(cloth?teal:"#646c77",j*.24,.9,0,cloth?.25:.14,1.8,.15)
- for(const h of [.23,1.5])b(gold,0,h,.1,1.76,.09,.07)
+ const solid=/shutter|iron_door|steel_gate/.test(i.kind)
+ for(let j=-3;j<=3;j++)b(cloth?teal:"#646c77",j*.27,.9,0,cloth||solid?.28:.14,1.8,.15)
+ for(const h of [.23,1.5])b(gold,0,h,.1,2,.09,.07)
+ if(maximum(i.kind)&&i.hp<maximum(i.kind)*.5)b(dark,.3,.84,.12,.07,.65,.04,0,0,.7)
  break
  }
  if(i.kind==="bouquet"){a.plant(0,0,0);break}

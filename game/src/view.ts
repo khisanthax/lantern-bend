@@ -1,3 +1,4 @@
+import {heavyKinds,exteriorKinds,maximum} from "./defense"
 import { streaming } from "./district"
 import { rise, treads } from "./content"
 import { lighting } from "./paint"
@@ -17,7 +18,7 @@ import {
   type Style,
 } from "./art"
 import { label, pos, dist, day, type Point, type Look } from "./content"
-import { get, home, type State } from "./sim"
+import { get, home, type State, type Game } from "./sim"
 import { interior, exterior, landscape } from "./environment"
 export const gameplaySpan = 13.056
 
@@ -37,6 +38,18 @@ export class View {
   private economical = false
   private impacts = new Map<string, { hp: number; at: number }>()
   scene = new THREE.Scene()
+  private shotLine?: THREE.Line
+  showShot(s:State,shot:Game["shot"]){
+    const visible=shot&&shot.world===s&&s.tick-shot.tick<5&&!this.reduced
+    if(!visible){if(this.shotLine)this.shotLine.visible=false;return}
+    if(!this.shotLine){const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(6),3));this.shotLine=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xffe19c,transparent:true,opacity:.8}));this.shotLine.frustumCulled=false;this.scene.add(this.shotLine)}
+    const position=this.shotLine.geometry.getAttribute("position")
+    const y=shot.f*3.2+1.1
+    const t=Math.min(1,(s.tick-shot.tick+1)/5)
+    position.setXYZ(0,shot.from.x+(shot.to.x-shot.from.x)*Math.max(0,t-.35),y,shot.from.z+(shot.to.z-shot.from.z)*Math.max(0,t-.35))
+    position.setXYZ(1,shot.from.x+(shot.to.x-shot.from.x)*t,y,shot.from.z+(shot.to.z-shot.from.z)*t)
+    position.needsUpdate=true;this.shotLine.visible=true
+  }
   streets = streaming ? new StreetStream(this.scene) : undefined
   light = new THREE.PointLight(0xffae45, 8, 5)
   actionTool: THREE.Mesh | null = null
@@ -184,7 +197,7 @@ export class View {
     this.economical = economical
     document.body.classList.toggle("economical", economical)
     const budget = [
-      this.quality.scale<.8?360000:this.software?400000:this.quality.scale<.9?680000:1650000,
+      this.quality.scale<.8?360000:this.software?400000:this.quality.scale<.9?540000:1650000,
       400000,
       850000,
       1650000,
@@ -501,7 +514,7 @@ export class View {
         dz = i.z - this.at.z
       const visible =
         (outside || ((i.f === f || (p.stair && i.kind !== "stairs")) && !this.house.visible)) &&
-        i.on &&
+        (i.on || (heavyKinds.has(i.kind)&&!i.hp)) &&
         (i.gone < 0 || i.kind === "tree") &&
         i.id !== s.carry &&
         Math.abs(dx * sz - dz * sx) < v * asp + 3 &&
@@ -510,7 +523,7 @@ export class View {
         if (m) m.visible = false
         continue
       }
-      const structure = i.kind === "door" || i.kind === "window" || i.id === "shelf"
+      const structure = maximum(i.kind)>0
       let impact = this.impacts.get(i.id)
       if (structure && impact?.hp !== i.hp) {
         impact = { hp: i.hp, at: impact && impact.hp > i.hp ? t : -9999 }
@@ -518,14 +531,14 @@ export class View {
       }
       const damage =
         i.kind === "door"
-          ? Math.ceil(i.hp / 20)
+          ? Math.ceil(i.hp / 50)
           : i.kind === "window"
             ? i.hp === 60
               ? 6
               : Math.ceil(i.hp / 12)
-            : i.id === "shelf"
+            : heavyKinds.has(i.kind)
               ? Number(i.hp > 0)
-              : i.hp
+              : exteriorKinds.has(i.kind)?Math.ceil(i.hp/maximum(i.kind)*2):i.hp
       const key = i.kind + ":" + damage + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)
       if (!m || m.userData.key !== key) {
         if (m) this.scenery.remove(m)
@@ -588,7 +601,7 @@ export class View {
           i.d * 1.57 + 0.47,
           (i.rot * Math.PI) / 2,
         )
-      m.rotation.y = (i.rot * Math.PI) / 2
+      m.rotation.y = (i.rot * Math.PI) / 2 + (exteriorKinds.has(i.kind)&&s.work?.depleted[i.id]?Math.PI/2:0)
       if (i.kind === "tree") {
         m.castShadow = false
         if (i.gone < 0) this.shadows.add(i.x - 0.38, 0.017, i.z - 0.26, 4.3, 3.8)
@@ -604,11 +617,13 @@ export class View {
         m.removeFromParent()
         this.actors.delete(id)
       }
+    const compactWalkers=this.mode===1||(this.mode===0&&this.quality.scale<.8)
+    if(this.walkers&&this.walkers.compact!==compactWalkers){for(const actor of this.actors.values())actor.removeFromParent();this.actors.clear();this.releaseWalkers()}
     if (!s.units.length && this.walkers) this.releaseWalkers()
     for (const u of s.units) {
       let m = this.actors.get(u.id)
       if (!m) {
-        this.walkers ??= new WalkerModels(this.style)
+        this.walkers ??= new WalkerModels(this.style,compactWalkers)
         m = this.walkers.create(u.id)
         this.actors.set(u.id, m)
         this.scene.add(m)

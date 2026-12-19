@@ -22,12 +22,12 @@ export class FrameQuality {
     if (!(dt > 0)) return false
     this.seconds += Math.min(dt, 0.1)
     this.frames++
-    if (dt > 1 / 27) this.slow++
+    if (dt > 1 / 30) this.slow++
     if (this.seconds < 1.5) return false
     const rate = this.frames / this.seconds
     const fraction = this.slow / this.frames
     this.frames = this.seconds = this.slow = 0
-    if (rate < 29 && fraction > 0.25) this.trend = Math.max(0, this.trend) + 1
+    if (rate < 30 && fraction > 0.25) this.trend = Math.max(0, this.trend) + 1
     else if (rate > 46 && fraction < 0.05) this.trend = Math.min(0, this.trend) - 1
     else this.trend = 0
     // Two slow windows to step down, four fast windows to restore detail.

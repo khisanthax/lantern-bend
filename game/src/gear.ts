@@ -1,18 +1,10 @@
+import {rangedWeapon} from "./combat"
+import { repairable,repairDefense } from "./defense"
+import {record} from "./journal"
 import { B, near, bounds, type Item, dist, T } from "./content"
 import type { State } from "./sim"
 import { kit, recipeFor, changePack, packs, friendly, stations } from "./workshop"
-export function occupied(s: State, i: Item) {
-  return (
-    !i.hp &&
-    [s.p, ...s.units].some((q) =>
-      near(
-        q,
-        i.w ? bounds(i) : { x: i.x, z: i.z, w: i.id === "window" ? 0.2 : 2, d: i.id === "window" ? 2 : 0.2 },
-      ),
-    )
-  )
-}
-export const weapon = (k: string) =>
+export const weapon = (k: string) => rangedWeapon(k)||
   /^(bat|axe|pick|bucket|sling|spear|greatsword|crossbow)$|_(sword|bat|axe|pick|mace|spear|crossbow|maul)$/.test(
     k,
   )
@@ -167,22 +159,11 @@ export function useGear(s: State, id: string) {
       a.buffs.hearty_hp = 15
     }
   } else if (id === "repair_kit" || id === "mallet") {
-    const fixture = s.items.find(
-      (i) =>
-        i.f === p.f &&
-        dist(i, p) < 3 &&
-        ["door", "window", "bookcase"].includes(i.kind) &&
-        i.hp < ({ door: 100, window: 60, bookcase: 120 } as Record<string, number>)[i.kind],
-    )
+    const fixture=repairable(s)[0]
     if (!fixture) return "Stand by a damaged door, window or shelf"
-    if (occupied(s, fixture)) return "Wait for the opening to clear"
-    if (id === "mallet") {
-      if (!p.bag.wood) return "Bring wood for repairs"
-      p.bag.wood--
-    }
-    fixture.hp = fixture.kind === "door" ? 100 : fixture.kind === "window" ? 60 : 120
-    fixture.on = true
-    fixture.gone = -1
+    const result = repairDefense(s, fixture, id === "repair_kit")
+    if (result !== "Repaired") return result
+    record(s,"repair")
   } else if (id === "bandage" || r.station === "apothecary_table") {
     if (/bandage|salve|kit/.test(id)) {
       if (active(s, "recovery")) return "Wait for recovery"

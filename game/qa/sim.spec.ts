@@ -224,16 +224,15 @@ test("seeded replay with both art adapters, switch mid-wave then reload", () => 
     return hashes
   }
   const plain = run()
-  // First two legacy checkpoints remain identical. From tick 930 onward the new twelve-enemy
-  // reserve, spawn IDs and capped movement change the wave. Replay f882b13 separately for old digests.
+  // The approved starter sling, durability, hearing and quest receipts change the state at all seven checkpoints. The previous main passed its original replay before these changes.
   assert.deepEqual(run(undefined,false,true), [
-    "3adb41c74813edee4e02c59f82f9f78b259694b6ae28297b16a979c37b8b6550",
-    "73ce8a6cd87c5cf64aca5d3de761cec5f11fc3aaee79ae2155643c43260abbc1",
-    "67f8d461173d6b9663157f0d04daafa29235c26f5ae94fe688feabbe954ab089",
-    "888fcb04a6a3869034c307d4787f199d4e1c98d3765b8c6958e90af0a5db95c3",
-    "f6fb16eb36f14c52578d9f276cc3df9faeb7828f0b4564972b38260e5ec58e09",
-    "1033100b48d9635a55bdd32854ec48ec9a174936b3e12a316a7b1dc5c51d4ca2",
-    "0a4d16cfc24515399591eaf259ea95f59369963102f3e621d741a2d98c45e64b",
+    "d907ce412aa53d8464ac1bca336b3e5e81c39a326c8f520606b7e0d4a5c7deb6",
+    "3c332d0c074651d9ae9e7fc9bf0f4d38a7619262a85f3a960aaf488ef9b37f1a",
+    "ecfe0e91be8e83a0bb98c60f40bfdb929fad6120b20c030b6b203f0e9589701a",
+    "4b4557983c5ed5ba8d6725f0336bdd4975825c92bc381fa036e20c9d590eccf4",
+    "8f8d04b3856bdcbb0063f22229d1eb59654dd6ca93cf61bf13b1ab508ebd7766",
+    "22992d3fe2dcdbae8b64779eede9ccec7cfdc1d3cbbf89a11abbc4a00e3c1a18",
+    "9970dcd4646ffbe29fba7d2212354d23e25373282e224f9fd5d80cf8897af659",
   ])
   assert.deepEqual(run("Blocky"), plain)
   assert.deepEqual(run("Storybook"), plain)

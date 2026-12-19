@@ -52,7 +52,9 @@ for (const tablet of [false, true]) {
     assert.deepEqual(await p.evaluate(() => [lb.g.s.p.stair.progress, lb.g.s.carry]), [progress, "shelf"])
     await tap("descend")
     await wait(() => lb.g.s.p.f === 0 && !lb.g.s.p.stair)
-    await tap("window")
+    if(await p.locator('[data-do="barricade"]:visible').count()){
+      await tap("barricade");await wait(()=>!lb.g.s.p.path.length);await tap("confirm")
+    }else await tap("window")
     await wait(() => lb.g.s.carry === "")
     await tap("axe")
     await tap("menu")

@@ -46,7 +46,7 @@ test("one versus three attackers, a barricaded kitchen and early victory with th
     assert.equal(get(s, "window").hp, 2 * count)
     g.tick()
     assert.equal(get(s, "window").hp, 0)
-    assert.equal(shelf.hp, 120)
+    assert.equal(shelf.hp, 1000)
     assert.equal(valid(0, shelf, obstacles(s, 0)), false)
     Object.assign(s.p, { f: 0, x: -12, z: 3.5 })
     for (let j = 0; j < 3 * count; j++) {
@@ -61,7 +61,7 @@ test("one versus three attackers, a barricaded kitchen and early victory with th
     s.p.bag.wood = 3
     for (let j = 0; j < 3; j++) g.command({ type: "repair" })
     assert.equal(get(s, "window").hp, 60)
-    assert.equal(s.p.bag.wood, 1)
+    assert.equal(s.p.bag.wood, 2)
   }
 })
 test("movement respects walls, sprint spends energy and stair exits are clear", () => {

@@ -71,7 +71,7 @@ test("intentional glass damage has reach, tool, cooldown, persistence and repair
   assert.equal(restored.p.held, "axe")
   p.bag.wood = 2
   g.command({ type: "repair" })
-  assert.equal(glass.hp, 30)
+  assert.equal(glass.hp, 60)
   assert.equal(p.bag.wood, 1)
 })
 test("selection never grants missing tools and a bat hit retains its cooldown and damage", () => {
@@ -94,10 +94,10 @@ for (const style of ["Storybook", "Blocky"] as const) {
   test(style + " · door frame survives a breach and a repair restores panel and enemy collision", () => {
     const g = new Game(fresh("normal")),
       door = get(g.s, "back")
-    for (const hp of [100, 40, 0, 30]) {
+    for (const hp of [250, 40, 0, 30]) {
       if (hp === 30) {
         Object.assign(g.s.p, { x: 0, z: 5.5, f: 0 })
-        g.s.p.bag.wood = 1
+        g.s.p.bag.wood = 3
         g.command({ type: "repair" })
       } else door.hp = hp
       const m = model(door, style, 1)

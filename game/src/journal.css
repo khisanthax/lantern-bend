@@ -1,0 +1,166 @@
+#quest-tracker {
+  position: fixed;
+  right: 72px;
+  top: 88px;
+  width: 218px;
+  max-width: 40vw;
+  background: rgba(16, 35, 44, 0.86);
+  color: #fff5d6;
+  border-radius: 10px;
+  padding: 6px;
+  z-index: 6;
+  pointer-events: auto;
+  font-size: 13px;
+}
+#quest-tracker[hidden] {
+  display: none;
+}
+.quest-head,
+.quest-row,
+.quest-track-row,
+.journal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.quest-head {
+  justify-content: space-between;
+}
+.quest-head button,
+.quest-track-row button {
+  min-height: 48px;
+}
+.quest-track-row {
+  border-top: 1px solid #ffffff29;
+}
+.quest-track-row:nth-child(2) {
+  border-left: 3px solid #f9ba58;
+  padding-left: 4px;
+}
+.quest-track-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.quest-track-row button {
+  white-space: normal;
+  text-align: left;
+  width: 100%;
+}
+.quest-track-row small {
+  display: block;
+}
+.quest-track-row progress,
+.quest-detail progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: #f9ba58;
+}
+.quest-chapter {
+  margin-top: 15px;
+  color: #6d5134;
+  font-size: 18px;
+}
+.quest-celebrate {
+  animation: quest-celebrate 0.65s ease-out;
+}
+@keyframes quest-celebrate {
+  0% {
+    box-shadow: 0 0 0 3px #f9ba58;
+  }
+  100% {
+    box-shadow: 0 0 0 0 #f9ba5800;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-celebrate {
+    animation: none;
+  }
+}
+.quest-row {
+  padding: 7px;
+  border-bottom: 1px solid #bca47c;
+}
+.quest-row span {
+  flex: 1;
+}
+.quest-row small {
+  display: block;
+  font-size: 13px;
+  color: #654a37;
+}
+.journal-tabs button {
+  min-height: 48px;
+}
+.quest-head button {
+  min-width: 48px;
+}
+.quest-detail {
+  background: #f0debb;
+  padding: 12px;
+  border-radius: 9px;
+}
+.run-status {
+  background: #172e37;
+  color: #fff;
+  padding: 4px;
+}
+@media (max-height: 520px) {
+  #quest-tracker {
+    right: 168px;
+    top: 70px;
+    width: 180px;
+    max-height: 29vh;
+    overflow: auto;
+  }
+  .quest-track-row button {
+    font-size: 12px;
+  }
+  .quest-head {
+    flex-wrap: wrap;
+  }
+  .quest-head button {
+    flex: 1;
+  }
+}
+@media (max-width: 522px) {
+  #quest-tracker {
+    right: 112px;
+    top: 165px;
+    width: 150px;
+    max-width: calc(100vw - 126px);
+    max-height: 36vh;
+    overflow: auto;
+  }
+  .quest-track-row button {
+    font-size: 12px;
+  }
+  .quest-head {
+    flex-wrap: wrap;
+  }
+  .quest-head button {
+    flex: 1;
+  }
+}
+
+#quest-reward{position:fixed;left:50%;top:25%;transform:translateX(-50%);max-width:75vw;padding:9px 14px;background:#183e39f2;color:#fff2b0;border:1px solid #ffc86c;border-radius:12px;z-index:15;pointer-events:none;font-weight:900;text-align:center}
+#quest-reward[hidden]{display:none}
+
+
+/* A compact single-layer panel reduces WebKit composition costs. */
+#quest-tracker{width:192px;contain:paint;transform:translateZ(0)}
+#quest-tracker button{background:transparent;box-shadow:none;border:0;color:#fff5d6;border-radius:4px}
+#quest-tracker button:focus-visible{outline:2px solid #ffd58d}
+#quest-tracker .quest-track-row{height:48px;overflow:hidden}
+#quest-tracker .quest-track-row>div{position:relative;height:48px}
+#quest-tracker .quest-track-row button{height:48px;min-height:48px;padding:2px 34px 6px 3px;font-size:12px;line-height:1.1}
+#quest-tracker .quest-track-row small{position:absolute;right:2px;top:16px;color:#fff2bf;font-size:11px;pointer-events:none}
+#quest-tracker .quest-track-row progress{position:absolute;height:3px;bottom:2px;left:3px;width:calc(100% - 6px);pointer-events:none}
+@media(max-width:522px){
+  #quest-tracker{width:150px}
+  #quest-tracker .quest-head button{display:flex;flex-direction:column;gap:2px;padding:2px;font-size:11px;min-height:48px}
+}
+
+/* Keep notifications within an open panel's header, clear of its content. */
+aside header:has(:is(#toast,#quest-reward):not([hidden])){flex-wrap:wrap}
+aside header :is(#toast,#quest-reward){position:static;transform:none;flex:0 0 100%;width:100%;max-width:none;margin:0;box-sizing:border-box;line-height:1.2;border-radius:8px}

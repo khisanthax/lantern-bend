@@ -10,6 +10,10 @@ import { movement, controls, initialYaw, initialPitch } from "./controls"
 import { restriction, canReachGlass } from "./sim"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
+import {maximum,repairInfo,repairable,heavyKinds,alignment,openings,exteriorKinds,exteriorAlignment} from "./defense"
+import {quests,recommended,progress,completed,unlocked,toggleTrack,journalRevision} from "./journal"
+import "./journal.css"
+import {combatRules} from "./combat"
 import {extraHealth,deployable,weapon,gearSlot} from "./gear"
 import {kit,capacity,stations,level,upgrades,reason,stationFor,packs} from "./workshop"
 import materialGuide from "./workshop.private.json"
@@ -307,11 +311,14 @@ function use(id?: string) {
   cmd({ type: "use", id })
 }
 function events() {
+  if(questRewardWorld!==s){questRewardWorld=s;questRewards.length=0;questRewardUntil=0;questReward.hidden=true}
   for (const ev of g.events.splice(0)) {
     if (ev.text) {
+      const earned=/ · \+\d+ XP$/.test(ev.text)
+      if(earned){questRewards.push(ev.text);if(!view.reduced){journalTracker.classList.remove("quest-celebrate");requestAnimationFrame(()=>journalTracker.classList.add("quest-celebrate"))}}
       if (streaming && ev.text.includes("discovered") && ev.text.startsWith(stops[track]?.name ?? "—"))
         track = -1
-      say(ev.text)
+      if(!earned)say(ev.text)
       sound.effect(ev.text)
       if (
         ev.text.startsWith("Upstairs") ||
@@ -397,6 +404,15 @@ const fields: Record<string, string[]> = {
 }
 let pick = 1,
   track = -1
+function questRequirements(id:string){
+ const recipeId=({hand:"thread",weapon:"wood_sword",boil:"clean_water",cook:"meal",trap:"slow_mat"} as Record<string,string>)[id]
+ const r=recipeId?recipeFor(recipeId):undefined
+ const requiredTool=({bat:"Wooden bat",aim:"Slingshot · ∞ ammunition",timber:"Axe",water:"Cup or bucket",cover:"Slingshot or crossbow",kill:"Weapon",window:"Heavy furniture",door:"Heavy furniture",repair:"Wood or scrap"} as Record<string,string>)[id]
+ return (requiredTool?`<p>Bring ${requiredTool}</p>`:"")+(r?`<p>${friendly(r.station)} · ${Object.entries(r.inputs).map(([key,n])=>itemSourceCount(key,n)).join(" · ")}</p>`:"")
+}
+function itemSourceCount(key:string,n:number){return `${friendly(key)} ${s.p.bag[key]||0}/${n}`}
+let journalSelected=""
+let journalTab="Active"
 function open(name: string) {
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
@@ -424,6 +440,8 @@ function open(name: string) {
   }
   pad.reset()
   panel = name
+  journalTracker.hidden=true
+  if(name==="bag")g.learn("bag")
   aside.hidden = false
   keys.clear()
   renderPanel()
@@ -507,6 +525,14 @@ function renderPanel() {
   const heading = (title: string) =>
     "<header><h1>" + title + "</h1>" + square("close", "Close", "X") + "</header>"
   let html = ""
+  if(panel==="journal"){
+    const group=quests.filter(q=>journalTab==="Completed"?completed(s,q):journalTab==="Upcoming"?!completed(s,q)&&!unlocked(s,q):!completed(s,q)&&unlocked(s,q))
+    const selected=quests.find(q=>q.id===journalSelected)
+    html=heading("Survivor’s Journal")+`<p>${quests.filter(q=>completed(s,q)).length}/30 · ${s.p.xp.survivor||0}/775 XP</p><div class="journal-tabs">${["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")}</div>`
+    if(selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
+    let lastChapter=0
+    html+=group.map(q=>{const n=progress(s,q);const chapter=q.chapter!==lastChapter?`<h2 class="quest-chapter">${["Welcome Home","Know Your House","Gather Supplies","Learn to Craft","Fortify Your Home","Survive the Night"][q.chapter-1]}</h2>`:"";lastChapter=q.chapter;return chapter+`<div class="quest-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<span>${completed(s,q)?"✓ ":""}${q.title}<small>${q.location} · ${n.done}/${n.total} · ${q.reward} XP</small></span>${btn("jdetail-"+q.id,"Details")}</div>`}).join("")
+  }
   const itemIcon = (k: string) => picture(k, ico(supplyIcon(k)))
   const setting = (id: string, word: string, value: string, i?: Icon) =>
     row(value, btn(id, word + " · " + value, i, "", word))
@@ -733,10 +759,7 @@ function renderPanel() {
       (!id || tool(id) || ["meal", "clean_water", "chair", "table", "slow_mat"].includes(id)
         ? btn("craftMenu", "Craft", "Hammer")
         : "") +
-      ico("TreePine") +
-      (p.bag.wood || 0) +
-      "/1" +
-      btn("repair", "Repair", "Hammer") +
+      "" +
       "</div>"
   }
   if (panel === "storage") {
@@ -873,7 +896,19 @@ function doAction(key: string) {
     l = view.preview,
     parts = key.split("-"),
     field = parts[1] as keyof Look
+  if(key==="barricade"){
+ const i=get(s,s.carry)
+ if(i){const candidates=openings(s).sort((a,b)=>dist(a,p)-dist(b,p));const target=candidates.find(open=>dist(open,p)<4)|| (i.kind==="bookcase"?candidates.find(open=>open.kind==="window"):candidates[0]);if(target){const q=exteriorKinds.has(i.kind)?exteriorAlignment(i,target):alignment(i,target);ghost=q;rot=q.rot;if(dist(p,q)>3){const approach=target.kind==="window"?pos(target.x+2,target.z):pos(0,target.z-Math.sign(target.z)*2.5);cmd({type:"walk",to:approach})}say("Barricade · "+maximum(i.kind)+" HP · Tap Place")}}
+ return
+}
+  if(key==="journal"){journalTab=["Active","Upcoming","Completed"][s.p.xp.journal_tab||0]||"Active";journalSelected=quests[(s.p.xp.journal_selected||0)-1]?.id||"";open("journal");return}
+  if(key==="jcollapse"){s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true;return}
+  if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true;renderPanel();return}
+  if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true;open("journal")}return}
+  if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){toggleTrack(s,q);g.changed=true;renderPanel()}return}
+  if(parts[0]==="jlocate"){const q=quests.find(q=>q.id===parts[1]);if(q){if(q.location==="Forest"||q.location==="Yard"||q.location==="Outdoors"){pick=q.location==="Forest"?1:0;open("map")}else open("nearby")}return}
   if (parts[0] === "item") {
+    if(panel==="bag"&&s.p.bag[parts[1]])g.learn("inspect")
     chosen = parts[1]
     renderPanel()
     return
@@ -1088,7 +1123,7 @@ function doAction(key: string) {
       break
     case "run":
       running = !running
-      say(running ? "Tap to run!" : "Back to walking")
+      say(running ? "Running · 4.8 m/s while stamina lasts" : "Back to walking")
       break
     case "reduced":
       view.reduced = !view.reduced
@@ -1260,6 +1295,18 @@ deck.innerHTML =
   '<div id="stick" aria-label="Movement joystick"><i></i></div><div id="tools"></div>' +
   btn("swing", "Attack", "Swords", "attack")
 document.body.append(deck)
+const journalTracker=document.createElement("section")
+journalTracker.id="quest-tracker"
+journalTracker.setAttribute("aria-label","Quest tracker")
+document.body.append(journalTracker)
+const questReward=document.createElement("div")
+questReward.id="quest-reward";questReward.role="status";questReward.hidden=true;document.body.append(questReward)
+const questRewards:string[]=[]
+let questRewardUntil=0
+let questRewardWorld:State|undefined
+let journalMarkup=""
+let trackerWorld:State|undefined
+let trackerKey=""
 // Mobile browsers suppress compatibility clicks during multi-touch.
 $(".attack").onpointerdown = (e) => {
   if (e.button === 0 && !panel && !recovery) cmd({ type: "swing" })
@@ -1413,8 +1460,25 @@ let placementKey = "",
   placement = false
 let barKey = "",
   balances: [State, number, number] | undefined
+let balanceNotice: HTMLDivElement | undefined, balanceNoticeTimer: number | undefined
+const balanceDelta = [0, 0]
 const hudTemplates: string[] = []
 function update() {
+  const hideTracker=!!panel||!!recovery
+  if(journalTracker.hidden!==hideTracker)journalTracker.hidden=hideTracker
+  if(questRewardUntil<performance.now()&&questRewards.length){questReward.textContent=questRewards.shift()!;questReward.hidden=false;questRewardUntil=performance.now()+2300}else if(questRewardUntil<performance.now()&&!questReward.hidden)questReward.hidden=true
+  const panelHeader = panel && !aside.hidden ? aside.querySelector("header") : null
+  for (const notice of [toast, questReward]) {
+    const parent = panelHeader && !notice.hidden ? panelHeader : document.body
+    if (notice.parentElement !== parent) parent.append(notice)
+  }
+  const trackerSignature=[journalRevision(s),s.p.xp.quest_collapsed||0,!!s.wave,s.p.f,home(s.p),forestContains(s.p.x,s.p.z)].join(":")
+  if(!journalTracker.hidden&&(trackerWorld!==s||trackerKey!==trackerSignature)){
+    trackerWorld=s;trackerKey=trackerSignature
+    const list=s.p.xp.quest_collapsed?[]:recommended(s)
+    const markup=`<div class="quest-head">${btn("journal","Journal","Star")}${btn("jcollapse",s.p.xp.quest_collapsed?"Expand":"Collapse",s.p.xp.quest_collapsed?"Plus":"Minus")}</div>`+list.map(q=>{const n=progress(s,q);return `<div class="quest-track-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<div>${btn("jdetail-"+q.id,q.title,undefined,"",q.short)}<small>${n.done}/${n.total}</small><progress max="${n.total}" value="${n.done}"></progress></div></div>`}).join("")
+    if(markup!==journalMarkup){journalTracker.innerHTML=markup;journalMarkup=markup}
+  }
   const bag = s.p.bag,
     held = s.p.held ?? "bat"
   const smash = canReachGlass(s)
@@ -1426,19 +1490,34 @@ function update() {
    $("#tools").innerHTML=bar.map((k,i)=>{
     const n=bag[k]||0,digit=(i+1)%10
     const code=n&&["bat","axe","cup"].includes(k)?k:"quick-"+i
-    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n:"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(supplyIcon(k)))+'<b data-count="'+n+'"></b>':'<i data-count="＋"></i>'))
+    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n+(/sling|bow/.test(k)?" · ∞ shots":""):"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(supplyIcon(k)))+'<b data-count="'+(/sling|bow/.test(k)?"∞":n)+'"></b>':'<i data-count="＋"></i>'))
    }).join("")+(smash?btn("smash","Strike glass","Hammer"):"")
   }
-  if (balances?.[0] === s) {
+  if (balances?.[0] !== s) {
+    clearTimeout(balanceNoticeTimer)
+    balanceNotice?.remove()
+    balanceNotice = undefined
+    balanceDelta.fill(0)
+  } else {
     const delta = [s.p.gold - balances[1], s.house - balances[2]]
-      .map((n, i) => (n ? (i ? "House Gold " : "My Gold ") + (n > 0 ? "+" : "") + n : ""))
-      .filter(Boolean)
-    if (delta.length) {
-      const pop = document.createElement("div")
-      pop.className = "earn"
-      pop.textContent = delta.join(" · ")
-      document.body.append(pop)
-      setTimeout(() => pop.remove(), 2600)
+    if (delta.some(Boolean)) {
+      delta.forEach((n, i) => {
+        if (n) balanceDelta[i] = Math.sign(n) === Math.sign(balanceDelta[i]) ? balanceDelta[i] + n : n
+      })
+      if (!balanceNotice) {
+        balanceNotice = document.createElement("div")
+        balanceNotice.className = "earn"
+        document.body.append(balanceNotice)
+      }
+      balanceNotice.textContent = balanceDelta
+        .map((n, i) => (n ? (i ? "House Gold " : "My Gold ") + (n > 0 ? "+" : "") + n : ""))
+        .filter(Boolean).join(" · ")
+      clearTimeout(balanceNoticeTimer)
+      balanceNoticeTimer = window.setTimeout(() => {
+        balanceNotice?.remove()
+        balanceNotice = undefined
+        balanceDelta.fill(0)
+      }, 2600)
     }
   }
   balances = [s, s.p.gold, s.house]
@@ -1446,17 +1525,8 @@ function update() {
   const p = s.p,
     night = s.time >= day,
     next = s.day + ((3 - (s.day % 3)) % 3) + (night && s.day % 3 === 0 ? 3 : 0)
-  const damaged =
-    !p.f &&
-    ["window", "shelf", "front", "back"].find((id) => {
-      const i = get(s, id)
-      return (
-        !i.f &&
-        i.id !== s.carry &&
-        i.hp < (id === "window" ? 60 : id === "shelf" ? 120 : 100) &&
-        dist(p, i) < 2.7
-      )
-    })
+  const damaged = repairable(s)[0]
+  const repair = damaged ? repairInfo(s,damaged) : undefined
   const near = nearest(),
     hint = p.stair
       ? btn("ascend", "Up", "House") + btn("halt", "Stop", "X") + btn("descend", "Down", "Footprints")
@@ -1473,10 +1543,8 @@ function update() {
               btn("cancel", "Cancel")
             : damaged
               ? '<span class="making">' +
-                ico("TreePine") +
-                (bag.wood || 0) +
-                "/1</span>" +
-                btn("repair", "Repair", "Hammer")
+                (label[damaged.kind]||friendly(damaged.kind))+" "+damaged.hp+"/"+repair!.max+" HP · "+repair!.material+" "+repair!.owned+"/"+repair!.cost+(repair!.owned<repair!.cost&&repair!.owned?" · Partial +"+repair!.owned*100+" HP":"")+"</span>" +
+                (repair!.owned===0?btn("repair","Repair","Hammer").replace("<button ","<button disabled "):btn("repair","Repair","Hammer"))
               : tips && !p.dressed && !restriction(s)
                 ? ""
                 : near && dist(p, near) < range(near)
@@ -1611,7 +1679,7 @@ function update() {
     square("plus", "Zoom in", "Plus") +
     square("minus", "Zoom out", "Minus") +
     square("swap", "Switch art style", "Palette") +
-    square("run", running ? "Walk" : "Run", "Footprints") +
+    square("run", running ? "Walk" : "Run", "Footprints") + (running||g.isSprinting||g.sprintExhausted ? `<span class="run-status">${g.sprintExhausted?"Rest · No energy":g.isSprinting?"Running":"Run ready"}</span>` : "") +
     "</div>" +
     '<div class="slot">' +
     (slot !== "practice"
@@ -1627,7 +1695,9 @@ function update() {
       ? '<span class="making">⌂ ' + clock(p.dead) + "</span>"
       : p.stair || s.carry || s.craft || p.seat
         ? hint
-        : s.wave && p.f
+        : damaged
+          ? hint
+          : s.wave && p.f
           ? ""
           : s.wave && !p.f
             ? damaged
@@ -1644,8 +1714,8 @@ function update() {
       ? ""
       : s.carry && s.paused
         ? btn("carryOut", "Carry with me", "Footprints")
-        : get(s,s.carry)?.kind==="bookcase" && !p.f
-          ? btn("window", "Barricade", "Shield", "primary", "Barricade")
+        : (heavyKinds.has(get(s,s.carry)?.kind)||exteriorKinds.has(get(s,s.carry)?.kind)) && !p.f
+          ? btn("barricade", "Barricade", "Shield", "primary", "Barricade")
           : streaming && !p.f && dist(p, pos(0, 0)) > 32
             ? ""
             : btn("stairs", p.f ? "Downstairs" : "Upstairs", "House", s.carry ? "primary" : "")) +
@@ -1727,6 +1797,10 @@ function update() {
             '"></progress>',
         )
       }
+    if(!p.f)for(const i of s.items){
+      if(!maximum(i.kind)||i.kind==="door"||i.kind==="window"||i.id==="shelf"||i.f!==p.f||i.id===s.carry)continue
+      if(s.units.some(u=>u.focus===i.id&&u.hitAt)||i.hp<maximum(i.kind)&&dist(p,i)<3)tag(i,1.9,`${label[i.kind]||friendly(i.kind)} ${i.hp}/${maximum(i.kind)}<progress max="${maximum(i.kind)}" value="${i.hp}"></progress>`)
+    }
     if (!p.f && (damaged || s.wave || (slot === "practice" && s.day === 3) || get(s, "window").hp < 60)) {
       const gl = get(s, "window"),
         sh = get(s, "shelf")
@@ -1742,12 +1816,12 @@ function update() {
       )
       for (const id of ["front", "back"]) {
         const door = get(s, id)
-        if (s.wave || door.hp < 100)
+        if (s.wave || door.hp < maximum(door.kind))
           tag(
             door,
             2.5,
             (door.hp ? "Door " + door.hp : "Broken") +
-              '<progress max="100" value="' +
+              '<progress max="'+maximum(door.kind)+'" value="' +
               door.hp +
               '"></progress>',
           )
@@ -1829,6 +1903,7 @@ function frame(t: number) {
   if (s.p.stair) ghost = null
   view.ghost = ghost
   view.rot = rot
+  view.showShot(s,g.shot)
   view.draw(s, dt, t)
   placeName(view, !!s.p.dead)
   if (!readout.hidden) {

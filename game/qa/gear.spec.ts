@@ -45,14 +45,14 @@ for(const r of available)test("output interaction "+r.output,()=>{
  }else{
  Object.assign(p,{hp:25,food:10,energy:10,water:10})
  if(k==="mallet"||k==="repair_kit"){
- Object.assign(p,{x:0,z:5.5,f:0});get(s,"back").hp=30;p.bag.wood=2
+ Object.assign(p,{x:0,z:5.5,f:0});get(s,"back").hp=30;p.bag.wood=3
  }
  if(k==="antidote")kit(s).buffs.upset=500
  g.command({type:"gear",key:k})
  if(weapon(k))assert.equal(kit(s).weapon,k)
  else if(gearSlot(k))assert.equal(kit(s).wear[gearSlot(k)],k)
  else if(packs[k])assert.equal(capacity(s),packs[k])
- else if(k==="repair_kit"||k==="mallet")assert.equal(get(s,"back").hp,100)
+ else if(k==="repair_kit"||k==="mallet")assert.equal(get(s,"back").hp,250)
  else{
  assert.equal(p.bag[k],0)
  assert.ok(p.hp>25||p.energy>10||p.food>10||p.water>10||Object.keys(kit(s).buffs).length||k==="antidote"&&!kit(s).buffs.upset)

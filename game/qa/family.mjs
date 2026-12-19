@@ -153,9 +153,8 @@ try {
   await p.evaluate(() => lb.save())
   await p.reload()
   await wait(() => window.lb?.g.s.items.find((i) => i.id === "window").hp === 0)
-  await tap("bag")
   await tap("repair")
-  await wait(() => lb.g.s.items.find((i) => i.id === "window").hp === 30)
+  await wait(() => lb.g.s.items.find((i) => i.id === "window").hp === 60)
   await context.setOffline(true)
   await tap("bat")
   await wait(() => lb.view.actionTool?.name === "bat")
@@ -175,11 +174,19 @@ try {
   await snap("alert")
   await warp(0, 0, 5)
   await sweep("defense")
-  await wait(() => lb.g.s.items.find((i) => i.id === "back").hp < 100)
+  await wait(() => lb.g.s.items.find((i) => i.id === "back").hp < 250)
   await snap("pounding")
   await p.evaluate(() => {
     const { g } = lb
-    for (let i = 0; i < 2300 && g.s.items.find((i) => i.id === "back").hp; i++) g.tick()
+    // Preserve the real observed damage above. Set a heavily worn panel for
+    // this destruction-animation fixture so the stronger door need not fail
+    // during every ordinary wave or competing encounter.
+    const door=g.s.items.find(i=>i.id==="back")
+    door.hp=Math.min(door.hp,8)
+    const attacker=g.s.units.find(u=>u.wave&&u.lane==="back"&&Number(u.id.split("-")[1])%3!==0)
+    if(!attacker)throw Error("Expected a rear-door attacker")
+    Object.assign(attacker,{x:0,z:8.3,path:[],hitAt:0,focus:""})
+    for (let i = 0; i < 200 && g.s.wave && door.hp; i++) g.tick()
   })
   await wait(() => !lb.view.items.get("back")?.getObjectByName("leaf"))
   assert.equal(await p.evaluate(() => lb.g.s.items.find((i) => i.id === "back").hp), 0)
@@ -211,7 +218,7 @@ try {
       lb.g.s.items.find((i) => i.id === "window").hp,
       lb.g.s.p.bag.wood,
     ]),
-    [63, 30, 4],
+    [63, 60, 4],
   )
   await wait(() => document.querySelector(".slot button")?.getAttribute("aria-label")==="Resume Night 3")
   assert.deepEqual(errors, [])
