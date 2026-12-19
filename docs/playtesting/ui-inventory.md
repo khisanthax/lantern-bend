@@ -18,3 +18,7 @@
 | Shops, trading, professions, multiplayer, quest log and standalone skill or loot screens | No such interactive panels in this revision. Resources and skill gain remain in existing simulation. | Apply the permanent standard when introduced. |
 
 No new gameplay systems or irreversible shortcuts. Ordinary travel remains immediate after explicit selection. Craft cancellation returns reserved materials. Existing operating system confirmations retain system-localized controls.
+
+### Crafting v2 candidate
+
+Verify **Bag** capacity, item actions and ten shortcut links. Test all keys, touch and mouse. Confirm narrow screens show two rows of five. In each physical station check the level, requirements, missing quantities, unlocks, movement, its single upgrade action and maximum state. Inspect hand recipes separately. Check [the acceptance matrix](crafting-v2.md).

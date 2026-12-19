@@ -11,3 +11,5 @@ The package supplies 276 road tiles, the town index, the overview image and the 
 5. Record the exact tree, input digest, toolchain and paired assets privately. Repeat on a fresh checkout after integration. A source change alone does not authorize deployment. Read [release gates](DEVELOPMENT-AND-QA-STANDARDS.md) before any activation.
 
 For recovery keep the previous verified version with corresponding assets, operator receipts and immutable input package. Recheck each target and rollback through the approved operator only. Protect current sessions, ownership and newer saves. Never use a historical shared gate. Do not mark a candidate stable until the exact revision, release, data protection and acceptance evidence agree.
+
+For the crafting branch, also run `node tools/prepare-crafting.mjs "<verified extracted v2 directory>"` before testing or building. The tool pins the four runtime inputs and verifies the original recipes. Keep the generated private JSON and the supplied archive outside Git.

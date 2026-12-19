@@ -1,4 +1,4 @@
-import { readWorld, packWorld } from "./townSave"
+import { readWorld, packWorld, snapshot } from "./townSave"
 import { trial } from "./district"
 import { type SaveStore, type Slot, type State } from "./sim"
 import { player, prefix } from "./player"
@@ -52,10 +52,11 @@ export const store: SaveStore = {
       const table = db.transaction("worlds").objectStore("worlds")
       const key = prefix + slot + (previous ? ":backup" : "")
       const req = table.get(key),
-        extra = table.get(key + ":town")
-      extra.onsuccess = () => {
+        extra = table.get(key + ":town"),side=table.get(key+":workshop")
+      const alternate=table.get(prefix+slot+(previous?"":":backup")+":workshop")
+      alternate.onsuccess = () => {
         try {
-          resolve(req.result === undefined ? undefined : readWorld(req.result, slot, extra.result))
+          resolve(req.result === undefined ? undefined : readWorld(req.result, slot, extra.result,side.result,alternate.result))
         } catch (e) {
           reject(e)
         }
@@ -67,26 +68,31 @@ export const store: SaveStore = {
   async save(state: State) {
     const value = packWorld(state),
       key = prefix + value.slot
+    const [hi,lo]=crypto.getRandomValues(new Uint32Array(2))
+    const stamp=(hi&0xfffff)*4294967296+lo||1
+    if(value.townV1.work)value.townV1.p.xp.workshop_stamp=stamp
     const db = await open
     return new Promise<void>((resolve, reject) => {
       const tx = db.transaction("worlds", "readwrite"),
         table = tx.objectStore("worlds"),
         old = table.get(key),
         extra = table.get(key + ":town"),
-        archive = table.get(key + ":pre-town-v1"),
+        side=table.get(key+":workshop"),archive = table.get(key + ":pre-town-v1"),
         previous = table.get(key + ":backup")
       previous.onsuccess = () => {
         if (old.result) {
           if (!archive.result && !old.result.townV1)
             table.put({ current: old.result, previous: previous.result }, key + ":pre-town-v1")
           try {
-            const prior = readWorld(old.result, value.slot, extra.result)
+            const prior = readWorld(old.result, value.slot, extra.result,side.result)
             table.put(old.result, key + ":backup")
+            if(side.result)table.put(side.result,key+":backup:workshop")
             table.put(prior, key + ":backup:town")
           } catch {
             /* keep the last known-good backup */
           }
         }
+        if(value.townV1.work)table.put(snapshot(value.townV1,stamp,value.crowd),key+":workshop")
         table.put(value.townV1, key + ":town")
         table.put(value, key)
       }

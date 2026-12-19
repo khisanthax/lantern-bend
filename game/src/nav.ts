@@ -45,7 +45,7 @@ function hasDestination(f: Floor, end: Point, boxes: Box[], range: number) {
 }
 
 // Half-meter A* with checked diagonals. Targets may be solid, so approach to interaction range.
-export function route(f: Floor, start: Point, end: Point, boxes: Box[], range = 0.32): Point[] | null {
+export function route(f: Floor, start: Point, end: Point, boxes: Box[], range = 0.32, budget=15000): Point[] | null {
   if (dist(start, end) <= range) return []
   if (!hasDestination(f, end, boxes, range)) return null
   // The first edge can move 0.75 m per axis, later edges at most 0.5 m.
@@ -89,7 +89,7 @@ export function route(f: Floor, start: Point, end: Point, boxes: Box[], range = 
     z = Math.round(start.z * 2) / 2
   for (let i = -0.5; i <= 0.5; i += 0.5)
     for (let j = -0.5; j <= 0.5; j += 0.5) test(x + i, z + j, dist(start, pos(x + i, z + j)))
-  while (queue.length && seen.size < 15000) {
+  while (queue.length && seen.size < budget) {
     const p = queue.pop()!
     if (dist(p, end) <= range) {
       const path: Point[] = []

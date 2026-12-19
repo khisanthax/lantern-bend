@@ -27,6 +27,14 @@ test("buffer quality ignores isolated stalls, steps down under load and recovers
   assert.equal(play(60, 12), 1)
   assert.equal(q.scale, 1)
 })
+test("dense touch startup recovers full resolution only after sustained headroom", () => {
+  const q = new FrameQuality(1)
+  assert.equal(q.scale, 0.87)
+  for (let i = 0; i < 240; i++) q.sample(1 / 60)
+  assert.equal(q.scale, 0.87)
+  for (let i = 0; i < 180; i++) q.sample(1 / 60)
+  assert.equal(q.scale, 1)
+})
 test("frame readout measures the real clock and excludes suspension", () => {
   const meter = new FrameReadout()
   meter.sample(10)

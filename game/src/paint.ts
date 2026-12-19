@@ -93,6 +93,7 @@ export const lighting = {
   reveal: { value: 1 },
   siege: { value: 0 },
   evening: { value: 0 },
+  lampStrength: {value:1},
   bulb: { value: new THREE.Vector3() },
   sight: { value: new THREE.Vector2(1, 1) },
   eye: { value: new THREE.Vector3() },
@@ -146,7 +147,7 @@ export function painted(soft: boolean) {
       `
     uniform sampler2D paper,maple,birch,needle,asphalt;
     uniform float reveal,evening,siege;
-    uniform vec3 bulb,eye;
+    uniform float lampStrength; uniform vec3 bulb,eye;
     uniform vec2 sight;
     float pool(vec3 d){return 1./(1.+dot(d,d)*1.4);}
     float pane(vec2 p){
@@ -285,7 +286,7 @@ export function painted(soft: boolean) {
         float z=room.z+4.44;
         float sun=loft>.5?pane(vec2(x+6.,z))+pane(vec2(x-1.21,z))+pane(vec2(x-6.,z)):pane(vec2(x+5.,z))+pane(vec2(x-4.,z));
         outgoingLight+=diffuseColor.rgb*vec3(1.65,1.04,.64)*sun*ground*(1.-evening);
-        float glow=pool(room-bulb)+pool(room-vec3(1.4,3.6,-3.4))+.72*pool(room-vec3(-9.1,1.35,.52));
+        float glow=lampStrength*pool((room-bulb)/sqrt(lampStrength))+pool(room-vec3(1.4,3.6,-3.4))+.72*pool(room-vec3(-9.1,1.35,.52));
         float stairs=length(vec2(room.x-1.5,room.y-(.5-room.z)*.8));
         if(room.z>=-3.6 && room.z<.59)glow+=.42*(1.-smoothstep(.48,1.24,stairs));
         outgoingLight+=vec3(.032,.096,.155)*pool(room-vec3(-9.85,1.6,3.53))*evening;

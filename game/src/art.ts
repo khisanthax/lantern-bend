@@ -338,7 +338,7 @@ export class Art {
     return m
   }
 }
-export function avatar(style: Style, l: Look, sit = false, monster = false) {
+export function avatar(style: Style, l: Look, sit = false, monster = false,gear:Record<string,string>={}) {
   const a = new Art(style),
     b = a.round,
     head = a.soft ? a.orb : b
@@ -499,6 +499,18 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
     a.orb("#884225", 0, 1.668, 0, 0.83, 0.28, 0.73)
     b("#679452", 0, 1.88, 0, 0.105, 0.2, 0.11)
   }
+  const metal="#92adbd"
+  if(gear.body)b(gear.body==="camouflage_coat"?"#688159":gear.body==="cloth_vest"?teal:metal,0,.85,0,.63,.46,.46)
+  if(gear.head)b(gear.head==="hat"?oak:metal,0,1.67,0,.88,.24,.79)
+  if(gear.neck)b("#d84444",0,1.1,0,.69,.14,.54)
+  if(gear.pack)b("#92552f",0,.88,-.28,.53,gear.pack==="large_pack"?.68:.45,.26)
+  if(gear.belt)b(dark,0,.68,0,.66,.12,.49)
+  if(gear.arms)b(gear.arms==="wood_shield"?oak:metal,-.49,.8,.25,.49,.64,.12)
+  for(const sign of [-1,1]){
+   if(gear.hands)b(metal,sign*.42,.61,.07,.22,.2,.22)
+   if(gear.legs)b(gear.legs==="cloth_pants"?teal:oak,sign*.16,.51,0,.29,.25,.32)
+   if(gear.feet&&!sit)b(gear.feet==="runner_boots"?gold:oak,sign*.16,.11,.08,.29,.17,.4)
+  }
   const body = a.mesh(true)
   body.add(...joints)
   body.userData.joints = joints
@@ -568,10 +580,17 @@ export function climbPose(body: THREE.Mesh, phase: number, facing: number, held:
 export function tool(style: Style, held: string) {
   const a = new Art(style)
   a.round("#814228", 0, -0.38, 0.245, 0.085, 0.09, 0.68)
-  if (held === "cup") {
+  if (held === "cup"||held==="bucket") {
     a.disc("#8ee1da", 0, -0.32, 0.36, 0.16, 0.31)
     a.disc("#2f5664", 0, -0.159, 0.36, 0.135, 0.015)
-  } else if (held === "axe") {
+  }else if(/sword|spear/.test(held)){
+ const metal=held.startsWith("wood")?"#daae74":held.startsWith("steel")?"#d6f4fc":"#96aabe"
+ a.box(metal,0,-.38,.83,.08,.12,held.includes("spear")?1.52:.88)
+ a.round("#ebb340",0,-.38,.39,.14,.48,.07)
+ }else if(/bow|sling/.test(held)){
+ a.round("#754626",0,-.38,.55,.72,.1,.08)
+ a.box("#f2d599",0,-.38,.23,.7,.02,.02)
+ }else if (held.endsWith("axe")||held.endsWith("pick")) {
     a.round("#798999", 0, -0.37, 0.574, 0.14, 0.352, 0.21)
     a.box("#dfede8", 0, -0.553, 0.574, 0.145, 0.05, 0.244)
   } else {
@@ -701,7 +720,7 @@ export function model(i: Item, style: Style, day: number) {
     case "bookcase":
     case "cupboard":
     case "wardrobe":
-    case "chest": {
+    case "storage_wall":case "crate":case "large_crate":case "repair_post":case "chest": {
       const h = i.kind === "chest" ? 0.86 : 2.1,
         books = i.kind === "bookcase",
         wid = i.w,
@@ -747,7 +766,7 @@ export function model(i: Item, style: Style, day: number) {
       }
       break
     }
-    case "lamp":
+    case "reading_lamp":case "light_beacon":case "candle":case "lamp":
       r(w, 0, 0.32, 0, 0.67, 0.63, 0.67)
       r(maple, 0, 0.37, 0.344, 0.52, 0.34, 0.074)
       a.orb(gold, 0, 0.391, 0.394, 0.09)
@@ -755,12 +774,61 @@ export function model(i: Item, style: Style, day: number) {
       a.lantern(0, 0.68, 0)
       break
     case "desk":
-    case "table":
+    case "long_table":case "table":
+    case "forge":
+    case "engineering_table":
+    case "sewing_table":
+    case "apothecary_table":
     case "workbench":
     case "sink":
     case "stove":
       leg(i.w * 0.415, i.d * 0.38, 0.818)
       r(maple, 0, 0.85, 0, i.w, 0.128, i.d)
+      if(i.kind==="forge"){
+ r("#434454",0,1.1,0,1,.38,.7);b("#ff9748",0,1.31,0,.66,.06,.44)
+ for(const x of [-.46,.46])b("#793e36",x,1.4,0,.18,.38,.68)
+ }else if(i.kind==="apothecary_table"){
+ for(let j=0;j<4;j++){a.orb(colors[j],j*.29-.47,1.11,0,.24);b(cream,j*.29-.47,1.28,0,.09,.15,.09)}
+ }else if(i.kind==="sewing_table"){
+ for(let j=0;j<4;j++)r(colors[j],0,.97+j*.09,0,.72,.09,.51)
+ b(dark,-.48,1.2,0,.12,.6,.15)
+ }else if(i.kind==="engineering_table"){
+ b(dark,0,1.24,-.37,1.24,.71,.12)
+ for(const x of [-.42,0,.42])a.disc("#d79f42",x,.99,0,.32,.16)
+ }
+ if(i.charges>0){
+ const metal="#495361",copper="#c87d39"
+ const rack=()=>{for(const x of [-.56,.56])b(oak,x,1.36,-.46,.085,.97,.1);b(maple,0,1.75,-.46,1.27,.085,.18)}
+ if(i.kind==="workbench"){
+ rack()
+ for(let j=0;j<4;j++){
+ const x=j*.27-.42
+ b(maple,x,1.53,-.36,.06,.48,.06);r(metal,x,1.64,-.32,.19,.11,.08)
+ }
+ if(i.charges>1){
+ for(const z of [.45,.68])r(metal,.27,1.01,z,.47,.23,.09)
+ b(gold,.27,.93,.71,.07,.08,.49);b(cream,.27,.94,.91,.43,.048,.045)
+ }
+ }else if(i.kind==="stove"){
+ rack()
+ for(let j=0;j<5;j++){const x=j*.22-.45;r(colors[j],x,1.89,-.46,.15,.21,.14);b(oak,x,2,-.46,.15,.06,.14)}
+ if(i.charges>1)for(const x of [-.33,.33]){
+ b(metal,x,1.55,-.34,.05,.39,.09);a.orb(copper,x,1.3,-.34,.38)
+ }
+ }else if(i.kind==="forge"){
+ r(metal,-.26,1.12,.47,.32,.34,.21);b("#8292a2",-.26,1.31,.47,.65,.1,.25)
+ if(i.charges>1){for(let j=0;j<5;j++)r(j%2?dark:copper,.57,1.63+j*.08,.02,.39,.09,.52);b(oak,.57,2.04,.32,.09,.08,.39)}
+ }else if(i.kind==="sewing_table"){
+ a.orb(oak,-.37,1.42,.29,.54);a.orb(cream,-.37,1.42,.37,.42);a.orb(dark,-.37,1.42,.5,.1)
+ if(i.charges>1){rack();for(let j=0;j<5;j++)r(colors[j],j*.23-.46,1.4,-.36,.2,.67,.14)}
+ }else if(i.kind==="engineering_table"){
+ for(let j=0;j<3;j++){const x=j*.4-.4;a.orb(copper,x,1.27,-.25,.38);a.orb(metal,x,1.27,-.13,.17)}
+ if(i.charges>1){for(const x of [-.3,.3])b(metal,x,1.42,.33,.09,.99,.1);b(gold,0,1.82,.33,.85,.13,.31);r(metal,0,1.59,.33,.38,.43,.22)}
+ }else if(i.kind==="apothecary_table"){
+ a.disc("#b4abad",-.37,1.04,.35,.43,.25);b(cream,-.36,1.28,.35,.1,.41,.09)
+ if(i.charges>1){a.orb(copper,.41,1.25,.25,.49);b(copper,.41,1.57,.25,.12,.48,.1);b(gold,.21,1.81,.25,.51,.07,.08);b(gold,0,1.61,.25,.07,.41,.08)}
+ }
+ }
       if (i.kind === "desk") {
         for (let j = 0; j < 3; j++)
           b(colors[6 - j], 0.347, 0.935 + j * 0.055, 0.095, 0.308, 0.049, 0.289, 0, 0.15 * j)
@@ -802,6 +870,10 @@ export function model(i: Item, style: Style, day: number) {
       r("#3f958b", 0, 0.86, -0.39, 3, 0.9, 0.26)
       for (const t of [-1, 1]) r(cream, t, 1, 0, 0.51, 0.567, 0.21)
       break
+    case "armchair":
+    r(teal,0,.43,0,1.15,.68,1.12);r(teal,0,.88,-.48,1.18,.86,.24)
+    for(const sign of [-1,1])r(cream,.51*sign,.65,0,.2,.32,1)
+    break
     case "seat": {
       const c = ["#ac76c5", "#edaf43", "#548fc9", "#d85f59"][Number(i.id.at(-1))] || teal
       a.surface = finish.weave
@@ -1044,6 +1116,39 @@ export function model(i: Item, style: Style, day: number) {
       for (let k = -2; k <= 2; k++) b(gold, 0, 0.12, k * 0.37, 1.9, 0.038, 0.105)
       break
     default:
+      if(/shutter|drapes|curtains|bars|grille|iron_door|steel_gate/.test(i.kind)){
+ const cloth=/curtains|drapes/.test(i.kind)
+ for(let j=-3;j<=3;j++)b(cloth?teal:"#646c77",j*.24,.9,0,cloth?.25:.14,1.8,.15)
+ for(const h of [.23,1.5])b(gold,0,h,.1,1.76,.09,.07)
+ break
+ }
+ if(i.kind==="bouquet"){a.plant(0,0,0);break}
+ if(i.kind==="water_filter"){a.disc("#698084",0,.5,0,.55,1);a.disc("#7bcfd9",0,1,0,.48,.08);break}
+ if(/quilt|blanket|cushion|pennant/.test(i.kind)){r(teal,0,.12,0,1,.21,1);for(const d of [-.32,0,.32])b(gold,d,.23,0,.07,.04,.96);break}
+ if(i.kind==="folding_ladder"){for(const x of [-.34,.34])b(oak,x,1,0,.09,2,.14);for(let j=1;j<7;j++)b(maple,0,j*.28,0,.76,.1,.11);break}
+ if(i.kind.startsWith("supply_")){
+ const k=i.kind.slice(7)
+ const tint:Record<string,string>={wood:"#c88950",fiber:"#b4ca5b",stone:"#a4aaba",resin:"#ea9120",berry:"#a33e71",raw_water:"#56cde2",scrap:"#bd775d",flower:"#ffcbee",herb:"#75c57f",apple:"#d24939",tomato:"#ec653d",potato:"#d5954d",flour:"#efd7ac",sugar:"#fffaed",nuts:"#8b4b2b",hide:"#b36543",iron:"#778591",coal:"#373441"}
+ const c=tint[k]
+ if(/flower|fiber|herb/.test(k)){
+ for(let j=-1;j<=1;j++){b("#529569",.21*j,.25,0,.09,.54,.08,0,0,-j*.23);a.orb(c,.23*j,.58,0,.22)}
+ }else{
+ if(!/stone|wood|coal/.test(k)){r(oak,0,.15,0,.78,.32,.58);b(maple,0,.22,.29,.72,.06,.03)}
+ for(let j=-1;j<=1;j++)if(/wood|iron|scrap/.test(k))r(c,.14*j,.34,.13*j,.61,.14,.13,0,.45*j)
+ else a.orb(c,.21*j,.4-.08*Math.abs(j),.1*j,.27)
+ }
+ break
+ }
+      if(i.id.startsWith("made_")){
+ const spikes=/spike|crusher|clamp|snare|net/.test(i.kind)
+ const color=spikes?"#be663d":/ice|frost|mat/.test(i.kind)?"#4dbcc5":"#c18b39"
+ r(dark,0,.085,0,1.08,.17,1.08)
+ for(const x of [-.38,0,.38])r(i.charges?color:"#666974",x,.2,0,.31,.09,.95)
+ if(spikes)for(const x of [-.3,0,.3])for(const z of [-.22,.22])a.disc(cream,x,.36,z,.1,.29)
+ if(/dart|bolt|turret/.test(i.kind)){a.disc(dark,0,.42,0,.45,.35);r(cream,0,.6,.22,.21,.21,.84)}
+ if(/alarm|lure|bell|decoy|noise/.test(i.kind)){b(oak,0,.66,0,.09,.93,.09);a.orb(gold,0,1.15,0,.47)}
+ break
+ }
       r("#de6991", 0, 0.6, 0, 0.75, 1.1, 0.75)
       a.star(cream, 0, 0.6, 0.4, 0.4)
   }

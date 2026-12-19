@@ -7,15 +7,25 @@ try {
   const client = await p.context().newCDPSession(p)
   await client.send("Performance.enable")
   await p.addInitScript(() => (localStorage.lbSlot = "practice"))
-  await p.goto("http://127.0.0.1:5177/")
+  await p.goto("http://127.0.0.1:" + (Number(process.env.LB_QA_PORT) || 5177) + "/")
   await p.waitForFunction(() => window.lb?.view.items.size)
   await p.evaluate(() => {
     const { g } = lb
     Object.assign(g.s.p, { x: -7, z: 3, f: 0 })
     g.command({ type: "dusk" })
   })
+  // Compare the same rendered scene. Cold swaps while the camera crosses floors
+  // and the first attack enters view upload new geometry even without a style change.
+  await p.waitForFunction(
+    () =>
+      lb.g.s.tick >= 72 &&
+      lb.g.s.wave > 0 &&
+      lb.g.s.units.length === 6 &&
+      Math.abs(lb.view.at.x + 7) < 0.001 &&
+      Math.abs(lb.view.at.z - 3) < 0.001,
+  )
   let expected
-  for (let batch = 0; batch < 6; batch++) {
+  for (let batch = 0; batch < 20; batch++) {
     await p.evaluate(async () => {
       const { view, g } = lb
       for (let j = 0; j < 6; j++) {

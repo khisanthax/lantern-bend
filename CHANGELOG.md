@@ -87,3 +87,9 @@ Added town roads, a tracking map, discovered destinations, safe travel, renewabl
 - Verified both database targets with an isolated operator profile and rejected credentials spanning multiple accounts.
 
 No game version has been released.
+
+### Unreleased · crafting v2
+
+- Added hand and station recipes, individual station improvements, renewable supplies, ten linked shortcuts and backpack tiers.
+- Added wandering groups, sound investigation, bounded pursuit and grouped defenses. Protected possessions through respawn.
+- Added adaptive dense touch startup, camera-aware entry checks and backward-compatible save views. See [verification scope](docs/playtesting/crafting-v2.md).

@@ -79,6 +79,23 @@ export class View {
   zoom = gameplaySpan
   span = this.zoom
   focus: Point | null = null
+
+  // Include both the currently rendered footprint and the landing camera after
+  // travel. Expand by the silhouette, zoom easing and a one-step movement margin.
+  entryVisible(q:Point,player:Point){
+    const aspect = innerWidth/innerHeight
+    const wide=this.zoom>50
+    const yaw=wide||this.preview?initialYaw:this.yaw
+    const pitch=wide||this.preview?initialPitch:this.pitch
+    const span=Math.max(this.span,this.zoom*Math.max(1,(wide?1.39:.79)/aspect))
+    const sin=Math.sin(yaw),cos=Math.cos(yaw)
+    const covers=(center:Point)=>{
+      const x=q.x-center.x,z=q.z-center.z
+      return Math.abs(x*cos-z*sin)<span*.5*aspect+1.4 &&
+        Math.abs((x*sin+z*cos)*Math.sin(pitch))<span*.5+2+this.height
+    }
+    return covers(this.at)||covers(player)||!!this.focus&&covers(this.focus)
+  }
   reduced = false
   init = true
   driver = ""
@@ -158,7 +175,8 @@ export class View {
   private deskLamp: THREE.PointLight
   private rim = new THREE.PointLight(0xffdfa2, 1.68, 3.2)
   private software = false
-  readonly quality = new FrameQuality()
+  // Limit the cold-start buffer on dense touch displays. Four fast windows restore full detail.
+  readonly quality = new FrameQuality((navigator.maxTouchPoints>0 || matchMedia("(pointer: coarse)").matches) && devicePixelRatio>=1.5 && innerWidth*innerHeight*devicePixelRatio**2>1650000?1:0)
   resize() {
     // High-density tablets can otherwise allocate several million shaded pixels per frame.
     const pixels = Math.max(1, innerWidth * innerHeight)
@@ -166,7 +184,7 @@ export class View {
     this.economical = economical
     document.body.classList.toggle("economical", economical)
     const budget = [
-      this.software ? 400000 : this.quality.scale < 0.9 ? 680000 : 1650000,
+      this.quality.scale<.8?360000:this.software?400000:this.quality.scale<.9?680000:1650000,
       400000,
       850000,
       1650000,
@@ -346,11 +364,15 @@ export class View {
       .set(story ? "#d4deff" : "#fff1dc")
       .lerp(new THREE.Color(story ? "#8ca4dd" : "#a6b4fc"), warm)
     this.sun.color.set(story ? "#ffeae0" : "#ffe0bb").lerp(new THREE.Color("#ffbf91"), warm)
-    const lamp = get(s, "lamp")
+    const lamp = s.items.filter(i=>i.on&&i.f===f&&s.carry!==i.id&&["lamp","reading_lamp","light_beacon","candle"].includes(i.kind)).sort((a,b)=>dist(a,p)-dist(b,p))[0]||get(s,"lamp")
+    const brightness=lamp.kind==="reading_lamp"?[1.3,1.8,.65][lamp.charges%3]:lamp.kind==="candle"?.55:lamp.kind==="light_beacon"?2:1
+    lighting.lampStrength.value=brightness
+    this.light.intensity=8*brightness
+    this.light.distance=5*Math.sqrt(brightness)
     this.light.position.set(lamp.x, lamp.f * rise + 1.43, lamp.z)
-    this.light.visible = lamp.on && lamp.f === f && s.carry !== "lamp"
+    this.light.visible = lamp.on && lamp.f === f && s.carry !== lamp.id
     this.rim.position.set(p.x + 1.12, this.height + 1.76, p.z + 1.05)
-    this.rim.intensity = 1.48 + warm * 3.45
+    this.rim.intensity = 1.48 + warm * 3.45+((s.work?.buffs.night_tonic||0)>s.tick?3:0)
     const desk = get(s, "desk"),
       angle = (desk.rot * Math.PI) / 2
     this.deskLamp.position.set(
@@ -382,12 +404,12 @@ export class View {
     this.sun.castShadow =
       !this.house.visible && !this.software && (this.mode === 3 || (this.mode === 0 && !this.economical))
     const look = this.preview || p.look,
-      key = JSON.stringify(look) + !!seat
+      key = JSON.stringify(look) + !!seat+(this.preview?"":JSON.stringify([s.work?.wear,s.work?.pack]))
     if (key !== this.key) {
       this.key = key
       dispose(this.hero)
       this.actionTool = null
-      this.hero = avatar(this.style, look, !!seat)
+      this.hero = avatar(this.style, look, !!seat,false,this.preview?{}:{...s.work?.wear,pack:s.work?.pack||""})
       this.hero.userData.id = "hero"
       this.scene.add(this.hero)
     }
@@ -417,7 +439,7 @@ export class View {
     } else if (s.carry && !s.paused) {
       for (const i of [1, 3]) this.hero.userData.joints[i].rotation.x = -1.25
     }
-    const held = p.held ?? "bat",
+    const held = s.work?.weapon||p.held||"bat",
       display = !seat && !this.preview && !p.dead && !s.carry && !!p.bag[held]
     if (this.actionTool && (!display || this.actionTool.name !== held)) {
       dispose(this.actionTool)
@@ -472,7 +494,7 @@ export class View {
       )
         continue
       this.present.add(i.id)
-      const outside = outsideKinds.has(i.kind)
+      const outside = outsideKinds.has(i.kind)||i.kind.startsWith("supply_")
       if (i.kind === "locked") continue
       let m = this.items.get(i.id)
       const dx = i.x - this.at.x,
@@ -530,7 +552,7 @@ export class View {
         for (const o of m.children) o.visible = i.kind !== "window" || lighting.siege.value < 0.18
       }
       const y = i.kind === "stairs" ? 0 : i.f * rise
-      m.position.set(i.x, y, i.z)
+      m.position.set(i.x, y+(i.charges&&["pennant","bouquet"].includes(i.kind)?1.6:0), i.z)
       if (impact) {
         const age = t - impact.at
         if (age < 300 && !this.reduced) m.position.x += 0.095 * Math.sin(age * 0.066) * (1 - age / 300)
