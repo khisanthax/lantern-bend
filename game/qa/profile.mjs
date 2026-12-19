@@ -98,7 +98,8 @@ try {
         g.command({ type: "dusk" })
         for (let i = 0; i < 210; i++) tick()
         if (!g.s.wave || g.s.units.length !== 6) throw Error("Expected six walkers")
-        if (g.s.tick !== 240) throw Error("Wrong comparison tick")
+        // Physical approach and descent take 99 ticks from the bedroom. Combat is still sampled after 210.
+        if (g.s.tick !== 309) throw Error("Wrong comparison tick")
         frames.push(await sample("wave"))
         for (let i = 0; i < 8; i++) {
           const start = performance.now()

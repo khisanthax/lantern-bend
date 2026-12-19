@@ -33,7 +33,12 @@ export const pos = (x: number, z: number) => ({ x, z })
 export type Point = ReturnType<typeof pos>
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const spawn = pos(-4, -1.25)
-export const landing = [pos(1.5, 0.75), pos(-0.75, -1.5)]
+export const rise = 3.2,
+  treads = 14,
+  run = 4
+export const landing = [pos(1.5, 0.75), pos(1.5, -3.5)]
+export const flight = (progress: number) =>
+  pos(landing[0].x, landing[0].z - progress * (landing[0].z - landing[1].z))
 export const socket = pos(-9.5, 3.5)
 export const target = pos(-10, 3.5)
 export const door = pos(0, 7)

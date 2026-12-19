@@ -90,7 +90,9 @@ test("every waypoint and rejection matches the original search across floors and
   assert(!valid(1, to, occupied))
   assert.equal(walk(1, spawn, to, occupied), null)
   assert(walk(1, spawn, to, occupied, range(get(g.s, "bag0"))))
-  walk(1, spawn, landing[1], occupied)
+  // Preserve the actual old endpoint in this historical comparison.
+  walk(1, spawn, pos(-0.75, -1.5), occupied)
+  assert(route(1, spawn, landing[1], occupied))
   // Digest of full coordinate arrays (including nulls) from the pre-optimization implementation.
   assert.equal(
     createHash("sha256").update(JSON.stringify(paths)).digest("hex"),
