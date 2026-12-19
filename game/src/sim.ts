@@ -1,5 +1,5 @@
 import {maximum,heavyKinds,strengthen,alignment,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes} from "./defense"
-import {record,award} from "./journal"
+import {record,award,quests,toggleTrack} from "./journal"
 import { combatRules,rangedWeapon,rangedStats } from "./combat"
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
 import {stream,roam,retire,forget,capped,waveSize} from "./population"
@@ -166,6 +166,8 @@ export function canReachGlass(s: State) {
   )
 }
 export const action = z.discriminatedUnion("type", [
+  z.object({type:z.literal("journal-view"),page:z.enum(["bag","inspect"]),key:z.string().optional()}),
+  z.object({type:z.literal("journal-track"),id:z.string()}),
   z.object({ type: z.literal("travel"), name: z.enum(["Home", "Forest", "School", "Field", "Library"]) }),
   z.object({ type: z.literal("hold"), tool: z.enum(["bat", "axe", "cup"]) }),
   z.object({ type: z.literal("make"), id: z.string(), station:z.string().optional() }),
@@ -604,6 +606,14 @@ export class Game {
       return this.note("Step off the stairs first")
     }
     switch (a.type) {
+      case "journal-view":
+        if(a.page==="bag"||a.key&&p.bag[a.key])this.learn(a.page)
+        break
+      case "journal-track": {
+        const quest=quests.find(q=>q.id===a.id)
+        if(quest){toggleTrack(s,quest);this.changed=true}
+        break
+      }
       case "travel": {
         const why = travelReason(s, a.name)
         if (why) return this.note(why)

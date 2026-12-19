@@ -12,6 +12,9 @@ import { randomBytes, createHmac } from "node:crypto"
 import { build } from "esbuild"
 import assert from "node:assert/strict"
 import { mac } from "../../infrastructure/login/identity.mjs"
+import { WebSocketServer } from "ws"
+import jsQR from "jsqr"
+import { PNG } from "pngjs"
 
 const { outputFiles } = await build({
   entryPoints: ["infrastructure/login/worker.mjs"],
@@ -68,10 +71,30 @@ const server = createServer({ key: pem, cert: pem }, async (req, res) => {
     res.end()
   }
 })
+server.on("tlsClientError",()=>{})
+server.on("connection",socket=>socket.on("error",()=>{}))
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok))
 const host = "127.0.0.1:" + server.address().port,
   origin = "https://" + host
 const dual = process.argv.includes("verify")
+const multiplayer = process.argv.includes("multiplayer")
+const sockets=new WebSocketServer({noServer:true})
+server.on("upgrade",async(req,socket,head)=>{
+ socket.on("error",()=>{})
+ try{
+   assert.equal(req.headers.host,host)
+   const result=await mf.dispatchFetch(origin+req.url,{method:"GET",headers:req.headers})
+   if(result.status!==101||!result.webSocket){socket.end("HTTP/1.1 "+result.status+" Denied\r\n\r\n");return}
+   const worker=result.webSocket
+   worker.accept()
+   sockets.handleUpgrade(req,socket,head,client=>{
+     client.on("message",data=>worker.send(data.toString()))
+     worker.addEventListener("message",event=>{if(client.readyState===1)client.send(event.data)})
+     client.on("close",(code,reason)=>worker.close(code===1006?1000:code,reason.toString()))
+     worker.addEventListener("close",event=>{if(client.readyState===1)client.close(event.code===1006?1000:event.code,event.reason)})
+   })
+ }catch{socket.destroy()}
+})
 const gateKey = randomBytes(32)
 const oldCode = "Z".repeat(20)
 const client = "test-only",
@@ -85,7 +108,7 @@ const settings = (stage) =>
     modules: true,
     script: outputFiles[0].text,
     compatibilityDate: "2026-01-01",
-    durableObjects: { PLAYERS: { className: "PlayerDirectory", useSQLite: true } },
+    durableObjects: { PLAYERS: { className: "PlayerDirectory", useSQLite: true }, ROOMS:{className:"SharedRoom",useSQLite:true} },
     bindings: {
       LB_PREVIEW_HOST: host,
       LB_ENVIRONMENT: "development",
@@ -120,7 +143,7 @@ const settings = (stage) =>
     },
   })
 // Model an upgrade of the existing manager in a disposable directory.
-const mf = new Miniflare(settings("verify"))
+const mf = new Miniflare(settings(multiplayer?"players":"verify"))
 const errors = []
 let browser
 const sdk =
@@ -157,7 +180,7 @@ async function newPlayer(identity = "fixture") {
     if (r.url() === "https://accounts.google.com/gsi/client")
       return route.fulfill({ contentType: "text/javascript", body: sdk })
     if (url.origin !== origin) return route.abort()
-    if (url.pathname === "/access/nickname" && r.postDataJSON()?.base && failRename.delete(c))
+    if (url.pathname === "/access/nickname" && r.postDataJSON()?.name && !r.postDataJSON()?.check && failRename.delete(c))
       return route.fulfill({status:503})
     return route.continue()
   })
@@ -177,6 +200,7 @@ const signed = async (p) => button(p, "look").waitFor()
 async function account(p) {
   await button(p, "menu").click()
   await button(p, "account").click()
+  await button(p,"signin-settings").click()
   await p.locator('[aria-label="Sign out"]').waitFor()
 }
 async function enter(p, words, pass) {
@@ -224,6 +248,62 @@ try {
   await click(a, "Continue with Google")
   await click(a, "Fixture Google")
   await signed(a)
+  if(multiplayer){
+    const clients=[a]
+    const actions=new Map()
+    const observe=p=>{p.on("websocket",ws=>{if(ws.url().includes("/world/socket/"))ws.on("framereceived",event=>{
+      try{const m=JSON.parse(event.payload);if(m.type==="snapshot"||m.type==="delta"){const previous=actions.get(p);actions.set(p,{...m,state:m.state||previous?.state,frames:(previous?.frames||0)+1,bytes:(previous?.bytes||0)+event.payload.length})}}catch{}
+    })})}
+    observe(a)
+    await a.waitForFunction(()=>document.querySelector("#player-tag")?.textContent!=="Player")
+    a.on("dialog",d=>d.accept())
+    await button(a,"menu").click()
+    await button(a,"account").click()
+    await click(a,"Invite Player")
+    await click(a,"New shared world")
+    const invites=[]
+    for(let i=1;i<=3;i++){
+      await a.getByAltText("Private invitation QR code").waitFor()
+      const encoded=await a.getByAltText("Private invitation QR code").getAttribute("src")
+      const png=PNG.sync.read(Buffer.from(encoded.split(",")[1],"base64"))
+      const decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height)
+      assert(decoded?.data.startsWith(origin+"/invite#"))
+      invites.push(decoded.data)
+      const p=await newPlayer("guest-"+i);observe(p);clients.push(p)
+      await p.goto(decoded.data)
+      await p.getByRole("textbox",{name:"Choose your username"}).fill("Forest Friend "+i)
+      await p.getByText("Name available",{exact:true}).waitFor()
+      await p.locator('input[type=checkbox]').check()
+      await click(p,"Join World")
+      await p.getByText("You’re in!",{exact:true}).waitFor()
+      assert.equal(await p.locator("code").first().textContent().then(x=>x.split(" ").length),3)
+      await click(p,"Play")
+      await signed(p)
+      await p.getByText("Connected",{exact:true}).waitFor()
+      await click(a,"Done")
+      if(i<3)await click(a,"Invite Player")
+    }
+    await click(a,"Enter shared world")
+    await a.getByText("Connected",{exact:true}).waitFor()
+    for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
+    assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
+    const before=actions.get(clients[1]).players.find(p=>p.name==="Forest Friend 2")
+    await clients[2].keyboard.down("KeyD")
+    await new Promise(resolve=>setTimeout(resolve,1400))
+    await clients[2].keyboard.up("KeyD")
+    const after=actions.get(clients[1]).players.find(p=>p.name==="Forest Friend 2")
+    assert(Math.hypot(before.x-after.x,before.z-after.z)>.1,"remote position must change through actual keyboard input")
+    const guest=clients[1],id=actions.get(guest).state.p.id
+    await guest.reload()
+    await signed(guest)
+    await guest.getByText("Connected",{exact:true}).waitFor()
+    assert.equal(await guest.locator('meta[name="lb-player"]').getAttribute("content"),id)
+    const output=await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-"+mode+"-"+i+".png"})))
+    console.log(mode,"four active authenticated players; three private QR invitations decoded and enrolled; remote keyboard movement and reconnect passed")
+    console.log("Received frames and bytes",clients.map(p=>{const {frames,bytes}=actions.get(p);return {frames,bytes}}))
+    assert.deepEqual(errors,[])
+    process.exitCode=0
+  }else{
   await button(a,"map").click()
   await a.locator(".district-map").waitFor()
   await button(a,"pin-3").click()
@@ -246,12 +326,12 @@ try {
   await a.locator(".menu small").filter({ hasText: "Saved" }).waitFor()
   assert(await menu.evaluate(el => el.isConnected), "saving must preserve the Menu button")
   await button(a, "menu").click()
+  await button(a,"account").click()
   await button(a,"username").click()
-  const choices = a.locator("#username-settings select")
   const first = originalName.startsWith("Amber ") ? "River" : "Amber"
-  await choices.first().selectOption(first)
-  await choices.last().selectOption("Fox")
-  const saveName = a.locator("#username-settings button")
+  await a.getByRole("textbox",{name:"Choose username"}).fill(first+" Fox")
+  await a.getByText("Available",{exact:true}).waitFor()
+  const saveName = a.getByRole("button",{name:"Save username"})
   failRename.add(a.context())
   await saveName.click()
   await a.getByText(/Could not save/).waitFor()
@@ -259,7 +339,7 @@ try {
   await saveName.click()
   await a.locator("#username-settings [role=status]").filter({hasText:"Saved"}).waitFor()
   const changedName = await tag.textContent()
-  assert(changedName.startsWith(first+" Fox "))
+  assert.equal(changedName,first+" Fox")
   await button(a,"close").click()
   if (!dual) {
     const playerId = async (p) => p.locator('meta[name="lb-player"]').getAttribute("content")
@@ -387,8 +467,10 @@ try {
   await a.waitForFunction(n => document.querySelector("#player-tag")?.textContent===n,changedName)
   assert.deepEqual(errors, [])
   console.log(mode, "fresh Google fixture and backup key recovered original account")
+  }
 } finally {
   await browser?.close()
+  sockets.close()
   server.close()
   await mf.dispose()
 }

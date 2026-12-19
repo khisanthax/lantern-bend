@@ -68,6 +68,8 @@ import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
 import { importPreview, store } from "./store"
 import { placeName, initName, displayName, editName } from "./username"
+import { RoomClient } from "./room-client"
+import { sharedMenu } from "./shared-menu"
 import { guardPlayer, player, prefix } from "./player"
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!
 const hud = $("#hud"),
@@ -270,6 +272,14 @@ let practiceExists = slot === "practice" || !!(await store.load("practice").catc
 const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
 const g = new Game(s)
 let port = localSession(g)
+let sharedClient:RoomClient|undefined
+let pendingSharedPanel=""
+const sharedKey=prefix+"lb-active-shared"
+const sharedStatus=document.createElement("div")
+sharedStatus.id="shared-status"
+sharedStatus.hidden=true
+sharedStatus.setAttribute("role","status")
+document.body.append(sharedStatus)
 const sound = new Soundtrack(() => s.wave > 0, prefix)
 document.addEventListener("pointerdown", () => sound.unlock())
 document.addEventListener("pointerup", () => sound.unlock())
@@ -294,6 +304,7 @@ g.entryVisible=q=>view.entryVisible(q,g.s.p)
 view.daylight = localStorage[streamPrefix + prefix + "daylight"] === "1"
 const keys = new Set<string>()
 function cmd(action: Action) {
+  if(sharedClient){if(!sharedClient.action(action))say("Reconnect before performing that action");return}
   dispatch(port, g, action)
   events()
 }
@@ -331,6 +342,7 @@ function events() {
   }
 }
 async function save() {
+  if(sharedClient){saving="Shared world saves automatically";return true}
   if (recovery) return
   try {
     saving = "Saving"
@@ -352,6 +364,7 @@ async function switchWorld(to: Slot, reset = false) {
   )
     return
   if (!(await save())) return
+  if(sharedClient){sharedClient.close();sharedClient=undefined;sessionStorage.removeItem(sharedKey);sharedStatus.hidden=true;view.remotePlayers=[];pendingSharedPanel=""}
   if (to === "practice") practiceExists = true
   try {
     const loaded = reset ? undefined : await store.load(to)
@@ -385,7 +398,36 @@ async function switchWorld(to: Slot, reset = false) {
     open("recovery")
   }
 }
+async function enterShared(id:string){
+  if(!player||recovery||!(/^[A-Z2-9]{26}$/.test(id)))return
+  if(sharedClient?.id===id){close();return}
+  if(!(await save()))return
+  sharedClient?.close()
+  close(false)
+  pad.reset();keys.clear();ghost=null;view.focus=null;view.zoom=gameplaySpan;view.init=true;acc=0;running=false
+  sharedStatus.hidden=false
+  const client=new RoomClient(id,player,message=>{
+    if(sharedClient!==client)return
+    if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
+    view.remotePlayers=message.players
+    g.station=message.station
+    g.isSprinting=message.sprinting
+    g.sprintExhausted=message.exhausted
+    if(message.shot)g.shot={...message.shot,world:s}
+    else g.shot=undefined
+    g.events.push(...message.events)
+    sessionStorage.setItem(sharedKey,id)
+    if(pendingSharedPanel&&s.paused){const next=pendingSharedPanel;pendingSharedPanel="";open(next)}
+    events()
+  },(message,fatal)=>{
+    sharedStatus.textContent=message
+    if(fatal){say(message);void switchWorld("normal")}
+  })
+  sharedClient=client
+  client.connect()
+}
 function close(resume = true) {
+  pendingSharedPanel=""
   if (panel === "look") {
     view.preview = null
     view.focus = null
@@ -421,7 +463,10 @@ function open(name: string) {
   if (name === "look" || name === "room") {
     const why = restriction(s, name === "look")
     if (!s.paused && why) return say(why)
-    if (!s.paused) cmd({ type: "pause" })
+    if (!s.paused) {
+      if(sharedClient)pendingSharedPanel=name
+      cmd({type:"pause"})
+    }
     if (!s.paused) return
     if (name === "look" && panel !== "look") {
       zoomBefore = view.zoom
@@ -441,7 +486,7 @@ function open(name: string) {
   pad.reset()
   panel = name
   journalTracker.hidden=true
-  if(name==="bag")g.learn("bag")
+  if(name==="bag"){if(sharedClient)cmd({type:"journal-view",page:"bag"});else g.learn("bag")}
   aside.hidden = false
   keys.clear()
   renderPanel()
@@ -538,14 +583,15 @@ function renderPanel() {
     row(value, btn(id, word + " · " + value, i, "", word))
   const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
   if (panel === "username")
-    html = heading("Username") + '<section id="username-settings"></section>' + btn("menu", "Menu")
+    html = heading("Username") + '<section id="username-settings"></section>' + btn(player?"account":"menu",player?"Account":"Menu")
+  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Worlds")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Sign-in settings","House"):"")+'<section class="shared-world-settings"></section>'+btn("menu","Menu")
   if (panel === "menu") {
     const toggle = (on: boolean) => (on ? "On" : "Off")
     html =
-      heading(slot === "practice" ? "Night 3 · Practice" : "Personal World") +
+      heading(sharedClient?"Shared World":slot === "practice" ? "Night 3 · Practice" : "Personal World") +
       btn("close", "Continue", "Play", "primary") +
-      row("<span data-name-label></span>", btn("username", "Username", "Star")) +
-      (slot === "normal"
+      (player?btn("worlds","My World / Play Together","House"):row("<span data-name-label></span>", btn("username", "Username", "Star"))) +
+      (sharedClient?row("Personal World",btn("return","Return to My World","House")):slot === "normal"
         ? row(
             "Night 3 · Practice",
             btn("practice", practiceName(), "Moon", "", practiceExists ? "Resume" : "Try"),
@@ -561,12 +607,12 @@ function renderPanel() {
       setting("fps", "Performance", toggle(!readout.hidden)) +
       setting("reduced", "Motion", view.reduced ? "Reduced" : "Full") +
       (player ? btn("account", "Account", "House") : "") +
-      '<div class="actions">' +
+      (sharedClient?"<p>Shared progress saves automatically.</p>":'<div class="actions">' +
       btn("save", "Save", "Save") +
       btn("backup", "Restore previous save", "Undo2") +
       btn("export", "Export") +
       btn("import", "Import") +
-      "</div>" +
+      "</div>") +
       "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag · Look<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>"
   }
   if (panel === "recovery")
@@ -872,6 +918,10 @@ function renderPanel() {
   const scroll = aside.scrollTop
   aside.innerHTML = html
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
+  if(panel==="account"||panel==="worlds")void sharedMenu(aside.querySelector<HTMLElement>(".shared-world-settings")!,{
+    mode:panel,current:sharedClient?.id||"",enter:id=>void enterShared(id),personal:()=>void switchWorld("normal"),account:()=>open("account"),
+    copy:async()=>{if(!sharedClient&&slot==="normal"){if(!(await save()))throw Error("Personal save unavailable");return structuredClone(s)}const personal=await store.load("normal");if(!personal)throw Error("Open My World and save it first.");return personal}
+  })
   const labelNode = aside.querySelector("[data-name-label]")
   if (labelNode) labelNode.textContent = displayName()
   aside.dataset.panel = panel
@@ -905,10 +955,10 @@ function doAction(key: string) {
   if(key==="jcollapse"){s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true;return}
   if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true;renderPanel();return}
   if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true;open("journal")}return}
-  if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){toggleTrack(s,q);g.changed=true;renderPanel()}return}
+  if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){if(sharedClient)cmd({type:"journal-track",id:q.id});else {toggleTrack(s,q);g.changed=true}renderPanel()}return}
   if(parts[0]==="jlocate"){const q=quests.find(q=>q.id===parts[1]);if(q){if(q.location==="Forest"||q.location==="Yard"||q.location==="Outdoors"){pick=q.location==="Forest"?1:0;open("map")}else open("nearby")}return}
   if (parts[0] === "item") {
-    if(panel==="bag"&&s.p.bag[parts[1]])g.learn("inspect")
+    if(panel==="bag"&&s.p.bag[parts[1]]){if(sharedClient)cmd({type:"journal-view",page:"inspect",key:parts[1]});else g.learn("inspect")}
     chosen = parts[1]
     renderPanel()
     return
@@ -1061,11 +1111,11 @@ function doAction(key: string) {
       switchWorld("practice", true)
       break
     case "account":
-      if (player)
-        void save().then(() => {
-          if (saving === "Saved" || recovery || confirm("Save failed. Leave the game anyway?"))
-            location.assign("/players")
-        })
+    case "worlds":
+      if(player)open(key)
+      break
+    case "signin-settings":
+      if(player)void save().then(ok=>{if(ok||recovery||confirm("Save failed. Leave the game anyway?")){sharedClient?.close();location.assign("/players")}})
       break
     case "save":
       save().then(() => say(saving))
@@ -1424,6 +1474,7 @@ function suspend() {
   keys.clear()
   pad.reset()
   sound.pause()
+  sharedClient?.suspend()
   void save()
 }
 function resume() {
@@ -1433,6 +1484,7 @@ function resume() {
   view.quality.reset()
   view.resize()
   sound.resume()
+  sharedClient?.resume()
 }
 document.addEventListener("visibilitychange", () => (document.hidden ? suspend() : resume()))
 window.addEventListener("pagehide", suspend)
@@ -1887,7 +1939,8 @@ function frame(t: number) {
     dy = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp")
   const input = movement(dx || dy ? dx : pad.vector.x, dx || dy ? dy : pad.vector.z, view.yaw)
   if (input.pressure && !panel) followPlayer()
-  if (!document.hidden && !recovery) {
+  if(sharedClient)sharedClient.input(panel?{x:0,z:0,pressure:0}:{...input,sprint:running||!!down("ShiftLeft","ShiftRight")})
+  else if (!document.hidden && !recovery) {
     acc += dt
     while (acc >= 1 / T) {
       g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
@@ -1896,7 +1949,7 @@ function frame(t: number) {
     }
   }
   events()
-  if (g.changed || (t - lastSave > 5000 && saving !== "Saving")) {
+  if (!sharedClient&&(g.changed || (t - lastSave > 5000 && saving !== "Saving"))) {
     g.changed = false
     save()
   }
@@ -1918,7 +1971,11 @@ function frame(t: number) {
 }
 guardPlayer(async () => {
   await save()
+  sharedClient?.close()
 })
+const invitedWorld=sessionStorage.getItem("lb-enter-shared")||sessionStorage.getItem(sharedKey)
+sessionStorage.removeItem("lb-enter-shared")
+if(player&&invitedWorld&&!recovery)void enterShared(invitedWorld)
 if (recovery) open("recovery")
 else if (s.paused) open("room")
 if (streaming) {

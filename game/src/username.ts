@@ -11,17 +11,11 @@ const animals =
   );
 function valid(n: unknown): n is string {
   if (typeof n !== "string") return false;
-  const [a, b] = n.split(" ");
-  return (
-    adjectives.includes(a) &&
-    animals.includes(b) &&
-    /^[A-Za-z]+ [A-Za-z]+( [0-9]{2,8})?$/.test(n)
-  );
+  return n.length>=3&&n.length<=24&&/^[A-Za-z0-9][A-Za-z0-9 '’-]*[A-Za-z0-9]$/.test(n);
 }
 const key = "lb-local-nickname-v1";
 const stored = player ? null : localStorage.getItem(key);
 let name = player ? "Player" : valid(stored) ? stored : "Cedar Fox",
-  managed = false,
   loading = false;
 const badge = document.createElement("div");
 badge.id = "player-tag";
@@ -56,21 +50,21 @@ function show(next: string) {
     .querySelectorAll("[data-name-label]")
     .forEach((el) => (el.textContent = name));
 }
-async function sync(base?: string) {
+async function sync(custom?: string) {
   if (loading) return;
   loading = true;
   try {
     if (!player) {
-      if (base && valid(base)) {
-        localStorage.setItem(key, base);
-        show(base);
+      if (custom && valid(custom)) {
+        localStorage.setItem(key, custom);
+        show(custom);
       }
       return;
     }
     const r = await fetch("/access/nickname", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ player, base, previous: name }),
+      body: JSON.stringify({ player, name:custom, previous: name }),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(8000),
@@ -78,7 +72,6 @@ async function sync(base?: string) {
     if (!r.ok) throw Error();
     const result = await r.json();
     if (!valid(result.name)) throw Error();
-    managed = result.managed === true;
     show(result.name);
   } finally {
     loading = false;
@@ -116,35 +109,32 @@ export async function editName(box: HTMLElement) {
   title.textContent = name;
   title.dataset.nameLabel = "";
   const note = document.createElement("p");
-  note.textContent = managed
-    ? "Manager assigned"
-    : player
-      ? "Unique number assigned"
-      : "This browser";
+  note.textContent = player ? "Choose a unique display name. Your account and saves stay the same." : "This browser";
   box.replaceChildren(title, note);
-  if (managed) return;
-  const names = name.split(" ");
-  const fields = [adjectives, animals].map((values, i) => {
-    const label = document.createElement("label");
-    label.textContent = i ? "Animal" : "First word";
-    const select = document.createElement("select");
-    values.forEach((v) => select.add(new Option(v, v, false, v === names[i])));
-    label.append(select);
-    box.append(label);
-    return select;
-  });
+  const field=document.createElement("input");
+  field.value=name;
+  field.maxLength=24;
+  field.setAttribute("aria-label","Choose username");
+  field.autocomplete="off";
+  const suggest=document.createElement("button");
+  suggest.textContent="Suggest a name";
+  box.append(field,suggest);
+  suggest.onclick=()=>{
+    field.value=adjectives[Math.floor(Math.random()*adjectives.length)]+" "+animals[Math.floor(Math.random()*animals.length)];
+    field.dispatchEvent(new Event("input"));
+  };
   const save = document.createElement("button");
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   save.setAttribute("aria-label","Save username")
   save.textContent = "Save";
   save.onclick = async () => {
-    const selected = fields.map((s) => s.value).join(" ");
+    const selected = field.value.trim().replace(/\s+/g," ");
     save.disabled = true;
     status.textContent = "Saving…";
     try {
       await pending;
-      if (loading || managed) throw Error();
+      if (loading || !valid(selected)) throw Error();
       await sync(selected);
       status.textContent = "Saved";
     } catch {
@@ -153,6 +143,27 @@ export async function editName(box: HTMLElement) {
     } finally {
       save.disabled = false;
     }
+  };
+  let timer:ReturnType<typeof setTimeout>;
+  let checked=0;
+  field.oninput=()=>{
+    const version=++checked;
+    clearTimeout(timer);
+    const candidate=field.value.trim().replace(/\s+/g," ");
+    save.disabled=true;
+    if(!valid(candidate)){status.textContent="Use 3–24 letters, numbers, spaces, apostrophes or hyphens.";return}
+    if(!player){save.disabled=false;status.textContent="Ready";return}
+    status.textContent="Checking availability…";
+    timer=setTimeout(async()=>{
+      try{
+        const r=await fetch("/access/nickname",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({player,name:candidate,check:true}),cache:"no-store"});
+        if(!r.ok)throw Error();
+        const result=await r.json();
+        if(version!==checked)return;
+        status.textContent=result.available?"Available":result.reason;
+        save.disabled=!result.available;
+      }catch{if(version===checked)status.textContent="Could not check name. Try again."}
+    },250);
   };
   box.append(save, status);
 }

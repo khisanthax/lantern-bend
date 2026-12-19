@@ -1,0 +1,198 @@
+import { SharedGame, createArchive, worldId, playerId, roomRole, roomMessage } from "../../game/src/room.ts"
+import { compactView,diffView } from "../../game/src/room-wire.ts"
+import { RoomStore,seedDigest } from "./room-store.mjs"
+
+const reply=(status,body)=>body===undefined?new Response(null,{status}):Response.json(body,{status})
+const directory=(env)=>env.PLAYERS.get(env.PLAYERS.idFromName("development-login-v1"))
+async function authority(env,attachment){
+ const result=await directory(env).fetch("https://directory.invalid/",{method:"POST",body:JSON.stringify({task:"world-lease",data:{world:attachment.world,player:attachment.id,verifier:attachment.verifier}})})
+ if(!result.ok)return null
+ const a=await result.json()
+ if(a.id!==attachment.id||a.world!==attachment.world||!roomRole.safeParse(a.role).success)return null
+ return a
+}
+export class SharedRoom {
+ constructor(ctx,env){
+  this.ctx=ctx;this.env=env;this.store=new RoomStore(ctx.storage)
+  this.tail=Promise.resolve();this.sockets=new Map();this.views=new Map()
+  this.timer=null;this.busy=false;this.last=0;this.lastSave=0;this.failed=false
+ }
+ queue(work){
+  const result=this.tail.then(work)
+  this.tail=result.catch(()=>{})
+  return result
+ }
+ async ensure(){
+  if(this.game)return
+  const value=await this.store.load()
+  if(!value)return
+  this.game=new SharedGame(value)
+  for(const ws of this.ctx.getWebSockets()){
+   if(ws.readyState!==1)continue
+   const info=ws.deserializeAttachment()
+   if(!info?.world||info.world!==value.id||this.sockets.has(info.id)){ws.close(4003,"Reconnect");continue}
+   const a=await authority(this.env,info)
+   if(!a){ws.close(4003,"Access changed");continue}
+   this.game.connect(a.id,a.name,a.role)
+   this.sockets.set(a.id,{ws,info,lastCheck:Date.now(),window:0,hits:0})
+   this.sendSnapshot(a.id)
+  }
+  if(this.sockets.size)this.start()
+ }
+ async fetch(request){
+  return this.queue(async()=>{
+   try{
+    const path=new URL(request.url).pathname
+    await this.ensure()
+    if(path==="/init"&&request.method==="POST"){
+     const a=await request.json()
+     if(!worldId.safeParse(a.id).success||!playerId.safeParse(a.owner).success||a.seed!==await seedDigest(a.copy))return reply(400)
+     const meta=this.store.meta()
+     if(meta)return meta.id===a.id&&meta.owner===a.owner&&meta.seed===a.seed&&this.game?reply(200,{ready:true}):reply(409)
+     const archive=createArchive(a.id,a.owner,a.copy)
+     archive.revision=1
+     await this.store.commit(archive,0,undefined,a.seed)
+     this.game=new SharedGame(archive)
+     return reply(200,{ready:true})
+    }
+    if(!this.game||this.failed)return reply(503)
+    if(path==="/online"&&request.method==="GET")return reply(200,{online:[...this.sockets.keys()]})
+    if(path==="/member-change"&&request.method==="POST"){
+     const {id}=await request.json()
+     if(this.sockets.has(id))await this.check(id)
+     return reply(200,{ok:true})
+    }
+    if(path!=="/connect"||request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return reply(404)
+    const info={id:request.headers.get("x-lb-player"),world:request.headers.get("x-lb-world"),verifier:request.headers.get("x-lb-verifier")}
+    if(!playerId.safeParse(info.id).success||info.world!==this.game.archive.id||!/^[a-f0-9]{64}$/.test(info.verifier||""))return reply(403)
+    const a=await authority(this.env,info)
+    if(!a)return reply(403)
+    const old=this.sockets.get(a.id)
+    if(old){this.sockets.delete(a.id);this.views.delete(a.id);old.ws.close(4009,"Another device joined")}
+    if(this.sockets.size>=4)return reply(409)
+    const pair=new WebSocketPair(),[client,server]=Object.values(pair)
+    this.ctx.acceptWebSocket(server)
+    server.serializeAttachment(info)
+    this.game.connect(a.id,a.name,a.role)
+    this.sockets.set(a.id,{ws:server,info,lastCheck:Date.now(),window:0,hits:0})
+    await this.persist()
+    this.sendSnapshot(a.id)
+    if(this.sockets.size===1)this.start()
+    return new Response(null,{status:101,webSocket:client})
+   }catch{return reply(503)}
+  })
+ }
+ send(id,data){
+  const connection=this.sockets.get(id)
+  if(!connection)return
+  try{connection.ws.send(JSON.stringify(data))}catch{connection.ws.close(1011,"Reconnect")}
+ }
+ sendSnapshot(id){
+  const view=compactView(this.game.view(id))
+  this.views.set(id,view)
+  this.send(id,{type:"snapshot",revision:this.game.archive.revision,...view})
+ }
+ broadcast(){
+  for(const id of this.sockets.keys()){
+   const previous=this.views.get(id)
+   if(!previous){this.sendSnapshot(id);continue}
+   const next=compactView(this.game.view(id))
+   const {state,...rest}=next
+   this.send(id,{type:"delta",revision:this.game.archive.revision,patch:diffView(previous,next),...rest})
+   this.views.set(id,next)
+  }
+ }
+ async persist(receipt){
+  const expected=this.game.archive.revision,archive=this.game.snapshot()
+  archive.revision=expected+1
+  await this.store.commit(archive,expected,receipt)
+  this.game.markSaved(archive.revision)
+  this.lastSave=Date.now()
+ }
+ async check(id){
+  const c=this.sockets.get(id)
+  if(!c)return false
+  const a=await authority(this.env,c.info)
+  if(!a){
+   this.sockets.delete(id);this.views.delete(id)
+   this.game.disconnect(id)
+   c.ws.close(4003,"World access changed")
+   await this.persist()
+   if(!this.sockets.size)this.stop()
+   return false
+  }
+  this.game.updateMember(id,a.name,a.role);c.lastCheck=Date.now()
+  return true
+ }
+ start(){
+  if(this.timer)return
+  this.last=Date.now()
+  this.timer=setInterval(()=>{
+   if(this.busy||this.failed)return
+   this.busy=true
+   this.queue(async()=>{
+    if(!this.sockets.size){this.stop();return}
+    const now=Date.now()
+    for(const id of [...this.sockets.keys()])if(now-this.sockets.get(id).lastCheck>5000)await this.check(id)
+    if(!this.sockets.size)return
+    const elapsed=Math.max(0,now-this.last)
+    const steps=Math.min(5,Math.floor(elapsed/50))
+    let dirty=false
+    for(let i=0;i<steps;i++)dirty=this.game.step(now)||dirty
+    this.last+=steps*50
+    if(dirty||now-this.lastSave>=2000)await this.persist()
+    if(steps&&this.game.game.s.tick%2===0)this.broadcast()
+   }).catch(()=>this.fail()).finally(()=>{this.busy=false})
+  },50)
+ }
+ stop(){if(this.timer)clearInterval(this.timer);this.timer=null}
+ fail(){
+  this.failed=true;this.stop()
+  for(const {ws} of this.sockets.values()){try{ws.close(1011,"World paused; reconnect later")}catch{}}
+  this.sockets.clear();this.views.clear()
+  // Reload durable progress on the next connection. Never acknowledge uncommitted state.
+  this.game=undefined;this.failed=false
+ }
+ webSocketMessage(ws,data){
+  return this.queue(async()=>{
+   await this.ensure()
+   const info=ws.deserializeAttachment(),id=info?.id,c=this.sockets.get(id)
+   if(!c||c.ws!==ws||!this.game||this.failed)return ws.close(4003,"Reconnect")
+   if(typeof data!=="string"||data.length>4096)return ws.close(1009,"Message too large")
+   const now=Date.now()
+   if(now-c.window>=1000){c.window=now;c.hits=0}
+   if(++c.hits>50)return ws.close(1008,"Too many messages")
+   let raw
+   try{raw=JSON.parse(data)}catch{return ws.close(1007,"Invalid data")}
+   const parsed=roomMessage.safeParse(raw)
+   if(!parsed.success){this.send(id,{type:"error",message:"Invalid action"});return}
+   const msg=parsed.data
+   if(msg.type==="resync"){this.sendSnapshot(id);return}
+   if(msg.type==="input"){
+    if(now-c.lastCheck>5000&&!await this.check(id))return
+    this.game.receive(id,msg,now)
+   }else{
+    if(!await this.check(id))return
+    const previous=this.game.archive.people[id].ack
+    const receipt=this.game.receive(id,msg,now)
+    if(this.game.archive.people[id].ack!==previous)await this.persist({person:id,seq:receipt.seq,accepted:receipt.accepted})
+    this.send(id,{type:"ack",...receipt})
+    this.broadcast()
+   }
+  }).catch(()=>this.fail())
+ }
+ webSocketClose(ws,code,reason){
+  return this.queue(async()=>{
+   await this.ensure()
+   const id=ws.deserializeAttachment()?.id,c=this.sockets.get(id)
+   try{ws.close(code,reason)}catch{}
+   if(!c||c.ws!==ws||!this.game)return
+   this.sockets.delete(id);this.views.delete(id)
+   this.game.disconnect(id)
+   await this.persist()
+   if(!this.sockets.size)this.stop()
+   else this.broadcast()
+  }).catch(()=>this.fail())
+ }
+ webSocketError(ws){return this.webSocketClose(ws,1011,"Reconnect")}
+}

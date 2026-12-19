@@ -120,7 +120,7 @@ export function browser() {
   }
   function go(path) {
     resetOtherTabs()
-    location.replace(path)
+    location.replace(path==="/"&&sessionStorage.getItem("lb-pending-invite")?"/invite":path)
   }
   function showOnce(result) {
     clear()
@@ -234,7 +234,7 @@ export function browser() {
   }
   function account(info) {
     el("h2", info.alias || "Your account")
-    el("p", "Worlds stay on this device.")
+    el("p", "Personal and practice worlds stay on this device. Shared worlds stay on the server.")
     link("Play Lantern Bend", "/", body, true)
     const change = (task, id, label, parent, warning, details = false, handle) =>
       action(
@@ -250,6 +250,7 @@ export function browser() {
     const newPass = (id, parent) =>
       change("pass", id, "New setup pass", parent, "Replace any unused setup pass?", true)
     if (info.managed) newPass(info.id, body)
+    if(info.invited)change("replace",info.id,"Replace words",body,"Replace your private words and revoke previous browser approvals?",true)
     if (info.manager) {
       const roster = section("Managed players")
       el(
@@ -259,6 +260,17 @@ export function browser() {
       )
       for (const p of info.children) {
         const row = section(p.alias + (p.paused ? " · Paused" : ""), roster)
+        if(!p.paused){
+          const host=checkbox("Allow hosting shared worlds and invitations",row),join=checkbox("Allow joining other shared worlds",row)
+          host.checked=!!p.worldHost;join.checked=!!p.worldJoin
+          action("Save world permissions",async()=>{
+            if(!confirm("Change this player's shared-world permissions?"))return
+            const values={id:p.id,host:host.checked,join:join.checked,confirm:true}
+            const r=await fetch("/world/grant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values),cache:"no-store",redirect:"error"})
+            if(!r.ok)throw {publicMessage:"Could not update world permissions."}
+            await load()
+          },row)
+        }
         if (!p.paused) {
           newPass(p.id, row)
           change(
