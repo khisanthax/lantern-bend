@@ -334,3 +334,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - A diagnostic comparing two streaming builds incorrectly retained a zero-request assertion from the pre-stream control. The released version loaded 26 tiles where the historical control expects zero. Its short walk measured 120 FPS, p95 8 ms. Corrected the setup by serving the historical pre-stream game separately and repeating the original checks with only loopback ports adjusted. Current-release comparisons stay separate.
 - Synthetic practice only. No real login, save or Worker changes. Development 72213006 and rollback a80d0cd2 unchanged. Full candidate approval pending. Next, check memory, retries and candidate package isolation.
+
+## 2026-12-19 12:45:57 -05:00 · Verify the historical control and isolate owner-held inputs
+
+- Rerun with pre-stream control passed, including zero baseline requests, four 63-request sweeps, retry on the second attempt and exact position reload. Chrome held 120 FPS with 8–9 ms p95, ending each sweep with 100 geometries and seven textures. Heap samples rose from about 11.1 to 11.3 MB. Short run only.
+- Prepared a local candidate from the public chain with a pinned private input loader. No restricted package committed. Login and save behavior unchanged. Development 72213006 with fallback a80d0cd2 retained. No deployment. Next, verify negative cases, two fresh reconstructions and independent publication review.
