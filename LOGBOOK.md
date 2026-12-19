@@ -410,3 +410,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - C02 and C06 on codex/crafting-185-v2 at 8d4a8bf. Added the seven lifecycle states, evidence columns, resumption and escalation rules and natural action placement guidance. The old exact header test rejected five additional columns. Extended the expected header and status assertions while retaining every previous field. Governance retest 3/3 passed, diff check clean.
 - Independent governance review requested. No new performance measurement or account or save test for this documentation change. Next verify inheritance and continue recovery and gameplay work.
 - Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:41:31 -05:00 · Verify inherited governance on main after PR 11
+
+- Separate governance review APPROVED 8d4a8bf. Verified five permitted files, clean merge and secret scan. Main 457508d tree identical to reviewed candidate. Fast-forwarded codex/crafting-185-v2 and reran governance 3/3 passing. C02 inheritance verified, C06 guidance in force. Runtime gates remain open.
+- No new defects, FPS, login or save changes. Next test crafting transactions and recovery against the prior reader.
+- Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
