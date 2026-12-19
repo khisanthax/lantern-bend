@@ -295,3 +295,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - The isolated software Chromium baseline reached a synthetic Google player and return, but the prolonged run was manually stopped under heavy rendering load at a Menu click after about 140 seconds. Incomplete, not an assertion pass. Save state changes replaced the Menu subtree. Updated only status text in the private candidate and added a connected-node check. Sampled the third pointer during dispatch so cooldown expiry after rendering cannot erase evidence. Kept movement, rotation, positive cooldown, no path and cancellation assertions.
 - Diff check passed. Browser reruns pending. No FPS sample or live account test. No storage changes. Development remains 72213006 and fallback a80d0cd2. No deployment. Next, verify on isolated browser fixtures and inspect rollback evidence.
+
+## 2026-12-19 12:31:12 -05:00 · Pass the corrected Menu, login and Chrome family checks
+
+- Local Chromium and simulated WebKit passed normal and isolated verification login journeys on the corrected build, including the Menu identity assertion across saving, Google fixtures, managed setup, return, revocation, recovery and account separation. Chrome family walkthrough passed. At dispatch, the third pointer produced cooldown 14, rotation and movement with no path. Cancellation stopped motion. Input to next frame samples 1.3–3.6 ms. Vite 4.79 s.
+- No new defect in these runs. Software rendering replay and both-slot rollback checks still pending. No live account tests. No deployment. Development 72213006 with fallback a80d0cd2 remains separate from this candidate. Next, complete private regression and publication review.
