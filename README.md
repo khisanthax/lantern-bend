@@ -2,7 +2,7 @@
 
 A family-friendly cooperative survival game about making a home and defending a neighborhood. Hang moon lights, gather supplies in the woods and turn an upstairs bookcase into a kitchen barricade before dusk.
 
-**Milestone A is playable on the private development site and locally.** Open the private link in a regular browser tab and use Google sign-in or a managed player login. See the [roadmap](ROADMAP.md) for the status of expanded Google access. Start with the [playing guide](game/README.md). The Windows launcher and the website keep separate saves. See [hosted checks](docs/playtesting/hosted-preview.md) and [operator instructions](infrastructure/preview/README.md).
+**Milestone A is playable on the sign-in-protected development site and locally.** Open the development link in a regular browser tab and use a verified Google account or a managed player login. See the [roadmap](ROADMAP.md) for the status of expanded Google access. Start with the [playing guide](game/README.md). The Windows launcher and the website keep separate saves. See [hosted checks](docs/playtesting/hosted-preview.md) and [operator instructions](infrastructure/preview/README.md).
 
 **Local play.** On Windows, extract the checkout, install Node.js 24 if needed and double-click **Play Lantern Bend.cmd**. Keep its window open. The first run installs pinned dependencies and builds the game. The browser opens at `http://127.0.0.1:4177/`. Elsewhere run `npm start` and open that address in a WebGL 2 browser.
 

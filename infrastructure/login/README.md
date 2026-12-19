@@ -4,7 +4,7 @@ The private development site now uses **Google sign-in and managed player login*
 
 ## Player guide
 
-- **Continue with Google** opens a separate screen. In the updated development build, any verified Google account can join as a player. New profiles are keyed to the verified Google subject. Only existing manager grants allow management. Check the [roadmap](../../ROADMAP.md) for rollout status.
+- **Continue with Google** opens a separate screen. Any verified Google account can join the development site as a player. New profiles are keyed to the verified Google subject. Only existing manager grants allow management. Check the [roadmap](../../ROADMAP.md) for rollout status.
 - In **Menu → Player account**, an approved manager opens **Managed players**, chooses an available game alias and confirms permission. The three words and setup pass are displayed once. Give them to the player privately and separately. Keep login details out of screenshots and chat.
 - A managed player enters three words in order. Spaces or hyphens are accepted, with either case. On a new or cleared browser, open **New browser? Enter a setup pass**. A pass works once within 24 hours. A new one invalidates the previous one. Any signed-in device for that player or the assigned manager can issue a new pass. Returning browsers use the words and a separate browser proof for up to a year. This screen makes no Google requests.
 - Leave **Remember me** off for a temporary session of up to eight hours. The remembered option lasts up to 30 days. Sign out before handing over a shared device. The server checks access on every protected request. Open game tabs recheck when returning or within a minute while active.

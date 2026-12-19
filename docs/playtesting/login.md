@@ -44,3 +44,13 @@ For six-second samples with `node game/qa/devices.mjs chrome bench` and `node ga
 ## Still open
 
 On a physical iPad verify Safari account selection, the on-screen keyboard, background and resume behavior, audio, frame pacing and persistence after fully closing the browser. Windows WebKit simulates layout and touch input. Physical device behavior and family feedback remain unverified.
+
+## Verified Google player enrollment
+
+The development site now accepts new verified Google subjects as regular players. This changes the individual approval requirement in the earlier playtest. Existing grants stay bound to their original subjects and retain the same revocation checks. A new player gets a separate local namespace and no unassigned-world import option. The Google client and device-local save format are unchanged.
+
+Reproduce locally using Node 24 and the locked packages. Run `npm ci`, `npm test`, `npm run build` and `npm audit`. Run `npm run qa:login -- chromium` and `npm run qa:login -- webkit`, then repeat each with a final `verify` argument. That argument selects an isolated transition fixture only. The 55 automated checks and all four rehearsals passed. Chrome and Windows WebKit also passed a paired Worker and game rollback rehearsal on a disposable directory. The two independent subjects sharing one browser had separate outfits and no earlier-save prompts. The managed sign-in, previous backups, manager access and eligible import checks passed locally.
+
+The live profile, Worker, player directory, binding inventory and deployment were verified on the existing origin. The two login scripts matched the reviewed bundle. Chrome, Edge and simulated tablet WebKit reached the Google challenge and managed sign-in fields. All 13 tested game paths denied anonymous requests before and after activation. The old family form remains disabled.
+
+Still pending on the live site, sign in twice with a previously unlisted Google identity. Check for an independent profile, returning outfit, separate normal and practice slots and no manager controls. Recheck the existing manager and a disposable managed player's setup, return, sign-out and revocation. Check physical iPad Safari separately. Do not alter an existing family world or publish identity data. See [paired rollback](../../infrastructure/login/README.md#google-player-update).

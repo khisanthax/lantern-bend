@@ -5,7 +5,7 @@
 ### 2026-12-18 · Milestone A Google player access
 
 - Added player sign-up by verified Google identity to the development site in players mode. Existing grants keep the same checks. New players cannot claim unassigned family worlds through the old browser import prompt.
-- Local verification only. Deployment and independent live sign-in remain open.
+- Deployed the paired Worker and game assets to development. The updated sign-in pages and access controls passed live checks. Real-account sign-in and physical iPad verification remain open.
 
 ### 2026-12-18 · Milestone A performance
 
