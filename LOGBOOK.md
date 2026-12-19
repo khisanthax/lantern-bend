@@ -344,3 +344,27 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - Owner authorized publishing reviewed integrated implementation and tests while keeping original handoffs, restricted maps, art, music assets, identities, private configuration and evidence out of Git. Initial local reconstruction verified 279 owner-held inputs, rejected a mismatched package without creating inputs and created zero duplicates on a second run. A truncated shell pipeline initially obscured the rejection exit code. Direct retest returned 1 as expected.
 - Clean install, zero audit findings, 78 tests passed and build completed in 5.41 s. All 287 outputs matched the corrected private build. Full outgoing history secret scan passed. Local login and save tests passed. Development 72213006 with rollback a80d0cd2 unchanged. No deployment. Next, separate music scheduling code from its private score, reproduce the serving build and re-review both revisions.
+
+## 2026-12-19 12:50:06 -05:00 · Rebuild both the live source and browser fixes from clean checkouts
+
+- Prepared fd25a90 from main and #8 with the full stacked ancestry, then b515ea3 for the two browser fixes. The private pack now supplies only the score fragment alongside the map index, image and tiles. Scheduling code and tests are reviewable. Moved landmark literals out of public tests and pinned the full index digest. Added rejection and tracking checks.
+- Each checkout reconstructed 279 inputs, passed 37 plus 43 tests with no skips, clean install, zero audit findings and TypeScript. Vite 4.72 and 4.73 s. Both matched all 287 corresponding release or corrected files. Secret scan covered 69 commits without findings. No new defect. Prior local login and save verification applies to identical builds.
+- No deployment. Development 72213006, rollback a80d0cd2. The existing release and corrected candidate differ by two output files. Exact integration review pending. Keep stable tag and activation on hold.
+
+## 2026-12-19 12:52:12 -05:00 · Verify the exact approved integration tree on GitHub main
+
+- Fresh independent reviewer approved b515ea3 for GitHub integration only and independently repeated the tests and both 287-file comparisons. Verified 279 private input paths and both outgoing commits. Revised travel replay covered 2,700 m and 22 columns. Four streaming sweeps held 100 geometries and seven textures at 120 FPS. Retry and reload passed.
+- Merged #10 at 41a7210 with exactly the reviewed tree. #1 reported merged by GitHub. #2–7 are ancestors and #8 has later log entries. Check a fresh clone before resolving them. No unrelated work merged. No new defect.
+- Login, session and storage code unchanged from serving baseline. Disposable tests passed. No real account use. Development 72213006 and fallback a80d0cd2 untouched. Stable tag blocked by serving difference, outstanding acceptance and current no-deployment instruction. Next, verify fresh main and synchronize remaining records.
+
+## 2026-12-19 12:53:13 -05:00 · Verify a fresh GitHub clone and retire superseded reviews
+
+- Freshly cloned 41a7210 from GitHub and verified exact tree equality with the independently approved b515ea3. Prepared 279 inputs with a clean status. npm ci, zero audit findings, 37 and 43 tests passed with no skips in 1.25 s and 8.32 s. Vite 4.31 s with size advisory. All 287 files matched the candidate. Local login and save regression tests passed.
+- Confirmed #1 merged and exact tips of #2–7 ancestors of main. Closed #2–7 as superseded without deleting branches or reapplying old code. #9 and #10 merged. #8 retains only later log entries relative to the integration base. No defect found. Next, synchronize the remaining records and recheck inheritance.
+- No activation. Development last verified at 72213006 with rollback a80d0cd2. No real accounts accessed. Stable tag withheld pending serving parity and remaining live and physical acceptance.
+
+## 2026-12-19 12:53:36 -05:00 · Confirm unchanged Cloudflare development after the GitHub integration
+
+- Read-only profile, live status, rollback and access checks passed after #10. Development 72213006 is still active and newest. It matches the original paired package, not the Menu correction in main. Prior a80d0cd2 still available. Directory, runtime, player bindings, Worker-first protection and preview restrictions verified. No activation.
+- Chrome, Edge and simulated WebKit showed managed setup, approved login modules and Google challenge. Unsigned name changes, retired credentials and sampled asset paths denied. No real login, hosted session or family save opened. Local disposable compatibility passed earlier. No hosted FPS sample or new issue.
+- Stable designation remains blocked. Require separately authorized correction deployment, matching assets, signed-in continuity, physical iPad and outstanding human acceptance before reconsideration. Preserve newer data during recovery. No Milestone B.
