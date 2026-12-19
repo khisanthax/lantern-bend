@@ -756,11 +756,32 @@ export function model(i: Item, style: Style, day: number) {
       break
     case "desk":
     case "table":
+    case "forge":
+    case "engineering_table":
+    case "sewing_table":
+    case "apothecary_table":
     case "workbench":
     case "sink":
     case "stove":
       leg(i.w * 0.415, i.d * 0.38, 0.818)
       r(maple, 0, 0.85, 0, i.w, 0.128, i.d)
+      if(i.kind==="forge"){
+ r("#434454",0,1.1,0,1,.38,.7);b("#ff9748",0,1.31,0,.66,.06,.44)
+ for(const x of [-.46,.46])b("#793e36",x,1.4,0,.18,.38,.68)
+ }else if(i.kind==="apothecary_table"){
+ for(let j=0;j<4;j++){a.orb(colors[j],j*.29-.47,1.11,0,.24);b(cream,j*.29-.47,1.28,0,.09,.15,.09)}
+ }else if(i.kind==="sewing_table"){
+ for(let j=0;j<4;j++)r(colors[j],0,.97+j*.09,0,.72,.09,.51)
+ b(dark,-.48,1.2,0,.12,.6,.15)
+ }else if(i.kind==="engineering_table"){
+ b(dark,0,1.24,-.37,1.24,.71,.12)
+ for(const x of [-.42,0,.42])a.disc("#d79f42",x,.99,0,.32,.16)
+ }
+ if(i.charges>0){
+ b(dark,0,1.85,-.36,i.w,.11,.25)
+ for(let j=0;j<4;j++)r(colors[j],j*.26-.4,2,-.34,.17,.24,.18)
+ if(i.charges>1){b(dark,.45,1.45,.24,.14,1.05,.12);r("#dfab58",.34,1.86,.24,.53,.15,.18)}
+ }
       if (i.kind === "desk") {
         for (let j = 0; j < 3; j++)
           b(colors[6 - j], 0.347, 0.935 + j * 0.055, 0.095, 0.308, 0.049, 0.289, 0, 0.15 * j)

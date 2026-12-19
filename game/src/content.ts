@@ -211,7 +211,7 @@ export const label: Record<string, string> = {
   gate: "Back gate",
   slow_mat: "Slow mat",
   locked: "Locked home",
-  workbench: "Workbench",
+  workbench: "Workbench", sewing_table:"Sewing table",forge:"Forge",apothecary_table:"Apothecary table", engineering_table:"Engineering table",
   stove: "Stove",
   cupboard: "Cupboard",
   sofa: "Couch",

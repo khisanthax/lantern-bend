@@ -1,0 +1,62 @@
+import {dist,T} from "./content"
+import type {State} from "./sim"
+import {kit,recipeFor,changePack,packs,friendly,stations} from "./workshop"
+export const weapon=(k:string)=>/^(bat|axe|pick|bucket|sling|spear|greatsword|mallet|crossbow)$|_(sword|bat|axe|pick|mace|spear|crossbow|maul)$/.test(k)
+export const tier=(k:string)=>k.startsWith("steel_")||k.startsWith("heavy_")||k==="greatsword"?4:k.startsWith("iron_")?3:/^(metal_|scrap_|reinforced_|studded_)/.test(k)?2:1
+export function gearSlot(id:string){
+ for(const [slot,pattern] of Object.entries({arms:/shield$/,body:/vest$|coat$/,feet:/shoes$|boots$/,legs:/pants$/,head:/hood$|cap$|^hat$/,hands:/gloves$/,belt:/^tool_belt$/,neck:/^scarf$/,strap:/^rescue_sling$/}))if(pattern.test(id))return slot
+ return ""
+}
+export function deployable(id:string){
+ const r=recipeFor(id)
+ return !!r&&!r.opens&&(stations.has(id)||r.station==="engineering_table"||["chair","table","armchair","long_table","bookcase","cupboard","crate","large_crate","storage_wall","lamp","reading_lamp","candle","bouquet","pennant","cushion","curtains","blackout_drapes","blanket","thick_quilt","noise_maker","spike_board","bars","bumper","water_filter","spring_pad","frost_pad","steel_bars","folding_ladder","iron_door","iron_grille","steel_gate"].includes(id))
+}
+export function active(s:State,k:string){return (kit(s).buffs[k]||0)>s.tick}
+export function protection(s:State){
+ const worn=Object.values(kit(s).wear)
+ return Math.min(5,Math.floor(worn.reduce((n,k)=>n+(/vest|shield|pants|hood|cap|guard_gloves/.test(k)?(recipeFor(k)?.level||1):0),0)/2)+(active(s,"guard")?2:0))
+}
+export function useGear(s:State,id:string){
+ const p=s.p,a=kit(s),r=recipeFor(id)
+ if(!r||!p.bag[id])return "Check your bag"
+ if(Object.hasOwn(packs,id))return changePack(s,id)
+ if(weapon(id)){
+ a.weapon=id
+ p.held=id.endsWith("axe")?"axe":id==="bucket"?"cup":"bat"
+ return r.name+" equipped"
+ }
+ const slot=gearSlot(id)
+ if(slot){
+ if(a.wear[slot]===id){delete a.wear[slot];return r.name+" removed"}
+ a.wear[slot]=id;return r.name+" equipped"
+ }
+ const boost=(key:string,n:number)=>a.buffs[key]=s.tick+n*T
+ if(r.station==="stove"){
+ p.food=Math.min(100,p.food+(/tea|water/.test(id)?0:20+r.level*12))
+ if(/tea|soup|stew|broth|water|fruit/.test(id))p.water=Math.min(100,p.water+40)
+ if(/tea/.test(id))boost("energy",30*r.level)
+ if(/porridge|toast|stew|night_snack/.test(id))boost("full",60*r.level)
+ if(id==="energy_bar")boost("endurance",90)
+ if(id==="medicinal_broth")boost("regen",60)
+ if(id==="hearty_stew")boost("guard",60)
+ }else if(id==="repair_kit"||id==="mallet"){
+ const fixture=s.items.find(i=>i.f===p.f&&dist(i,p)<3&&["door","window","bookcase"].includes(i.kind)&&i.hp<({door:100,window:60,bookcase:120} as Record<string,number>)[i.kind])
+ if(!fixture)return "Stand by a damaged door, window or shelf"
+ fixture.hp=fixture.kind==="door"?100:fixture.kind==="window"?60:120
+ fixture.on=true;fixture.gone=-1
+ }else if(id==="bandage"||r.station==="apothecary_table"){
+ if(/bandage|salve|kit/.test(id)){
+ if(active(s,"recovery"))return "Wait for recovery"
+ p.hp=Math.min(100,p.hp+(id==="bandage"?12:25*r.level))
+ if(id==="trauma_kit")boost("recovery",30)
+ }else if(/energy|stamina|endurance/.test(id)){
+ p.energy=Math.min(100,p.energy+30*r.level)
+ if(id==="endurance_elixir")boost("endurance",120)
+ }else if(/herbal_paste|resistance|guard/.test(id))boost("guard",25*r.level)
+ else if(/scent|mist|repellent/.test(id))boost("hidden",20*r.level)
+ else if(id==="antidote")delete a.buffs.upset
+ else boost(id,45*r.level)
+ }else return "Ingredient · check Craft"
+ p.bag[id]--
+ return r.name+" used"
+}

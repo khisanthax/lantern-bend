@@ -1,3 +1,4 @@
+import {useGear,active,protection,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
 import { workshop,newKit,kit,capacity,stations,bind,changePack,recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
 import { z } from "zod"
@@ -148,7 +149,7 @@ export const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("make"), id: z.string(), station:z.string().optional() }),
  z.object({type:z.literal("upgrade"),station:z.string(),id:z.string()}),
  z.object({type:z.literal("bind"),key:z.string(),slot:count.max(9)}),
- z.object({type:z.literal("pack"),key:z.string()}),
+ z.object({type:z.literal("gear"),key:z.string()}),z.object({type:z.literal("pack"),key:z.string()}),
   z.object({ type: z.literal("transfer"), key: z.string(), take: z.boolean() }),
   z.object({ type: z.literal("furnish"), id:z.string() }),
   z.object({ type: z.literal("climb"), direction: z.int().min(-1).max(1) }),
@@ -572,7 +573,7 @@ export class Game {
           i.gone >= 0 ||
           s.carry ||
           i.owner ||
-          !stations.has(i.kind)&&!["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
+          !deployable(i.kind)&&!["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
             i.kind,
           ) ||
           (!s.paused && dist(p, i) > range(i))
@@ -610,10 +611,11 @@ export class Game {
  break
  case "upgrade":this.note(startOrder(s,a.id,a.station,true));break
  case "bind":this.note(bind(s,a.slot,a.key));break
+ case "gear":this.note(useGear(s,a.key));break
  case "pack":this.note(changePack(s,a.key))
         break
       case "furnish": {
-        if ((!stations.has(a.id)&&!["chair","table"].includes(a.id))||s.items.length>=1000||s.carry || s.craft || !home(p) || !p.bag[a.id])
+        if (!deployable(a.id)||s.items.length>=1000||s.carry || s.craft || !home(p) || !p.bag[a.id])
           return this.note("Use this inside with empty hands")
         const i = prop(
           "made_" + s.seq,
@@ -702,6 +704,7 @@ export class Game {
         break
       }
       case "hold":
+        kit(s).weapon=""
         if (!p.bag[a.tool]) return this.note("Check your bag for this tool")
         p.held = a.tool
         break
@@ -838,17 +841,19 @@ export class Game {
       p = s.p
     if (s.carry) return this.note("Put down the furniture to attack")
     if (p.cool) return
-    const weapon = p.held ?? "bat"
+    const weapon = kit(s).weapon||p.held||"bat"
+    const reach=weapon.includes("bow")||weapon==="sling"?active(s,"focus_drops")?14:10:weapon.includes("spear")?3.6:2
     if (weapon === "cup" || !p.bag[weapon]) return this.note("Equip the bat or axe to attack")
     p.cool = 14
     p.shield = 0
     this.sound(8, p)
     const u = s.units
-      .filter((u) => !p.f && dist(p, u) <= 2 && clear(p, u, obstacles(s, 0, true), 0.05))
+      .filter((u) => !p.f && dist(p, u) <= reach && clear(p, u, obstacles(s, 0, true), 0.05))
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
     if (!u) return this.note("Swing! Get within 2 m")
     p.angle = Math.atan2(u.x - p.x, u.z - p.z)
-    this.damage(u, 12, p.id)
+    if(/bat|maul|mace/.test(weapon)&&weapon!=="bat")u.slow=10*tier(weapon)
+    this.damage(u,12+4*(tier(weapon)-1)+(weapon.includes("sword")?3:0),p.id)
   }
   damage(u: Enemy, n: number, actor?: string) {
     const s = this.s
@@ -908,19 +913,20 @@ export class Game {
         this.note("Home safe · Protected for 10 s")
       }
     } else {
-      p.food = Math.max(0, p.food - 1 / 1200)
+      if(active(s,"regen")&&s.tick%T===0)p.hp=Math.min(100,p.hp+1)
+      p.food = Math.max(0, p.food - (active(s,"full")?.3:1) / 1200)
       p.water = Math.max(0, p.water - 1.5 / 1200)
       const n = Math.hypot(input.x, input.z),
         run = (n || p.path.length) && input.sprint && !s.carry && p.energy >= 0.5
-      if (!run && (n || p.path.length) && s.tick % 6 === 0) this.sound(3, p)
+      if (!run && (n || p.path.length) && s.tick % 6 === 0) this.sound(kit(s).wear.feet==="cloth_shoes"?1:3, p)
       if (run) {
         p.tired = 30
-        p.energy -= 0.5
+        p.energy -= active(s,"endurance")?.3:kit(s).wear.feet==="runner_boots"?.35:kit(s).wear.feet==="hiking_boots"?.42:.5
         this.sound(16, p)
       } else if (p.tired) p.tired--
-      else p.energy = Math.min(100, p.energy + 0.6 * (p.food < 10 || p.water < 10 ? 0.75 : 1))
+      else p.energy = Math.min(100, p.energy + (active(s,"energy")?1:0.6) * (p.food < 10 || p.water < 10 ? 0.75 : 1))
       const speed =
-        ((s.carry ? 1.8 : run ? 4.2 : 2.4) / T) * (n ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
+        ((s.carry ? kit(s).wear.strap?2.2:1.8 : run ? 4.2 : 2.4) / T) * (n ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
       if (p.stair) this.stepStairs(input, speed)
       else if (n) {
         this.stand()
@@ -1029,7 +1035,7 @@ export class Game {
         u.noise = { ...s.noise }
       }
       const sees =
-        (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < 12 && clear(u, p, boxes, 0.1)
+        (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < (active(s,"hidden")?4:kit(s).wear.body==="camouflage_coat"?8:12) && clear(u, p, boxes, 0.1)
       if (!sees && u.focus === "player") {
         u.noise = { ...u.noise, x: p.x, z: p.z }
         u.investigate = s.tick + 6 * T
@@ -1074,8 +1080,7 @@ export class Game {
       u.hitAt = s.tick + 40
       this.changed = true
       if (sees && !p.shield && !p.dead) {
-        p.hp = Math.max(0, p.hp - 6)
-        this.note("Ouch! −6 HP")
+        const loss=6-protection(s);p.hp=Math.max(0,p.hp-loss);this.note("Ouch! −"+loss+" HP")
         if (!p.hp) {
           this.stand()
           delete p.stair

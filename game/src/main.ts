@@ -10,6 +10,8 @@ import { movement, controls, initialYaw, initialPitch } from "./controls"
 import { restriction, canReachGlass } from "./sim"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
+import {deployable,weapon,gearSlot} from "./gear"
+import {kit,capacity,stations,level,upgrades,reason,stationFor,packs} from "./workshop"
 import { available, friendly, slots, recipeFor } from "./kitchen"
 import {
   createElement,
@@ -122,6 +124,7 @@ readout.id = "frame-rate"
 readout.hidden = true
 document.body.append(readout)
 import "./minimal.css"
+import "./workshop.css"
 import { picture } from "./pictures"
 const actionWords: Record<string, string> = {
   wear: "Wear",
@@ -631,7 +634,7 @@ function renderPanel() {
       '<div class="counts">' +
       ico("Backpack") +
       slots(p.bag) +
-      "/16 " +
+      "/"+capacity(s)+" " +
       ico("Apple") +
       Math.ceil(p.food) +
       " " +
@@ -672,7 +675,11 @@ function renderPanel() {
           (tool(id) && id !== "cup"
             ? ico("Swords") + "12 · 2 m" + (equipped !== "cup" && equipped !== id ? " =" : "")
             : "") +
-          (equipped === id
+          '<details><summary>Shortcuts</summary><div class="bindings">'+kit(s).quick.map((k,i)=>btn("link-"+i,"Link to slot "+((i+1)%10),undefined,k===id?"primary":"",String((i+1)%10))).join("")+(kit(s).quick.includes(id)?btn("unlink","Clear"):"")+'</div></details>'+
+          (deployable(id)?btn("furnish-"+id,"Place"):
+           !tool(id)&&id!=="meal"&&id!=="clean_water"&&id!=="slow_mat"&&recipeFor(id)&&!["thread","cloth","rope","nails","spring","metal_plate","wire","hinge"].includes(id)?
+           btn("usegear-"+id,kit(s).pack===id||Object.values(kit(s).wear).includes(id)?"Remove":weapon(id)||gearSlot(id)||packs[id]?"Equip":"Use"):
+           equipped === id
             ? "✓ Equipped"
             : tool(id)
               ? btn("equip", "Equip", undefined, "primary")
@@ -686,7 +693,7 @@ function renderPanel() {
                       ? btn("furnish-" + id, "Place")
                       : btn("craftMenu", "Craft")) +
           "<details><summary>Details</summary>" +
-          (facts[id] ||
+          (facts[id] || recipeFor(id)?.effect ||
             available
               .filter((r) => id in r.inputs)
               .map((r) => friendly(r.output))
@@ -717,13 +724,22 @@ function renderPanel() {
         .join("") || "—"
     html = heading("Storage") + stock(s.storage, "take") + "<h2>Backpack</h2>" + stock(p.bag, "store")
   }
-  if (["stove", "workbench", "craft"].includes(panel)) {
+  if (stations.has(panel)||panel==="craft") {
     const station = panel === "craft" ? "hands" : panel,
       list = available.filter((r) => r.station === station)
-    const active = list.find((r) => r.output === recipe) ?? list[0]
-    const enough = (r: typeof active) => Object.entries(r.inputs).every(([k, n]) => (p.bag[k] || 0) >= n)
+    const site=stationFor(s,station,g.station)
+    const rank=site?level(site):0
+    const up=upgrades.find(r=>r.station===station&&r.level===rank)
+    const active = list.find((r) => r.output === recipe) ?? list.find(r=>r.output===(station==="hands"?"slow_mat":"meal"))??list[0]
+    const missing=(r:typeof active)=>reason(s,r,site?.id)
+    const enough = (r: typeof active) => !missing(r)
     html =
-      heading(station === "hands" ? "Craft" : station === "stove" ? "Stove" : "Workbench") +
+      heading(station==="hands"?"Craft":friendly(station)+" · "+rank)+
+ (site?'<section class="improve">'+btn("shiftstation","Move","Armchair")+(up?
+ '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+(p.bag[k]||0)+'/'+n+((p.bag[k]||0)>=n?" ✓":"")+'</span>').join("")+'</div>'+
+ btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft?"<button disabled":"<button")+
+ '<b>'+missing(up)+'</b><details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
+ '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+
       '<div class="plans">' +
       list
         .map(
@@ -735,7 +751,7 @@ function renderPanel() {
             "<strong>" +
             friendly(r.output) +
             "</strong><span>" +
-            r.seconds +
+            (r.level?"L"+r.level+" · ":"")+r.seconds +
             "s " +
             (enough(r) ? "✓" : "−") +
             "</span>" +
@@ -875,9 +891,24 @@ function doAction(key: string) {
       }
     }
   }
+  if(parts[0]==="link"||key==="unlink"){
+ cmd({type:"bind",key:key==="unlink"?"":chosen,slot:key==="unlink"?kit(s).quick.indexOf(chosen):Number(parts[1])});renderPanel();return
+ }
+ if(key==="shiftstation"){close();cmd({type:"carry",id:g.station});return}
+ if(parts[0]==="upgrade"){close();cmd({type:"upgrade",station:g.station,id:parts[1]});return}
+ if(parts[0]==="quick"||parts[0]==="usegear"){
+ const k=parts[0]==="quick"?kit(s).quick[Number(parts[1])]:parts[1]
+ if(!k||!p.bag[k])return open("bag")
+ close()
+ if(["bat","axe","cup"].includes(k))return doAction(k)
+ if(k==="meal"||k==="clean_water"||k==="slow_mat")return doAction(k==="meal"?"eat":k==="clean_water"?"drink":"mat")
+ if(deployable(k))return cmd({type:"furnish",id:k})
+ cmd({type:"gear",key:k});return
+ }
   if (parts[0] === "make") {
+    const station=stations.has(panel)?g.station:undefined
     close()
-    cmd({ type: "make", id: parts[1] })
+    cmd({ type: "make", id: parts[1],station })
     return
   }
   if (parts[0] === "take" || parts[0] === "store") {
@@ -1303,6 +1334,7 @@ window.onkeydown = (e) => {
   }
   if (e.code === "KeyE" && !e.repeat) doAction("interact")
   if (e.code === "KeyR" && !e.repeat) doAction("rotate")
+  if(!panel&&!e.repeat&&/^Digit[0-9]$/.test(e.code))doAction("quick-"+((Number(e.code.at(-1))+9)%10))
   keys.add(e.code)
 }
 window.onkeyup = (e) => keys.delete(e.code)
@@ -1357,21 +1389,16 @@ function update() {
   const bag = s.p.bag,
     held = s.p.held ?? "bat"
   const smash = canReachGlass(s)
-  const key = [held, bag.bat, bag.axe, bag.cup, smash].join(":")
-  if (barKey !== key) {
-    barKey = key
-    $("#tools").innerHTML =
-      (["bat", "axe", "cup"] as const)
-        .filter((k) => bag[k])
-        .map((k) =>
-          btn(
-            k,
-            k === "bat" ? "Bat" : k === "axe" ? "Axe" : "Cup",
-            k === "bat" ? undefined : k === "axe" ? "Axe" : "GlassWater",
-            held === k ? "held" : "",
-          ),
-        )
-        .join("") + (smash ? btn("smash", "Strike glass", "Hammer") : "")
+  const bar=kit(s).quick
+  const equipped=kit(s).weapon||held
+  const key=[equipped,smash,...bar,...bar.map(k=>bag[k])].join(":")
+  if(barKey!==key){
+   barKey=key
+   $("#tools").innerHTML=bar.map((k,i)=>{
+    const n=bag[k]||0,digit=(i+1)%10
+    const code=n&&["bat","axe","cup"].includes(k)?k:"quick-"+i
+    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n:"empty"),undefined,n&&equipped===k?"held":"","<small>"+digit+"</small>"+(n?picture(k,ico(iconFor[k]||(weapon(k)?"Swords":"Package")))+"<b>"+n+"</b>":"＋"))
+   }).join("")+(smash?btn("smash","Strike glass","Hammer"):"")
   }
   if (balances?.[0] === s) {
     const delta = [s.p.gold - balances[1], s.house - balances[2]]
@@ -1581,7 +1608,7 @@ function update() {
               ? ""
               : task || hint) +
     '</div><div class="bar pane">' +
-    quick.map(([id, name, i]) => btn(id, name, i)).join("") +
+    quick.map(([id, name, i]) => btn(id, name, i, "",id==="bag"?"Bag "+slots(bag)+"/"+capacity(s):undefined)).join("") +
     "</div></div>" +
     '<div class="travel">' +
     (p.stair
