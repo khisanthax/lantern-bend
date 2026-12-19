@@ -94,8 +94,9 @@ No game version has been released.
 - Added wandering groups, sound investigation, bounded pursuit and grouped defenses. Protected possessions through respawn.
 - Added adaptive dense touch startup, camera-aware entry checks and backward-compatible save views. See [verification scope](docs/playtesting/crafting-v2.md).
 
-### Unreleased · Survivor’s Journal and home defense
+### 2026-12-19 · Survivor’s Journal and home defense · deployed to development
 
 - Added 30 optional introductory objectives, 775 Survivor XP, a collapsible right-side tracker and permanent journal.
 - Added the one-time starting slingshot entitlement, unlimited ranged ammunition, visible projectile feedback, full-speed analog sprint and reduced exterior hearing.
 - Expanded furniture and layered defense placement across the playable house, increased durability, added proportional material repairs and retained destroyed furniture identity.
+- Corrected phone tracker label fit and panel notification overlap. All locally applicable release checks and live protected-entry checks passed. Signed-in hosted gameplay and physical iPad acceptance remain open. See [verified results](docs/playtesting/survivor-journal.md).

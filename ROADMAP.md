@@ -49,6 +49,6 @@ Preserve all Milestone A features and [private build inputs](docs/private-build.
 
 [Track C01–C20](docs/playtesting/crafting-v2.md). Verify the 185-action tree, six stations, inventory, world resources, roaming groups, scheduled defenses and no-loss recovery. Keep private activation gated on exact review, reproducibility and protected continuity checks. Milestone B remains deferred.
 
-### Survivor’s Journal and home defense · candidate
+### Survivor’s Journal and home defense · live on development
 
-[Track this expansion](docs/playtesting/survivor-journal.md). Assess every introductory quest, ranged weapon, movement and hearing correction, the three accessible house openings, repairs, wave survivability and protected save continuity before integration. Physical and signed-in hosted acceptance remain separate.
+[Track this expansion](docs/playtesting/survivor-journal.md). Implemented, tested and independently approved. PR #13 merged, the exact development release is active, and protected hosted checks passed. Physical-device play, signed-in hosted gameplay and natural long-form progression acceptance remain open.
