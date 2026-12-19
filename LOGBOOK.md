@@ -323,3 +323,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Recovered the full original consolidation request from the earlier project conversation. The original remote matrix file is still unavailable. Rebuilding traceability from the actual instructions, including the requirement for a secure private dependency build. Current owner instruction prohibits game deployment.
 - Audited all seven clean worktrees and the stacked development history. Preserved main before and after #9, playable branches and reference branch in a verified private Git bundle. No shared history rewritten or drafts closed. No gameplay performance test in this recovery step.
 - Both browser corrections independently approved. Full approval remains pending exact safe tree and reproducibility review. No login, save or Cloudflare changes. Development 72213006 and fallback a80d0cd2 retained. Next, reconcile the four records, isolate restricted inputs, test a clean reconstruction and repeat independent review.
+
+## 2026-12-19 12:43:37 -05:00 · Complete the natural-clock defense and reconstruct consolidation coverage
+
+- Chrome at 1366 × 768 completed Night 3 in 180.7 s, switched styles, reloaded mid-wave, reached Day 4, verified one reward and unchanged personal state. Storybook 119.8 FPS and Blocky 120 FPS with 8.4 ms p95 and zero sampled stalls above 100 ms. Local disposable worlds. No new defect or live login.
+- Reconstructed 145 source-line checks from the recovered ten-phase request, separately from the historical audit count. The first private export hit a Windows command length limit. Writing bounded chunks succeeded. Resolved four governance conflicts in an isolated working index against #8, identical to its snapshot before adding later features. No game integration into main yet.
+- Full release approval remains open. Development 72213006, rollback a80d0cd2. No deployment. Next, verify dependency separation and replay a fresh checkout.
