@@ -190,7 +190,10 @@ try {
   browser =
     mode === "webkit"
       ? await webkit.launch()
-      : await chromium.launch({ args: ["--enable-unsafe-swiftshader"] })
+      : await chromium.launch({
+          channel: process.platform === "win32" && !process.argv.includes("software") ? "chrome" : undefined,
+          args: ["--enable-unsafe-swiftshader"],
+        })
   const a = await newPlayer()
   await a.getByText("Managed Player Login", { exact: true }).waitFor()
   mkdirSync("evidence", { recursive: true })

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 2026-12-18 · Family controls and display settings
+
+- Steer with the stick, orbit by dragging and use a separate Attack button. The selected bat, axe or cup appears in hand. A deliberate Strike glass action damages kitchen glass. Walkers visibly pound doors and windows. Broken door frames remain and repairs restore the panel.
+- Mix new outfit pieces, see why dressing is unavailable, track My Gold and House Gold, and resume or restart practice independently. Fixed a downstairs walker blocking upstairs outfit changes outside a wave.
+- Choose Automatic, Performance, Balanced or High Quality. Daylight Mode brightens night without changing the clock. Both preferences stay outside the world. [Family checks](docs/playtesting/family-controls.md) describe evidence and limits.
+
+- The development rollout passed provider and signed-out checks. Interactive hosted play and physical iPad acceptance remain open.
+
 ### 2026-12-18 · Illustrated Milestone A preview
 
 - New profiles start in Storybook. Timber, patterned plaster, cloth, glass, warm light and cool shadows distinguish the elevated house from the misty street. Existing style choices still work.

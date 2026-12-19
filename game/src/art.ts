@@ -345,8 +345,9 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
   const joints: THREE.Mesh[] = []
   const skin = monster ? "#93a181" : skins[l.skin],
     hair = monster ? "#3f514e" : hairColors[l.dye],
-    shirt = monster ? "#705557" : colors[l.shirt],
-    pants = monster ? "#425970" : colors[l.pants],
+    trim = monster ? 0 : (l.details ?? 0),
+    shirt = monster ? "#705557" : trim & 64 ? "#217965" : trim & 128 ? "#d9484e" : colors[l.shirt],
+    pants = monster ? "#425970" : trim & 256 ? "#788356" : colors[l.pants],
     shoe = colors[l.feet]
   for (const s of [-1, 1]) {
     const leg = new Art(style),
@@ -356,6 +357,19 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
     shin.round(l.bottom === 1 ? skin : pants, 0, -0.052, sit ? 0.41 : 0, 0.22, 0.219, 0.23)
     shin.round(shoe, 0, -0.136, sit ? 0.5 : 0.045, 0.255, l.shoe === 1 ? 0.32 : 0.2, 0.36)
     shin.round(l.shoe === 2 ? gold : cream, 0, -0.205, sit ? 0.51 : 0.055, 0.26, 0.065, 0.38)
+    if (trim & 256) {
+      leg.round("#8b9352", s * 0.109, -0.147, 0, 0.096, 0.164, 0.19)
+      shin.round(pants, 0, -0.063, 0, 0.24, 0.228, 0.24)
+    }
+    if (trim & 512) {
+      shin.round("#d4ddee", 0, -0.114, 0.044, 0.279, 0.291, 0.389)
+      shin.round("#424460", 0, -0.192, 0.056, 0.285, 0.083, 0.403)
+    }
+    if (!monster && (l.details ?? 0) & 2) leg.round("#ffc968", 0, -0.166, 0, 0.248, 0.131, 0.317)
+    if (!monster && (l.details ?? 0) & 4) {
+      shin.round("#ffb239", 0, -0.09, 0, 0.287, 0.405, 0.305)
+      shin.round("#ffc952", 0, -0.143, 0.108, 0.29, 0.21, 0.306)
+    }
     const foot = leg.mesh(true),
       knee = shin.mesh(true)
     knee.position.y = -0.2
@@ -433,7 +447,47 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
       }
     }
   }
+  if (!monster) {
+    const bits = l.details ?? 0
+    if (bits & 64)
+      for (const side of [-1, 1]) {
+        b("#f4dac3", 0, 0.805, side * 0.207, 0.564, 0.093, 0.046)
+        for (const j of [-1, 0, 1])
+          b("#d99e47", j * 0.168, 0.708, side * 0.212, 0.122, 0.122, 0.044, 0, 0, 0.785)
+      }
+    if (bits & 128)
+      for (const side of [-1, 1]) {
+        a.orb("#ffca67", 0, 0.796, side * 0.217, 0.297, 0.297, 0.059)
+        b("#ef8753", 0, 0.716, side * 0.25, 0.48, 0.07, 0.032)
+      }
+    if (bits & 1) {
+      for (const side of [-1, 1]) {
+        b("#803e48", 0, 0.76, side * 0.199, 0.577, 0.43, 0.042)
+        for (const j of [-1, 0, 1]) {
+          b("#ffbb79", j * 0.18, 0.76, side * 0.225, 0.026, 0.43, 0.015)
+          b("#ffbb79", 0, 0.76 + j * 0.135, side * 0.225, 0.58, 0.026, 0.015)
+        }
+      }
+    }
+    if (bits & 8)
+      for (const side of [-1, 1])
+        for (let j = 0; j < 5; j++)
+          a.orb(j === 4 ? gold : hair, side * (0.385 + 0.028 * Math.sin(j)), 1.45 - j * 0.132, -0.14, 0.192)
+    if (bits & 16) {
+      for (const sign of [-1, 1]) {
+        a.orb("#39283c", 0.17 * sign, 1.31, 0.331, 0.31, 0.283, 0.052)
+        a.orb("#426378", 0.17 * sign, 1.31, 0.358, 0.245, 0.224, 0.051)
+        a.orb(cream, 0.17 * sign + 0.04, 1.357, 0.39, 0.064)
+      }
+      b(gold, 0, 1.32, 0.34, 0.1, 0.036, 0.037)
+    }
+    if (bits & 32) {
+      b("#51ccad", 0, 0.973, 0, 0.69, 0.171, 0.522)
+      b("#309481", -0.163, 0.79, 0.24, 0.16, 0.42, 0.063)
+    }
+  }
   if (monster) {
+    for (const j of [-1, 1]) b("#322835", j * 0.166, 1.391, 0.324, 0.194, 0.053, 0.047, 0, 0, j * 0.32)
     if (a.soft) {
       for (const j of [-1, 1]) {
         b("#4d3934", j * 0.14, 0.78, 0.193, 0.165, 0.27, 0.035, 0, 0, 0.1 * j)
@@ -511,10 +565,13 @@ export function climbPose(body: THREE.Mesh, phase: number, facing: number, held:
     limbs[j * 2 + 1].rotation.x = held ? -1.23 : Math.cos(phase * Math.PI + j * Math.PI) * 0.49 * facing
   }
 }
-export function tool(style: Style, axe: boolean) {
+export function tool(style: Style, held: string) {
   const a = new Art(style)
   a.round("#814228", 0, -0.38, 0.245, 0.085, 0.09, 0.68)
-  if (axe) {
+  if (held === "cup") {
+    a.disc("#8ee1da", 0, -0.32, 0.36, 0.16, 0.31)
+    a.disc("#2f5664", 0, -0.159, 0.36, 0.135, 0.015)
+  } else if (held === "axe") {
     a.round("#798999", 0, -0.37, 0.574, 0.14, 0.352, 0.21)
     a.box("#dfede8", 0, -0.553, 0.574, 0.145, 0.05, 0.244)
   } else {
@@ -576,6 +633,27 @@ export function releaseGeometry(m: THREE.Object3D) {
   })
 }
 
+function debris(parent: THREE.Mesh, style: Style, glass = false) {
+  const a = new Art(style)
+  for (let j = 0; j < 9; j++)
+    a.box(
+      glass ? "#ace7fa" : "#e9ac70",
+      0.64 * Math.sin(j),
+      0.35 * Math.sin(j * 7),
+      0.64 * Math.cos(j),
+      0.08,
+      0.17,
+      0.048,
+      j,
+      0,
+      j,
+    )
+  const m = a.mesh()
+  m.name = "chips"
+  m.visible = m.castShadow = false
+  parent.add(m)
+  return parent
+}
 export function model(i: Item, style: Style, day: number) {
   const a = new Art(style),
     b = a.box,
@@ -796,10 +874,66 @@ export function model(i: Item, style: Style, day: number) {
       break
     }
     case "window":
-      a.window(0, 0, i.hp === 0, i.hp < 50)
+      if (i.hp) {
+        a.window(0, 0, false, i.hp < 60)
+        for (let j = 0; j < Math.floor((60 - i.hp) / 12); j++)
+          b("#fff5da", 0.57 - j * 0.28, 1.34, 0.19, 0.023, 0.53, 0.024, 0, 0, (-1) ** j * 0.6)
+      } else {
+        for (const sign of [-1, 1]) {
+          b(oak, sign, 1.33, 0, 0.159, 2.66, 0.21)
+          b(maple, 0, 1.63 + sign * 0.94, 0, 2.12, 0.14, 0.286)
+        }
+        for (let j = 0; j < 12; j++)
+          b("#a8dee3", 0.84 * Math.sin(j), 0.09, 0.71 * Math.cos(j), 0.134, 0.04, 0.195, 0, j, 0.14)
+      }
       break
+    case "door": {
+      for (const sign of [-1, 1]) {
+        b(dark, sign * 1.015, 1.42, 0, 0.206, 2.84, 0.36)
+        b(maple, sign * 1.016, 1.42, 0.187, 0.112, 2.84, 0.036)
+        a.lantern(sign * 1.16, 2.15, 0.23)
+      }
+      b(dark, 0, 2.68, 0, 2.34, 0.237, 0.389)
+      b(oak, 0, 0.04, 0, 2.04, 0.08, 0.405)
+      if (!i.hp)
+        for (let j = 0; j < 9; j++)
+          b(maple, Math.sin(j * 4) * 0.88, 0.09, 0.51 * Math.cos(j), 0.42, 0.062, 0.121, 0, j, 0)
+      const frame = a.mesh()
+      if (i.hp) {
+        const leaf = new Art(style),
+          wood = i.id === "front" ? "#476666" : "#874536"
+        leaf.surface = finish.timber
+        leaf.box(wood, 0.916, 1.32, 0, 1.832, 2.49, 0.12)
+        for (const side of [-1, 1]) {
+          for (const x of [0.49, 1.342])
+            for (const y of [0.68, 1.94]) {
+              leaf.box(dark, x, y, 0.07 * side, 0.69, 0.975, 0.047)
+              leaf.box(wood, x, y, 0.101 * side, 0.585, 0.853, 0.03)
+            }
+          for (const y of [0.36, 1.36, 2.32]) leaf.box("#33303a", 0.104, y, 0.101 * side, 0.236, 0.11, 0.072)
+          leaf.orb(gold, 1.62, 1.24, side * 0.181, 0.173)
+          for (let k = 0; k < Math.floor((100 - i.hp) / 20); k++)
+            leaf.box(
+              "#241e24",
+              0.4 + k * 0.28,
+              1.51 - k * 0.156,
+              0.127 * side,
+              0.057,
+              0.89,
+              0.03,
+              0,
+              0,
+              0.42 * (-1) ** k,
+            )
+        }
+        const panel = leaf.mesh()
+        panel.name = "leaf"
+        panel.position.x = -0.916
+        frame.add(panel)
+      }
+      return debris(frame, style)
+    }
     case "gate":
-    case "door":
       for (const k of [-1, 1]) {
         b(dark, k, 0.82, 0, 0.16, 1.68, 0.208)
         a.lantern(k, 1.67, 0)
@@ -913,5 +1047,6 @@ export function model(i: Item, style: Style, day: number) {
       r("#de6991", 0, 0.6, 0, 0.75, 1.1, 0.75)
       a.star(cream, 0, 0.6, 0.4, 0.4)
   }
-  return a.mesh(true)
+  const mesh = a.mesh(true)
+  return i.kind === "window" ? debris(mesh, style, true) : i.id === "shelf" ? debris(mesh, style) : mesh
 }

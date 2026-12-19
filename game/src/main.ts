@@ -2,6 +2,9 @@ import "@fontsource/nunito/latin-800.css"
 import "@fontsource/nunito/latin-900.css"
 import "@fontsource/fraunces/latin-700.css"
 import "./style.css"
+import "./family.css"
+import { movement, controls, initialYaw, initialPitch } from "./controls"
+import { restriction, canReachGlass } from "./sim"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
 import { available, friendly, slots, recipeFor } from "./kitchen"
@@ -52,7 +55,7 @@ import {
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
 import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
 import { FrameReadout } from "./quality"
-import { View, gameplaySpan } from "./view"
+import { View, gameplaySpan, modes } from "./view"
 import { importPreview, store } from "./store"
 import { guardPlayer, player, prefix } from "./player"
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!
@@ -122,6 +125,8 @@ const clock = (ticks: number) => {
   return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0")
 }
 const say = (msg: string) => {
+  if (!toast.hidden && toast.classList.contains("reason") && /^(Knock|Ouch)/.test(msg)) return
+  toast.classList.toggle("reason", msg.includes("\n") || msg.startsWith("GO INSIDE"))
   toast.textContent = msg
   toast.hidden = false
   clearTimeout(timeout)
@@ -149,6 +154,8 @@ try {
 } catch {
   recovery = true
 }
+let practiceExists = slot === "practice" || !!(await store.load("practice").catch(() => true))
+const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
 const g = new Game(s)
 let port = localSession(g)
 const sound = new Soundtrack()
@@ -168,9 +175,11 @@ const view = (() => {
   }
 })()
 view.reduced = localStorage.lbReduced === "1" || matchMedia("(prefers-reduced-motion: reduce)").matches
+view.mode = Math.max(0, modes.indexOf(localStorage[prefix + "quality"]))
+view.resize()
+view.daylight = localStorage[prefix + "daylight"] === "1"
 const keys = new Set<string>()
 function cmd(action: Action) {
-  if (action.type === "swing") view.axe = false
   dispatch(port, g, action)
   events()
 }
@@ -182,7 +191,8 @@ function followPlayer() {
 function use(id?: string) {
   if (!id) return say("Try again after the plants grow back")
   followPlayer()
-  view.axe = get(s, id)?.kind === "tree"
+  if (get(s, id)?.kind === "tree" && s.p.bag.axe && s.p.held !== "axe") cmd({ type: "hold", tool: "axe" })
+  if (id === "stream" && s.p.bag.cup) cmd({ type: "hold", tool: "cup" })
   view.focus = null
   cmd({ type: "use", id })
 }
@@ -208,14 +218,22 @@ async function save() {
     await store.save(s)
     saving = "Saved"
     lastSave = performance.now()
+    return true
   } catch {
     saving = "Save failed"
     say("Can't save here · Export from Menu")
   }
 }
 async function switchWorld(to: Slot, reset = false) {
-  if (reset && !confirm("Start over in this slot? Export first to keep a copy.")) return
-  await save()
+  if (
+    reset &&
+    (slot !== "practice" ||
+      to !== "practice" ||
+      !confirm("Restart Night 3? Only practice will start over. Your Personal World stays safe."))
+  )
+    return
+  if (!(await save())) return
+  if (to === "practice") practiceExists = true
   try {
     const loaded = reset ? undefined : await store.load(to)
     slot = to
@@ -235,10 +253,12 @@ async function switchWorld(to: Slot, reset = false) {
     if (s.paused) open("room")
     say(
       slot === "practice"
-        ? "Local practice · Bring the shelf downstairs"
+        ? loaded
+          ? "Night 3 practice · Welcome back"
+          : "Practice only · Bring the shelf downstairs"
         : "Day " + s.day + " · Welcome home",
     )
-    await save()
+    if (!loaded) await save()
   } catch {
     slot = to
     recovery = true
@@ -267,6 +287,8 @@ function open(name: string) {
   if (panel === "look" && name !== "look") close(false)
   if (name === "look" || name === "room") followPlayer()
   if (name === "look" || name === "room") {
+    const why = restriction(s, name === "look")
+    if (!s.paused && why) return say(why)
     if (!s.paused) cmd({ type: "pause" })
     if (!s.paused) return
     if (name === "look" && panel !== "look") {
@@ -280,6 +302,7 @@ function open(name: string) {
     }
   }
   if (name !== panel) aside.scrollTop = 0
+  pad.reset()
   panel = name
   aside.hidden = false
   keys.clear()
@@ -303,7 +326,10 @@ function renderPanel() {
   const p = s.p,
     l = view.preview || p.look
   const choices = (field: keyof Look, title: string) =>
-    '<div class="choice">' + title + btn("cycle-" + field, fields[field][l[field]], "ChevronRight") + "</div>"
+    '<div class="choice">' +
+    title +
+    btn("cycle-" + field, fields[field][l[field] ?? 0], "ChevronRight") +
+    "</div>"
   const swatches = (field: keyof Look, cs: string[]) =>
     '<div class="swatches">' +
     cs
@@ -332,14 +358,16 @@ function renderPanel() {
     html =
       heading("Lantern Bend") +
       "<p>On this device · " +
-      (slot === "practice" ? "Night 3 practice" : "Personal world") +
+      (slot === "practice" ? "Night 3 practice" : "Personal World") +
       "</p>" +
       btn("close", "Continue Playing", "Play", "primary") +
-      btn("normal", "New World", "Sun") +
-      btn("practice", "Try Night 3", "Moon") +
-      (slot === "practice"
-        ? btn("retry", "Restart Night 3") + btn("return", "Return to personal world", "House")
-        : "") +
+      "<p>Try Night 3 is a separate practice world for the zombie attack. Your Personal World stays safe.</p>" +
+      (slot === "normal"
+        ? btn("practice", practiceName(), "Moon")
+        : btn("retry", "Restart Night 3") + btn("return", "Return to Personal World", "House")) +
+      btn("quality", "Graphics · " + modes[view.mode], "Palette") +
+      btn("light", "Daylight Mode · " + (view.daylight ? "On" : "Off"), "Sun") +
+      "<p>Brighter nights only. Zombie attacks still happen on schedule.</p>" +
       (player ? btn("account", "Player account", "House") : "") +
       btn("save", "Save now", "Save") +
       btn("backup", "Recover previous save", "Undo2") +
@@ -351,7 +379,7 @@ function renderPanel() {
       btn("tips", "Helpful hints · " + (tips ? "On" : "Off"), "Star") +
       btn("fps", "Frame rate · " + (readout.hidden ? "Off" : "On")) +
       btn("reduced", "Reduced motion · " + (view.reduced ? "On" : "Off")) +
-      "<p>Tap to walk or use an object. WASD or arrows to walk, Shift to run, E to interact, Space to swing. R rotates furniture. Esc cancels.</p>"
+      "<p>Use the stick to move, drag to look and pinch to zoom. Tap objects to interact. WASD or arrows to walk, Shift to run, E to interact, Space to swing. R rotates furniture. Esc cancels.</p>"
   if (panel === "recovery")
     html =
       "<h1>Save needs attention</h1><p>Your current save is untouched. Restore an earlier revision or import a local backup.</p>" +
@@ -372,6 +400,22 @@ function renderPanel() {
       swatches("pants", colors) +
       choices("shoe", "Shoes") +
       swatches("feet", colors) +
+      "<strong>Mix &amp; match</strong><div class='extras'>" +
+      [
+        "Plaid jacket",
+        "Cuffed shorts",
+        "Rain boots",
+        "Twin braids",
+        "Round glasses",
+        "Mint scarf",
+        "Pine sweater",
+        "Sunset tee",
+        "Cargo pants",
+        "Silver high-tops",
+      ]
+        .map((name, j) => btn("detail-" + j, name, undefined, (l.details ?? 0) & (1 << j) ? "primary" : ""))
+        .join("") +
+      "</div>" +
       "<footer>" +
       square("turn", "Turn preview", "RotateCw") +
       btn("wear", "Wear it", "Star", "primary") +
@@ -419,6 +463,7 @@ function renderPanel() {
   if (panel === "bag")
     html =
       heading("Backpack") +
+      "<p>Bat for walkers · Axe for trees or walkers · Cup for water. Tap a tool below Attack to equip it.</p>" +
       "<p>" +
       slots(p.bag) +
       " / 16 pockets · Food " +
@@ -544,8 +589,16 @@ function doAction(key: string) {
     cmd({ type: "furnish", id: parts[1] as "chair" | "table" })
     return
   }
+  if (parts[0] === "detail" && l) {
+    const bit = 1 << Number(parts[1])
+    const group = bit & (1 | 64 | 128) ? 193 : bit & (2 | 256) ? 258 : bit & (4 | 512) ? 516 : bit
+    const prior = l.details ?? 0
+    l.details = (prior & ~group) | (prior & bit ? 0 : bit)
+    renderPanel()
+    return
+  }
   if (parts[0] === "cycle" && l) {
-    l[field] = (l[field] + 1) % fields[field].length
+    l[field] = ((l[field] ?? 0) + 1) % fields[field].length
     renderPanel()
     return
   }
@@ -592,8 +645,17 @@ function doAction(key: string) {
     case "return":
       switchWorld("normal")
       break
-    case "normal":
-      switchWorld("normal", true)
+    case "quality":
+      view.mode = (view.mode + 1) % modes.length
+      localStorage[prefix + "quality"] = modes[view.mode]
+      view.quality.reset()
+      view.resize()
+      renderPanel()
+      break
+    case "light":
+      view.daylight = !view.daylight
+      localStorage[prefix + "daylight"] = view.daylight ? "1" : "0"
+      renderPanel()
       break
     case "practice":
       switchWorld("practice")
@@ -751,6 +813,25 @@ function doAction(key: string) {
         }
       } else say("Tap a spot first")
       break
+    case "homeView":
+      followPlayer()
+      view.yaw = initialYaw
+      view.pitch = initialPitch
+      view.zoom = gameplaySpan
+      break
+    case "bat":
+    case "axe":
+    case "cup":
+      cmd({ type: "hold", tool: key })
+      say(
+        key === "axe"
+          ? "Axe · Chop trees or attack"
+          : key === "bat"
+            ? "Bat · Attack within 2 m"
+            : "Cup · Collect water at the stream",
+      )
+      break
+    case "smash":
     case "swing":
     case "eat":
     case "drink":
@@ -787,6 +868,7 @@ file.onchange = async () => {
 }
 document.addEventListener("click", (e) => {
   const key = (e.target as HTMLElement).closest("button")?.dataset.do
+  if (key === "swing" && e.detail > 0) return
   if (key) doAction(key)
 })
 function zoom(m: number) {
@@ -800,27 +882,30 @@ function zoom(m: number) {
   view.zoom = next
   view.focus = null
 }
-const touches = new Map<number, Point>()
-let pinch = false,
-  start = 0
-canvas.onpointerdown = (e) => {
-  canvas.setPointerCapture(e.pointerId)
-  touches.set(e.pointerId, pos(e.clientX, e.clientY))
-  start = performance.now()
-  pinch = touches.size > 1
+const deck = document.createElement("div")
+deck.id = "deck"
+deck.innerHTML =
+  '<div id="stick" aria-label="Movement joystick"><i></i></div><div id="tools"></div>' +
+  btn("swing", "Attack", "Swords", "attack")
+document.body.append(deck)
+// Mobile browsers suppress compatibility clicks during multi-touch.
+$(".attack").onpointerdown = (e) => {
+  if (e.button === 0 && !panel && !recovery) cmd({ type: "swing" })
 }
-canvas.onpointermove = (e) => {
-  if (touches.size === 2 && touches.has(e.pointerId)) {
-    const [a, b] = [...touches.values()]
-    touches.set(e.pointerId, pos(e.clientX, e.clientY))
-    const [c, d] = [...touches.values()]
-    zoom((dist(a, b) || 1) / (dist(c, d) || 1))
-  }
-}
-canvas.onpointercancel = (e) => touches.delete(e.pointerId)
-canvas.onpointerup = (e) => {
-  if (!touches.delete(e.pointerId)) return
-  if (pinch || recovery) return
+const pad = controls(
+  canvas,
+  $("#stick"),
+  zoom,
+  (x, y) => {
+    if (panel || recovery) return
+    followPlayer()
+    view.yaw += x
+    view.pitch = Math.max(0.43, Math.min(1.18, view.pitch + y))
+  },
+  worldTap,
+)
+function worldTap(e: PointerEvent, start: number) {
+  if (recovery) return
   if (panel) {
     if (!recovery) close()
     return
@@ -908,8 +993,7 @@ let last = performance.now(),
 let graphicsPaused = false
 function suspend() {
   keys.clear()
-  touches.clear()
-  pinch = false
+  pad.reset()
   sound.pause()
   void save()
 }
@@ -939,12 +1023,45 @@ canvas.addEventListener("webglcontextrestored", () => {
 const quick = [
   ["look", "Look", "Shirt"],
   ["room", "Room", "Armchair"],
-  ["tree", "Chop", "Axe"],
+  ["tree", "Chop · Axe", "Axe"],
   ["craftMenu", "Craft", "Hammer"],
   ["bag", "Bag", "Backpack"],
-  ["swing", "Swing", "Swords"],
 ] as const
+let barKey = "",
+  balances: [State, number, number] | undefined
 function update() {
+  const bag = s.p.bag,
+    held = s.p.held ?? "bat"
+  const smash = canReachGlass(s)
+  const key = [held, bag.bat, bag.axe, bag.cup, smash].join(":")
+  if (barKey !== key) {
+    barKey = key
+    $("#tools").innerHTML =
+      (["bat", "axe", "cup"] as const)
+        .filter((k) => bag[k])
+        .map((k) =>
+          btn(
+            k,
+            k === "bat" ? "Bat" : k === "axe" ? "Axe" : "Cup",
+            k === "bat" ? undefined : k === "axe" ? "Axe" : "GlassWater",
+            held === k ? "held" : "",
+          ),
+        )
+        .join("") + (smash ? btn("smash", "Strike glass", "Hammer") : "")
+  }
+  if (balances?.[0] === s) {
+    const delta = [s.p.gold - balances[1], s.house - balances[2]]
+      .map((n, i) => (n ? (i ? "House Gold " : "My Gold ") + (n > 0 ? "+" : "") + n : ""))
+      .filter(Boolean)
+    if (delta.length) {
+      const pop = document.createElement("div")
+      pop.className = "earn"
+      pop.textContent = delta.join(" · ")
+      document.body.append(pop)
+      setTimeout(() => pop.remove(), 2600)
+    }
+  }
+  balances = [s, s.p.gold, s.house]
   hud.toggleAttribute("data-defense", s.wave > 0 && s.p.f === 0)
   const p = s.p,
     night = s.time >= day,
@@ -960,7 +1077,7 @@ function update() {
             btn("cancel", "Cancel", "X")
           : s.craft
             ? btn("cancel", "Making " + friendly(s.order) + " · " + clock(s.craft) + " · Cancel")
-            : tips && !p.dressed && !s.wave
+            : tips && !p.dressed && !restriction(s)
               ? btn("look", "Pick a look", "Shirt", "primary")
               : near && dist(p, near) < range(near)
                 ? btn("interact", label[near.kind] || near.kind, "Footprints")
@@ -969,7 +1086,7 @@ function update() {
     ? "Time paused"
     : s.wave
       ? "Wave · " + (s.units.filter((u) => u.wave).length + s.reserve) + " left · " + clock(s.wave)
-      : (night ? "Dawn " : "Dusk ") + clock((night ? cycle : day) - s.time) + " · Wave " + next
+      : (night ? "Night · Dawn " : "Dusk ") + clock((night ? cycle : day) - s.time) + " · Wave " + next
   const task =
     !tips || slot !== "practice" || s.carry || s.wave || s.paused || p.seat
       ? ""
@@ -981,7 +1098,7 @@ function update() {
               !s.craft &&
               !p.bag.slow_mat &&
               !s.items.some((i) => i.kind === "slow_mat")
-            ? btn("tree", "Chop · " + (nearest("tree")?.hp || 3) + " left", "Axe")
+            ? btn("tree", "Axe · Chop · " + (nearest("tree")?.hp || 3) + " left", "Axe")
             : !p.f &&
                 !p.bag.fiber &&
                 !s.craft &&
@@ -1015,11 +1132,13 @@ function update() {
   const h =
     '<div class="stats pane">' +
     life +
-    "<small>" +
+    '<small class="money">' +
     ico("Coins") +
+    "My Gold " +
     p.gold +
     " &nbsp; " +
     ico("House") +
+    "House Gold " +
     s.house +
     '</small></div><div class="time pane"><div>' +
     ico(night ? "Moon" : "Sun") +
@@ -1037,6 +1156,7 @@ function update() {
     saving +
     "</small></div>" +
     '<div class="side">' +
+    square("homeView", "Recenter camera", "RotateCw") +
     square("plus", "Zoom in", "Plus") +
     square("minus", "Zoom out", "Minus") +
     square("swap", "Switch art style", "Palette") +
@@ -1044,12 +1164,12 @@ function update() {
     "</div>" +
     '<div class="slot">' +
     (slot !== "practice"
-      ? btn("practice", "Try Night 3", "Moon")
+      ? btn("practice", practiceName(), "Moon")
       : s.time < day && s.day === 3
         ? btn("dusk", "Ready for dusk", "Moon")
         : "") +
     "<small>" +
-    (slot === "practice" ? "Local practice" : "Lantern Bend") +
+    (slot === "practice" ? "Night 3 practice" : "Personal World") +
     "</small></div>" +
     '<div class="bottom"><div class="hint">' +
     (p.dead
@@ -1090,6 +1210,15 @@ function update() {
     const c = view.screen(q, y)
     tags.push('<span style="left:' + c.x + "px;top:" + c.y + 'px">' + name + "</span>")
   }
+  if (!p.f && !p.stair && view.zoom < 25) {
+    for (const id of ["front", "back"]) {
+      const door = get(s, id)
+      if (!s.wave && dist(p, door) < 5.5)
+        tag(door, 3.08, (id === "front" ? "Front" : "Back") + " exit" + (door.hp ? "" : " · Broken"))
+    }
+  }
+  const trunk = !p.f && near?.kind === "tree" ? near : undefined
+  if (trunk && dist(p, trunk) < 3) tag(trunk, 1.77, "Axe · " + trunk.hp + " chops left")
   if (s.carry && ghost) tag(ghost, 0.2, "Place here · " + rot * 90 + "°")
   if (view.zoom > 50) tag(pos(0, 0), 9, "★ Your home")
   if (view.zoom < 40) {
@@ -1135,11 +1264,12 @@ function frame(t: number) {
   const down = (...a: string[]) => +a.some((key) => keys.has(key))
   const dx = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
     dy = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp")
-  if ((dx || dy) && !panel) followPlayer()
+  const input = movement(dx || dy ? dx : pad.vector.x, dx || dy ? dy : pad.vector.z, view.yaw)
+  if (input.pressure && !panel) followPlayer()
   if (!document.hidden && !recovery) {
     acc += dt
     while (acc >= 1 / T) {
-      g.tick({ x: dx + dy, z: dy - dx, sprint: running || !!down("ShiftLeft", "ShiftRight") })
+      g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
       acc -= 1 / T
       elapsed++
     }
@@ -1163,7 +1293,9 @@ function frame(t: number) {
   }
   requestAnimationFrame(frame)
 }
-guardPlayer(save)
+guardPlayer(async () => {
+  await save()
+})
 if (recovery) open("recovery")
 else if (s.paused) open("room")
 if (import.meta.env.DEV) Object.assign(window, { lb: { g, view, cmd, save } })

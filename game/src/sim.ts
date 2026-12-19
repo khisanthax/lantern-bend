@@ -40,6 +40,7 @@ export const player = point.extend({
   f: floor,
   stair: z.object({ progress: z.number().min(0).max(1), direction: z.int().min(-1).max(1) }).optional(),
   look,
+  held: z.enum(["bat", "axe", "cup"]).optional(),
   hp: count.max(100),
   energy: z.number(),
   food: z.number(),
@@ -107,7 +108,36 @@ export const schema = z.object({
   radius: count,
 })
 export type State = z.infer<typeof schema>
+export function restriction(s: State, clothes = true) {
+  const next = clothes ? "change clothes" : "decorate"
+  if (s.wave)
+    return "ZOMBIE WAVE IN PROGRESS!\nYou can " + next + " when the attack ends and you're safe inside."
+  if (!home(s.p)) return "GO INSIDE TO " + next.toUpperCase() + "."
+  if (!s.p.f && s.units.some((u) => dist(u, s.p) < 10))
+    return "A ZOMBIE IS TOO CLOSE!\nMove somewhere safe to " + next + "."
+  return ""
+}
+export function canReachGlass(s: State) {
+  const glass = get(s, "window"),
+    p = s.p
+  return (
+    !p.f &&
+    !p.stair &&
+    !p.seat &&
+    !s.carry &&
+    !s.craft &&
+    glass.hp > 0 &&
+    dist(p, glass) <= 2 &&
+    clear(
+      p,
+      glass,
+      obstacles(s, 0).filter((b) => b.x !== glass.x || b.z !== glass.z),
+      0.1,
+    )
+  )
+}
 export const action = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("hold"), tool: z.enum(["bat", "axe", "cup"]) }),
   z.object({ type: z.literal("make"), id: z.string() }),
   z.object({ type: z.literal("transfer"), key: z.string(), take: z.boolean() }),
   z.object({ type: z.literal("furnish"), id: z.enum(["chair", "table"]) }),
@@ -124,6 +154,7 @@ export const action = z.discriminatedUnion("type", [
       "resume",
       "undo",
       "cancel",
+      "smash",
       "swing",
       "sleep",
       "dusk",
@@ -253,7 +284,7 @@ export const deployed = (s: State) =>
 export const boost = (n: number) => Math.min(B.waves.extraHpCap, n * B.waves.extraHpPerPlacedCraftOrDefense)
 export const range = (i: Item) => Math.max(1.45, Math.max(i.w, i.d) / 2 + 0.91)
 export const ids = ["lamp", "rug", "moon", "stars"]
-export type Input = { x: number; z: number; sprint?: boolean }
+export type Input = { pressure?: number; x: number; z: number; sprint?: boolean }
 export class Game {
   constructor(public s: State) {}
   events: { text: string; panel?: string }[] = []
@@ -383,6 +414,7 @@ export class Game {
         p.intent = id
         return
       }
+      if (i.kind === "tree" && !p.bag.axe) return this.note("Chopping requires an axe · Check your bag")
       if (i.hp === 1) {
         const trial = { ...p.bag }
         if (i.kind === "tree") {
@@ -440,8 +472,7 @@ export class Game {
     }
     switch (a.type) {
       case "pause":
-        if (!home(p) || s.wave || s.units.some((u) => dist(u, p) < 10))
-          return this.note("Stay safe · Time is still running")
+        if (restriction(s)) return this.note(restriction(s))
         s.paused = true
         p.path = []
         p.intent = ""
@@ -587,14 +618,14 @@ export class Game {
           p.hp = Math.min(100, p.hp + 25)
           p.food = Math.min(100, p.food + 45)
           this.note("Yum! +25 health")
-        }
+        } else this.note("No meals left · Cook at the stove")
         break
       case "drink":
         if (p.bag.clean_water) {
           p.bag.clean_water--
           p.water = Math.min(100, p.water + 50)
           this.note("Refreshing! +50 water")
-        }
+        } else this.note("Fill your cup and boil water at the stove")
         break
       case "repair": {
         const max: Record<string, number> = { window: 60, shelf: 120, back: 100, front: 100 }
@@ -619,6 +650,23 @@ export class Game {
         i.on = true
         p.bag.wood--
         this.note(label[i.kind] + " repaired · " + i.hp + " HP")
+        break
+      }
+      case "hold":
+        if (!p.bag[a.tool]) return this.note("Check your bag for this tool")
+        p.held = a.tool
+        break
+      case "smash": {
+        if (!canReachGlass(s)) return this.note("Stand beside intact kitchen glass with the opening clear")
+        if (p.cool) return this.note("Wait for the swing to finish")
+        const weapon = p.held ?? "bat"
+        if (weapon === "cup" || !p.bag[weapon]) return this.note("Equip the bat or axe to strike glass")
+        const glass = get(s, "window")
+        p.angle = Math.atan2(glass.x - p.x, glass.z - p.z)
+        p.cool = 14
+        this.sound(8, p)
+        glass.hp = Math.max(0, glass.hp - 12)
+        this.note(glass.hp ? "Crack! Glass " + glass.hp + "/60" : "Glass shattered · Repair with wood")
         break
       }
       case "swing":
@@ -732,7 +780,10 @@ export class Game {
   swing() {
     const s = this.s,
       p = s.p
-    if (p.cool || s.carry) return
+    if (s.carry) return this.note("Put down the furniture to attack")
+    if (p.cool) return
+    const weapon = p.held ?? "bat"
+    if (weapon === "cup" || !p.bag[weapon]) return this.note("Equip the bat or axe to attack")
     p.cool = 14
     p.shield = 0
     this.sound(8, p)
@@ -758,7 +809,7 @@ export class Game {
       if (u.credit[s.cursor++ % u.credit.length] === s.p.id) s.p.gold++
     }
     s.p.xp.combat = (s.p.xp.combat || 0) + 1
-    this.note(credit ? "+7 pocket · +3 house" : "+10 house gold")
+    this.note(credit ? "+7 My Gold · +3 House Gold" : "+10 House Gold")
     this.changed = true
   }
   finish() {
@@ -811,7 +862,8 @@ export class Game {
         this.sound(16, p)
       } else if (p.tired) p.tired--
       else p.energy = Math.min(100, p.energy + 0.6 * (p.food < 10 || p.water < 10 ? 0.75 : 1))
-      const speed = (s.carry ? 1.8 : run ? 4.2 : 2.4) / T
+      const speed =
+        ((s.carry ? 1.8 : run ? 4.2 : 2.4) / T) * (n ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
       if (p.stair) this.stepStairs(input, speed)
       else if (n) {
         this.stand()
@@ -822,7 +874,7 @@ export class Game {
         const gate = landing[p.f]
         const entering =
           input.z * (p.f ? 1 : -1) > 0 &&
-          Math.abs(input.z) >= Math.abs(input.x) &&
+          Math.abs(input.z) + 1e-6 >= Math.abs(input.x) &&
           Math.abs(p.x - gate.x) < 0.41 &&
           Math.abs(p.z - gate.z) < 0.43 &&
           this.openStairs() &&

@@ -46,7 +46,7 @@ try {
       }
       if (hideHUD) {
         const sheet = new CSSStyleSheet()
-        sheet.replaceSync("#hud,#toast,#labels,aside{opacity:0!important}")
+        sheet.replaceSync("#hud,#toast,#labels,#deck,aside{opacity:0!important}")
         document.adoptedStyleSheets = [sheet]
       }
       window.deltas = []

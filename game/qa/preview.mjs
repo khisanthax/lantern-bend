@@ -35,7 +35,11 @@ try {
     console.log(id)
   }
   const state = () => p.evaluate(() => lb.g.s)
-  const check = async (fn) => p.waitForFunction(fn, null, { timeout: 20000 })
+  const check = async (fn) => {
+    // WebKit and busy Chromium profiles can fire load before the async IndexedDB open settles.
+    await p.waitForFunction(() => window.lb?.view.items.size > 0, null, { timeout: 20000 })
+    await p.waitForFunction(fn, null, { timeout: 20000 })
+  }
   const snap = async (id) => {
     await p.waitForTimeout(550)
     await p.screenshot({ path: "evidence/" + id + ".jpg", quality: 90 })
