@@ -368,3 +368,188 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Read-only profile, live status, rollback and access checks passed after #10. Development 72213006 is still active and newest. It matches the original paired package, not the Menu correction in main. Prior a80d0cd2 still available. Directory, runtime, player bindings, Worker-first protection and preview restrictions verified. No activation.
 - Chrome, Edge and simulated WebKit showed managed setup, approved login modules and Google challenge. Unsigned name changes, retired credentials and sampled asset paths denied. No real login, hosted session or family save opened. Local disposable compatibility passed earlier. No hosted FPS sample or new issue.
 - Stable designation remains blocked. Require separately authorized correction deployment, matching assets, signed-in continuity, physical iPad and outstanding human acceptance before reconsideration. Preserve newer data during recovery. No Milestone B.
+
+## 2026-12-19 12:55:16 -05:00 · Verify final main reconstruction and inherited standards
+
+- Independent approval for #8 confirmed only 24 log lines added to #10. Merged at f882b13. Main is authoritative. #1, #8, #9 and #10 merged. #2–7 superseded with exact branch ancestry retained. Kept the visual reference branch separate. No branches deleted.
+- Fresh GitHub clone of f882b13 prepared 279 validated private inputs. npm ci, zero audit findings, 37 infrastructure and 43 game tests passed with zero skips. TypeScript and Vite passed in the build, Vite 3.82 s with size advisory. All 287 files matched the approved integration candidate. A new branch from final main passed 3/3 governance checks. Existing QR decoded to the original address. No new defect.
+- Login, ownership and storage protections unchanged. Synthetic and rollback evidence retained. Development 72213006, fallback a80d0cd2 unchanged. No activation or real player access. No new FPS measurement. Stable tag withheld until separately authorized deployment matches, live signed-in compatibility and outstanding physical and human checks pass. No Milestone B work.
+
+## 2026-12-19 12:58:49 -05:00 · Audit main for the authorized development deployment
+
+- New owner authorization covers the existing private development site only. Rechecked remote f882b13, the approved package, all 279 inputs, zero tracked changes, and the decoded QR destination. Original operator confirmed active 72213006 and available a80d0cd2. Login script fingerprints and protected paths passed. No write to Cloudflare yet.
+- The candidate retains identical login Worker, directory contract, origin, namespaces and save schema. Previous local 80 tests and two-slot rehearsal apply. No new frame sample. No active protected disposable login fixture was present for signed-in live play. No real account or storage access.
+- Requested fresh independent deployment review. Next, verify rollback pin, stage only after approval, verify the staged version before activation and repeat live checks. Stable tag outside scope.
+
+## 2026-12-19 13:00:11 -05:00 · Approve the exact development package and pin the prior deployment
+
+- Fresh independent reviewer APPROVED f882b13 for private development staging and activation only. Both 287-file comparisons, 43 game checks, unchanged Worker and two changed output files confirmed. Both reviewed fingerprints matched the private operator receipt. Profile, status and dry run verified 72213006 as the active and pinned rollback target. No activation yet.
+- Repeated normal local login fixtures in Chromium and simulated WebKit. Both passed managed return, revocation, recovery and account isolation. Existing disposable save rehearsals passed. No live player data used. No new defect or performance sample.
+- Next, verify the staged version and unchanged identity before activation. Owner will check signed-in gameplay separately. No production or stable designation.
+
+## 2026-12-19 13:03:05 -05:00 · Verify the staged development version before traffic
+
+- Cloudflare accepted the reviewed manifest and requested exactly two files. Upload guards passed. Verified version 5c0b75c0 staged without traffic. Its receipt matches the independently approved fingerprint and unchanged Worker. Prior deployment 72213006 and directory identity matched. No deployment success claimed at this checkpoint.
+- Authentication bindings inherited, runtime and player directory checks passed. No save changes, new player access, performance sample or defects. Next, repeat the target and binding checks before activation. Recheck provider traffic, rollback and access afterward.
+
+## 2026-12-19 13:04:43 -05:00 · Verify consolidated Milestone A at full development traffic
+
+- Activated the independently approved f882b13 package at development version 5c0b75c0. Postflight and independent status checks confirmed the active and newest version, full traffic, matching deployment receipt, unchanged hostname, player directory, Worker, inherited login bindings and Worker-first routing. Alternate previews remain off. Existing QR decoded to the original destination. Verified 72213006 and paired assets available for rollback. No production change.
+- Chrome, Edge and simulated tablet WebKit passed signed-out profile, managed setup and Google challenge checks. Both login modules matched. Anonymous requests to all 287 protected files returned 401 with no content. Sampled HEAD and range checks, retired credentials and unsigned name protections passed. No unexpected browser exception or critical defect. No hosted gameplay FPS sample.
+- Local identity and save tests passed. No storage migration or real player session used. Owner will verify signed-in gameplay and existing worlds separately. If a critical regression occurs, reverify target, receipt and rollback through the private consolidated operator before restoring the prior version. Preserve newer player data. No stable tag or later milestone work.
+
+## 2026-12-19 14:39:31 -05:00 · Establish crafting v2 baseline and release gates
+
+- Opened codex/crafting-185-v2 from f882b13. Verified v2 archive, manifest and supplied verifier. Tree previews use HTML breaks incompatible with strict XML. Checked their content separately. No package files published. Verified serving receipt, Worker-first routing, directory and retained rollback bindings.
+- Clean install and audit passed with zero findings, 37 infrastructure and 43 game checks passed. TypeScript and build passed. Disposable 120-frame bedroom baseline on Windows, load to ready and pointer to menu frame in ms. Chrome 118.0 FPS, median 8.3, p95 8.4, heap 79.4 MB, load 4273, input 102. Simulated tablet WebKit 20.2 FPS, median 34, p95 84, load 1689, input 35. Physical iPad unmeasured.
+- Next establish permanent traceability, verify compatible rollback and implement the expansion. No candidate approval or signed-in live test yet.
+- Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:40:30 -05:00 · Test permanent execution and interface standards
+
+- C02 and C06 on codex/crafting-185-v2 at 8d4a8bf. Added the seven lifecycle states, evidence columns, resumption and escalation rules and natural action placement guidance. The old exact header test rejected five additional columns. Extended the expected header and status assertions while retaining every previous field. Governance retest 3/3 passed, diff check clean.
+- Independent governance review requested. No new performance measurement or account or save test for this documentation change. Next verify inheritance and continue recovery and gameplay work.
+- Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:41:31 -05:00 · Verify inherited governance on main after PR 11
+
+- Separate governance review APPROVED 8d4a8bf. Verified five permitted files, clean merge and secret scan. Main 457508d tree identical to reviewed candidate. Fast-forwarded codex/crafting-185-v2 and reran governance 3/3 passing. C02 inheritance verified, C06 guidance in force. Runtime gates remain open.
+- No new defects, FPS, login or save changes. Next test crafting transactions and recovery against the prior reader.
+- Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:45:30 -05:00 · Exercise all crafting transactions with disposable state
+
+- C04–05, C08 and C15 partial on codex/crafting-185-v2 at 3b87ca1. Pinned private build inputs, compared all original records, validated costs and gates at completion, attached upgrades by station and fixed unreachable new furniture carry code. Added ten link and capacity logic plus versioned rollback projection. Previous builds receive uncharged unfinished jobs as idle.
+- TypeScript passed. Initially 187/188 tests passed, corrected tenth-link fixture from ninth item to tenth. Retest 188/188 including all order transactions, twelve upgrade transitions, cancellation, reload and synthetic continuity. No new FPS sample. Still need effects, menus, world, prior-client and full browser verification.
+- Dashboard · 185/185 order tests and 12/12 upgrade transactions passed. Final functional acceptance still 0/185, 0/12 UI upgrades, 0/18 materials. Inventory and saves partial. Zombie, performance, candidate review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:49:59 -05:00 · Check the Forge example and ten-slot controls across engines
+
+- C04–06 and C08 in progress, codex/crafting-185-v2 8708d6b. Added station actions, levels, equipment, bag links, effects and touch layout. Chrome, Edge and simulated tablet WebKit passed the synthetic forge fixture. Verified disabled Anvil with 8 scrap and 2 stone, successful upgrade after supplying the missing stone and restoration after reload. Reassigned axe by touch and selected it with key 0. Improved shortcut contrast after screenshot review. Other equipment effects and icons remain incomplete.
+- Full local run 37 + 231 passed. TypeScript and build passed with large chunk warning. Concurrent test load, bedroom Chrome 117.1 FPS p95 8.5 ms, simulated WebKit 18.5 FPS p95 94 ms. Repeat under controlled load. Physical iPad unmeasured. No live login checks. Next gathering routes, defenses and population.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 0/18 materials. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:51:40 -05:00 · Replay gathering routes for all eighteen materials
+
+- C07 on codex/crafting-185-v2 1e0ce97. Tested 51 distinct nodes from nearby stops using actual navigation, interaction, saved depletion and dawn replenishment. At least two sites per material. Dependency closure starting without tools reaches all orders. Both focused tests and TypeScript passed. This closure checks dependencies only. Complete gameplay progression, hostile traversal and browser visuals remain open.
+- No new defects, login checks or FPS sample. Next integrate population, pursuit and scheduled waves, then repeat routes.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:53:26 -05:00 · Record four regressions after population integration
+
+- C09–13 local pass based on 1e0ce97. Replaced five patrols with streamed groups, capped motion, last observations and scheduled reserves. Infrastructure 37/37, gameplay 229/233. Added attackers entered two isolated fixtures, the old six-enemy victory left reserves, and five wave-dependent reference hashes changed. Earlier checkpoints still match.
+- Next isolate fixed-count scenarios, test the full twelve-enemy victory and retain separate legacy replay evidence. No new FPS, account or save acceptance.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:55:47 -05:00 · Retest expanding waves, pursuit and persistent group ownership
+
+- C09–13 codex/crafting-185-v2 384242a. Isolated the one and three attacker fixtures and lone patrol from reserves. Updated the solo victory fixture to defeat both groups and assert the additional gold. Legacy replay passed separately on f882b13. Kept first two lane hashes and pinned the five wave-dependent checkpoints to the new reserve, spawn IDs and movement. Both styles and a reload reproduce the candidate.
+- 37 infrastructure and 244 game tests passed. Exercised wave sizes through Night 21, credit once, 5 second crafting death and 10 second protection, last seen search, active speed bounds and zone counts. Open risks include distant movement, deployment compatibility, device performance and advanced effects. No new FPS or live login measurement. Browser suite in progress.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:00:10 -05:00 · Exercise login fixtures, prior reader and browser controls
+
+- C08 and C15–16 at 384242a. Chrome family walkthrough, Chromium preview, stairs and zoom passed. Interface assertion rejected quantity text inside one-word buttons. Next separate numeric badges from action labels and repeat responsive checks.
+- Normal and isolated verification mode passed locally in Chromium and Windows WebKit, including managed setup, remembered login, player separation, recovery and Google fixtures. Normal WebKit timed out under concurrent load then passed isolated with original timeout. Prior reader f882b13 round trips passed on both slots after fixing Windows import URLs and supplying missing fiber in the synthetic fixture. No real sessions. Independent continuity review requested, no new FPS measurement.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:02:45 -05:00 · Block release on independent save continuity findings
+
+- Interim C15 review of 384242a requires changes. Prior client could refund an unplaced item as a table and regrow salvage early. Two rollback writes could disconnect backup metadata. Correct the projection, match both metadata generations and retest recovery before approval.
+- C08 width test failed for 320 px. Ten 48 px targets exceed the viewport. Requested owner decision for narrow layouts. Music reload passed. No new performance or authentication result. No live writes.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:06:03 -05:00 · Rehearse two rollback writes and recover both save generations
+
+- C15 on codex/crafting-185-v2 9612589. Fixed pending placement projection, backup metadata matching, storage reconciliation, supply deadlines, interrupted undo and repair occupancy. Actual f882b13 storage code wrote two revisions after rollback in each disposable world. Chromium and WebKit recovered both current and backup with the intervening gold, correct station refund and stored gear in each slot. Focused checks 190/190 passed including undo and repair blocking. Renewed approval outstanding.
+- Added device reactions and storage. Numeric badges now separate from action labels. Full Chrome interface passed. Narrow-screen fallback is exploratory pending owner direction. Forest, names and corrected travel harness passed. Moved copied travel fixture lookup back to the game directory after a missing-file failure. No new FPS or live account check. Next test devices and fix remaining effects.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:09:12 -05:00 · Reopen rollback review for armchair and undo cases
+
+- C15 independent recheck on 9612589 confirmed targeted fixes but reproduced old-client rejection of an occupied armchair and double refund through toggle, cancellation and undo. Keep release blocked until both are fixed, retested and reviewed. No live data touched.
+- Full simulated WebKit interface passed. Controls at 320 px still found an obstructed sprint action. Moved side controls and checked actual centers at five widths without overlap. Repeat the full route. Discarded the first multi-scene Chrome measurement because the camera stayed on the bedroom. Added a camera-position check.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:11:11 -05:00 · Replay rollback with occupied furniture and duplicate refund attempts
+
+- C15 codex/crafting-185-v2 7899845. Legacy views release armchair ownership and hide pending undo while current clients retain both. Invalidated undo after refund. 191/191 focused tests passed including the reported double-cancel sequence. Prior browser writer test passed all four slot and revision combinations on Chromium and WebKit including seated rollback. Authentication unchanged.
+- C08 adjusted phone placement after sprint and practice hit tests. All five isolated viewport center checks passed. C14 early 100-frame route, before → after FPS for simulated tablet WebKit at settled 704 × 528. School 29 → 28, Library 28 → 28, Forest 26 → 28, street 26 → 31, wave 24 → 29. Candidate Chrome 118–120 FPS. Not sustained acceptance. Continue device effects, performance experiments and review.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 1/12 browser upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:14:00 -05:00 · Check both upgrade buttons per station level transition and profile simulation
+
+- C05 and C14 on codex/crafting-185-v2 through 7aeb5d5. Verified one contextual button at each applicable level, automatic application and reload for all twelve changes, then Fully Upgraded without a button. Chrome fixture placed each station and supplied materials. Full production chain still pending.
+- 37 + 247 tests and TypeScript passed. Twenty active enemies over 1200 ticks per scene. Average 0.109–0.286 ms before, 0.130–0.288 ms after separating walkers and bounding path searches. Windows WebKit bedroom control at buffer widths 704, 512, 409, 704 measured 32.3, 34.2, 32.9, 31.9 FPS. Limited only the lowest automatic tier. Repeating multi-scene measurements. No new live identity or save checks.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 12/12 Chrome fixture upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:17:23 -05:00 · Exercise ordinary output interactions and five viewport layouts
+
+- C04–08 and C12 at 0b68794 on codex/crafting-185-v2. Output checks 174/174 including 173 ordinary products and a trap activation after reload. Exercised mesh construction, placement, refund, equipment, ingredient links or consumption as applicable. These tests cannot certify every gameplay effect. Added contextual source hints and safe wave approach checks. Wave and simulation retest 17/17, TypeScript passed.
+- Chrome controls passed at 320, 390, 844, 1024 and 1366 widths with provisional two rows below 523. Full Chrome interface passed. Simulated WebKit second pass measured 23 FPS during first bedroom sample, 30–32 at School, Library, Forest, street and defense. No physical measurement or new login verification. Independent candidate review requested.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 12/12 Chrome fixture upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:19:46 -05:00 · Record fresh clone and outstanding behavioral review findings
+
+- Draft PR 12 at 0b68794. Clean GitHub clone reproduced pinned inputs. Clean installation, zero audit findings, TypeScript, build and 37+421 tests passed. Browser review independently confirmed old armchair and refund corrections. Chrome preview passed. No production or development change.
+- CHANGES REQUIRED. Reviewer found another refund path involving a destroyed crafted bookcase, incomplete field effects and missing 30-member stress. The menu walkthrough timed out reaching a workbench plan after repeatedly placing the fixture beyond interaction radius. Correct the fixture, repeat and test actual damage, item effects and full drove. Previous performance checkpoint unchanged.
+- Dashboard · Order tests 185/185, 12/12 upgrade transactions, 12/12 Chrome fixture upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:23:14 -05:00 · Correct reviewed item effects and interrupted furniture recovery
+
+- codex/crafting-185-v2 · 9d8496a. Review requested changes on 0b68794. Prevented destroyed furniture refunds, separated pending placement and repaired splint, warming, focus, ladder, area attack and device behavior. Expanded active roaming budget for drove tests. Owner approved two rows of five on narrow phones retaining 48px targets. Chrome controls passed five widths.
+- 37 + 425 tests passed including 173 output checks. Chrome tap fixture failed on station reach drift, corrected fixture placement and passed 185 actions with supplied materials and accelerated order clocks. WebKit pending. No new timing or live login tests. Next verify progression, stress, compatibility and repeat review.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:24:56 -05:00 · Measure thirty active walkers and WebKit menu coverage
+
+- 9d8496a · all 185 menu actions passed on simulated tablet WebKit with isolated inputs and accelerated clocks. Controlled 100-frame route segments on Chrome stayed at 120 FPS. Windows WebKit simulation at 1024×768 DPR 2 changed from 23/29/28/26/26/24 to 30/37/37/35/36/35 FPS for bedroom, school, library, forest, street and wave respectively. Thirty active walkers at school, library and street versus five before. Bedroom p95 still 66 ms. No physical iPad measurement.
+- No new login or recovery checks in this pass. Next test zero-stock progression, attraction, interrupted death, extended stress and rerun release gates.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:27:30 -05:00 · Exercise progression from empty and interrupted death recovery
+
+- PR 12 · 3f02f2d. Staged economy reached every recipe and all six level-three stations from zero XP and zero inventory with only earned surplus. First fixture failed when crafting consumed an earlier input. Rechecked all material needs after each dependency and passed. Geography, time and surplus storage staged separately from route tests.
+- Thirty-member drove retained injuries, delayed refill and recovered after unloading. Six death/reload contexts passed plus existing crafting test. Travel here covers a pending route. Added actual raw-water risk and antidote, adjustable reading lamp, screened sight, filter capacity and wave reservations. 471 checks passed (37 + 434) and build passed with bundle size warning. No additional performance or login result. Repeat visual checks and independent review underway.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:29:13 -05:00 · Record cold starts and renewed item review findings
+
+- 3f02f2d · Chrome, Edge and WebKit ten-slot and forge fixtures passed including reload. The cold bedroom sample was 120.0 FPS, p95 8.4 ms, 1,448 ms ready and 76 ms input to menu frame on Chrome. Simulated WebKit reached 23.5 FPS, p95 69 ms, 1,267 ms ready and 24 ms input to menu frame. This shorter cold run missed 30 FPS. Warm route measurements are separate.
+- Independent review requires changes for equal-tier effects, temporary health, cup yield, slow and trap differences. No new login results. Next implement corrections and repeat checks. Natural-clock browser defense running.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:34:11 -05:00 · Rehearse rollback through dusk and a dense active wave
+
+- Independent review of 3f02f2d reproduced 32 actors in an old-client save capped at 30. The local correction reserves eight legacy wave places by projecting at most 22 ambient actors to old readers, retaining full candidate order and surplus injuries. New simulation keeps the active drove when a wave starts. Corrected invalid zone anchors and differentiated protective gear, medicine, drink capacity, sword timing and traps.
+- Clean isolated copy passed 475 checks and build before adding a legacy capacity case. All 14 progression checks then passed including that case. Chromium and WebKit ran the real earlier client through dusk, active wave and current/backup in both slots. Initial summary still expected four instead of six. Now asserts all six named outcomes, passed twice across engines. No new login tests. Chrome natural 180-second practice reached Day 4 and returned with one bonus at about 120 FPS. Pending WebKit, patch publication, performance and fresh review.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:35:25 -05:00 · Publish the rollback fix and natural clock defense exercise
+
+- bec0f68 on codex/crafting-185-v2 includes both compatibility projections, differentiated effects, station-specific attachments, legacy link and capacity checks and new browser scenarios. WebKit simulation also passed the real-time 180-second defense on 3f02f2d, reaching Day 4 with 18 house gold and one paid record after world switching. Sample windows 34.3–39.5 FPS, worst frame 240 ms. No live accounts involved.
+- Approval still outstanding. Rerun exact published build and dense performance checks, verify screens, document unresolved items and resubmit for independent assessment.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:38:11 -05:00 · Verify single-drove load and improve dense touch startup
+
+- f3af988 · a single 30-member school drove with 30 visible actors in four ten-second windows reached 119.9–120.1 FPS Chrome and 32.3–35.3 FPS simulated WebKit. WebKit pointer-to-frame 15–47 ms. Dense touch startup initially missed the simulated device because maxTouchPoints was zero. Coarse pointer fallback with DPR and pixel budget lowered initial buffer width from 1483 to 828 at 1024×768 DPR 2. Full detail recovers with sustained headroom.
+- Three 120-frame bedroom samples improved from 23.0–23.5 to 38.0–39.1 FPS, p95 66–69 to 28–30 ms. No physical iPad claims. 37+440 checks and build passed, audit zero. Login repetition and independent re-review pending, rollback fixture rerun scheduled.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:39:37 -05:00 · Confirm local account separation and identify camera-entry defect
+
+- f3af988 · local Worker login suites passed in Chromium and WebKit under normal and verification fixtures, including Google enrollment, backup recovery, managed setup, remembered browser, revocation, account isolation and legacy import. Read-only development inspection matched 5c0b75c0, prior version bindings, Worker-first assets and disabled alternate previews. No hosted family session used.
+- Chrome, Edge and WebKit each exercised keyboard, touch and mouse against ten reassigned slots and unlink. All seven viewport widths passed 48px reachability and row counts. Reviewer confirmed dense rollback, zone anchor and item fixes but found in-view first spawns at wide zoom. Approval withheld. Next correct spawn visibility and retest across camera positions. No new timing measurements.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:41:34 -05:00 · Exclude visible wave and roaming entries and verify wide camera views
+
+- 9772de4 · first exploration, arrival and scheduled entry checks passed in Chrome and WebKit for 36 combinations each. Exclude current and destination footprints with silhouette margins. Incoming groups approach from outside the camera. New keyboard, mouse and touch shortcut suite published. All 477 tests and build passed. The 287-file local asset manifest digest begins 62d93df62e93.
+- Old and new client rehear­sals repeated on both engines including dense saves and both revisions of both slots. No login changes or new timing. Rerunning gameplay and submitting for exact review.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 15:43:31 -05:00 · Publish release matrix, player guide and recovery procedure
+
+- 7c208a1 · PR 12 now records C01–C20, practical controls, owner-approved phone layout, performance comparisons and recovery. No runtime change from 9772de4. Reviewed outgoing history, scan clean, confirmed remote commit. No new login, save or performance claims. Browser repetitions continue before final release decision.
+- Dashboard · 185/185 order and Chrome menu checks, 12/12 upgrades, 18/18 material route simulations. Inventory and saves partial. Zombie, performance, independent approval and integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
