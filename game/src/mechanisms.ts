@@ -1,5 +1,5 @@
-import {maximum} from "./defense"
-import { dist, T, type Item, pos } from "./content"
+import {maximum,openableDefense} from "./defense"
+import { dist, T, type Item, pos, near, defenseBox } from "./content"
 import type { Game, State, Enemy } from "./sim"
 import { valid, clear, obstacles } from "./nav"
 import { slots, capacity, recipeFor, kit, friendly } from "./workshop"
@@ -46,10 +46,11 @@ export function activate(g: Game, i: Item) {
   const s = g.s,
     k = i.kind
   if (storageKinds.includes(k)) return g.note("", "storage")
-  if (/shutter|grille/.test(k)) {
+  if (openableDefense(k)) {
     const a = kit(s).depleted
+    if(a[i.id]&&[s.p,...s.units.filter(()=>i.f===0)].some(actor=>near(actor,defenseBox(i))))return g.note("Wait until the opening is clear")
     a[i.id] = a[i.id] ? 0 : 1
-    return g.note(a[i.id] ? "Shutter open" : "Shutter closed")
+    return g.note(a[i.id] ? "Defense open" : "Defense closed")
   }
   if (k === "reading_lamp") {
     i.charges = (i.charges + 1) % 3

@@ -166,6 +166,7 @@ export function initial() {
   return list
 }
 export type Box = Point & { w: number; d: number }
+export const defenseBox=(i:Item):Box=>i.w?bounds(i):i.kind==="window"?{x:i.x,z:i.z,w:.2,d:2}:i.kind==="door"?{x:i.x,z:i.z,w:2,d:.2}:{x:i.x,z:i.z,w:i.rot%2?.25:2,d:i.rot%2?2:.25}
 export const bounds = ({ x, z, w, d, rot }: Item): Box => (rot % 2 ? { x, z, w: d, d: w } : { x, z, w, d })
 export const near = (a: Point, b: Box, r = 0.4) =>
   Math.abs(a.x - b.x) < b.w / 2 + r - 0.00001 && Math.abs(a.z - b.z) < b.d / 2 + r - 0.00001

@@ -142,3 +142,18 @@
     flex: 1;
   }
 }
+
+#quest-reward{position:fixed;left:50%;top:25%;transform:translateX(-50%);max-width:75vw;padding:9px 14px;background:#183e39f2;color:#fff2b0;border:1px solid #ffc86c;border-radius:12px;z-index:15;pointer-events:none;font-weight:900;text-align:center}
+#quest-reward[hidden]{display:none}
+
+
+/* A compact single-layer panel reduces WebKit composition costs. */
+#quest-tracker{width:192px;contain:paint;transform:translateZ(0)}
+#quest-tracker button{background:transparent;box-shadow:none;border:0;color:#fff5d6;border-radius:4px}
+#quest-tracker button:focus-visible{outline:2px solid #ffd58d}
+#quest-tracker .quest-track-row{height:48px;overflow:hidden}
+#quest-tracker .quest-track-row>div{position:relative;height:48px}
+#quest-tracker .quest-track-row button{height:48px;min-height:48px;padding:2px 34px 6px 3px;font-size:12px;line-height:1.1}
+#quest-tracker .quest-track-row small{position:absolute;right:2px;top:16px;color:#fff2bf;font-size:11px;pointer-events:none}
+#quest-tracker .quest-track-row progress{position:absolute;height:3px;bottom:2px;left:3px;width:calc(100% - 6px);pointer-events:none}
+@media(max-width:522px){#quest-tracker{width:150px}}

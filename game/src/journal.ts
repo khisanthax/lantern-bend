@@ -3,6 +3,7 @@ import type { State } from "./sim"
 
 type QuestLocation = "Upstairs" | "House" | "Downstairs" | "Yard" | "Forest" | "Anywhere" | "Outdoors"
 export type Quest = {
+  short:string
   id: string
   chapter: number
   order: number
@@ -384,9 +385,11 @@ const rows = [
     35,
   ],
 ] as const
+const shortObjectives=["Explore the rooms","Inspect your bag","Equip the bat","Practice with sling","Eat and drink","Choose your look","Find a bed","Use the stairs","Move furniture","Barricade glass","Use a station","Inspect a defense","Gather wood and fiber","Gather stone","Visit the forest","Fell trees","Gather berries","Collect water","Craft by hand","Craft a weapon","Boil water","Cook a meal","Craft at 3 stations","Upgrade a station","Barricade a door","Craft and set trap","Practice from cover","Defeat zombies","Survive a wave","Repair or inspect"]
 export const quests: Quest[] = rows.map(
   ([id, title, location, objective, guidance, icon, requirements, reward], order) => ({
     id,
+    short:shortObjectives[order],
     title,
     location,
     objective,

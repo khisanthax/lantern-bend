@@ -1,4 +1,4 @@
-import { bounds, dist, near, pos, landing, type Item, type Point } from "./content"
+import { bounds, defenseBox, dist, near, pos, landing, type Item, type Point } from "./content"
 import type { State } from "./sim"
 import { obstacles, route } from "./nav"
 import { kit, recipeFor } from "./workshop"
@@ -29,6 +29,11 @@ export const defenseHealth: Record<string, number> = {
   shutter: 4000,
   armored_shutter: 7500,
   steel_gate: 10000,
+}
+export const openableDefense=(kind:string)=>/^(steel_gate|iron_door|iron_grille|shutter|armored_shutter)$/.test(kind)
+export function escapeBoxes(s:State,boxes:ReturnType<typeof obstacles>,extra?:Item){
+ const gates=[...s.items,...(extra?[extra]:[])].filter(i=>i.f===0&&openableDefense(i.kind)&&i.hp>0)
+ return boxes.filter(b=>!gates.some(i=>b.x===i.x&&b.z===i.z))
 }
 export const maximum = (kind: string) => defenseHealth[kind] || (heavyKinds.has(kind) ? 1500 : 0)
 export function strengthen(s: State) {
@@ -126,16 +131,13 @@ export function repairable(s: State) {
 export function repairDefense(s: State, i: Item) {
   const { max, material, cost, owned } = repairInfo(s, i)
   if (!max || !cost || !repairable(s).includes(i)) return "Move closer to a damaged defense"
-  const box = i.w
-    ? bounds(i)
-    : i.kind === "window"
-      ? { x: i.x, z: i.z, w: 0.2, d: 2 }
-      : { x: i.x, z: i.z, w: 2, d: 0.2 }
+  const box = defenseBox(i)
   if (!i.hp && [s.p, ...s.units.filter(() => i.f === 0)].some((p) => near(p, box)))
     return "Wait until the opening is clear"
   if (!owned) return "Need " + cost + " " + material
+  if(!i.hp&&exteriorKinds.has(i.kind)&&s.items.some(other=>other.id!==i.id&&other.f===i.f&&other.hp>0&&exteriorKinds.has(other.kind)&&dist(other,i)<.85))return "Move the replacement defense first"
   if (!i.hp && i.f === 0 && (heavyKinds.has(i.kind) || exteriorKinds.has(i.kind))) {
-    const boxes = [...obstacles(s, 0), box]
+    const boxes = escapeBoxes(s,[...obstacles(s, 0), box],{...i,hp:max})
     if (!route(0, landing[0], pos(0, 8), boxes) && !route(0, landing[0], pos(0, -8), boxes))
       return "Keep one house exit clear"
   }
@@ -146,21 +148,9 @@ export function repairDefense(s: State, i: Item) {
   i.gone = -1
   return "Repaired"
 }
-export function attackBoxes(s: State) {
+export function attackBoxes(s: State,vision=false,boxes=obstacles(s,0,true)) {
   // Transparent glass and open metal bars permit sight/projectiles. Closed
   // opaque door panels, shutters and physical furnishings remain obstructions.
-  const boxes = obstacles(s, 0, true)
-  return boxes.filter(
-    (b) =>
-      !s.items.some(
-        (i) =>
-          i.f === 0 &&
-          i.on &&
-          i.id !== s.carry &&
-          i.hp > 0 &&
-          /^(bars|steel_bars|iron_grille)$/.test(i.kind) &&
-          Math.abs(b.x - i.x) < 0.01 &&
-          Math.abs(b.z - i.z) < 0.01,
-      ),
-  )
+  const passable=new Set(s.items.filter(i=>i.f===0&&i.on&&i.id!==s.carry&&i.hp>0&&(/^(bars|steel_bars|iron_grille)$/.test(i.kind)||vision&&i.kind==="window")).map(i=>`${i.x},${i.z}`))
+  return boxes.filter(b=>!passable.has(`${b.x},${b.z}`))
 }

@@ -56,6 +56,30 @@ for (const kind of heavyKinds)
       const saved = validate(s, "normal")
       assert.equal(get(saved, i.id).hp, maximum(kind))
     })
+
+test("two openable gates have a real escape path, occupied gate cannot close",()=>{
+ const s=fresh("normal"),g=new Game(s)
+ for(const i of s.items)if(i.f===0&&i.w&&!["stairs","locked"].includes(i.kind))i.on=false
+ for(const id of ["back","front"]){
+ const opening=get(s,id),i=prop("made_gate_"+id,"steel_gate",0,0,0,0,0,0,10000)
+ s.items.push(i);s.carry=i.id
+ Object.assign(s.p,{f:0,x:0,z:Math.sign(opening.z)*5})
+ const q=exteriorAlignment(i,opening)
+ assert.ok(g.previewPlacement(q,q.rot))
+ g.place(q,q.rot);assert.equal(s.carry,"")
+ }
+ Object.assign(s.p,{f:0,x:0,z:-5.7})
+ g.command({type:"use",id:"made_gate_front"})
+ for(let j=0;j<200&&s.p.path.length;j++)g.tick()
+ assert.equal(s.work!.depleted.made_gate_front,1)
+ const gate=get(s,"made_gate_front")
+ g.command({type:"walk",to:pos(0,-9)})
+ for(let j=0;j<300&&s.p.path.length;j++)g.tick()
+ assert.ok(s.p.z<-8)
+ Object.assign(s.p,{x:gate.x,z:gate.z});s.p.intent=gate.id;g.arrive()
+ assert.equal(s.work!.depleted.made_gate_front,1)
+})
+
 for (const kind of exteriorKinds)
   test(kind + " actual layer alignment and repair", () => {
     const s = fresh("normal"),

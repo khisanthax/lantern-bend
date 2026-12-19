@@ -1,14 +1,14 @@
 import { streaming, inside } from "./district"
-import { type Item, type Point, type Floor, near, dist, walls, bounds, pos, type Box } from "./content"
+import { type Item, type Point, type Floor, near, dist, walls, bounds, defenseBox, pos, type Box } from "./content"
 export type Terrain = { items: Item[]; carry: string; work?:{depleted:Record<string,number>} }
 export function obstacles(s: Terrain, f: Floor, enemy = false) {
   const boxes = walls[f].slice()
   for (const i of s.items)
     if (i.f === f && i.id !== s.carry && i.gone < 0 && i.on) {
       if (i.w) boxes.push(bounds(i))
-      if (i.hp>0&&!s.work?.depleted[i.id]&&/^(bars|steel_bars|iron_grille|shutter|armored_shutter|steel_gate|iron_door)$/.test(i.kind))boxes.push({x:i.x,z:i.z,w:i.rot%2?.25:2,d:i.rot%2?2:.25})
-      if (i.kind === "window" && i.hp > 0) boxes.push({ x: i.x, z: i.z, w: 0.2, d: 2 })
-      if (i.kind === "door" && i.hp > 0 && enemy) boxes.push({ x: i.x, z: i.z, w: 2, d: 0.2 })
+      if (i.hp>0&&!s.work?.depleted[i.id]&&/^(bars|steel_bars|iron_grille|shutter|armored_shutter|steel_gate|iron_door)$/.test(i.kind))boxes.push(defenseBox(i))
+      if (i.kind === "window" && i.hp > 0) boxes.push(defenseBox(i))
+      if (i.kind === "door" && i.hp > 0 && enemy) boxes.push(defenseBox(i))
     }
   return boxes
 }

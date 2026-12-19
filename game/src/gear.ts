@@ -1,7 +1,7 @@
 import {rangedWeapon} from "./combat"
 import { maximum, repairable,repairDefense } from "./defense"
 import {record} from "./journal"
-import { B, near, bounds, type Item, dist, T } from "./content"
+import { B, near, bounds, defenseBox, type Item, dist, T } from "./content"
 import type { State } from "./sim"
 import { kit, recipeFor, changePack, packs, friendly, stations } from "./workshop"
 export function occupied(s: State, i: Item) {
@@ -10,7 +10,7 @@ export function occupied(s: State, i: Item) {
     [s.p, ...s.units.filter(()=>i.f===0)].some((q) =>
       near(
         q,
-        i.w ? bounds(i) : { x: i.x, z: i.z, w: i.id === "window" ? 0.2 : 2, d: i.id === "window" ? 2 : 0.2 },
+        defenseBox(i),
       ),
     )
   )

@@ -1,4 +1,4 @@
-import {maximum,heavyKinds,strengthen,alignment,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment} from "./defense"
+import {maximum,heavyKinds,strengthen,alignment,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes} from "./defense"
 import {record,award} from "./journal"
 import { combatRules,rangedWeapon,rangedStats } from "./combat"
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
@@ -26,6 +26,7 @@ import {
   item,
   prop,
   bounds,
+  defenseBox,
   near,
   pos,
   dist,
@@ -810,14 +811,16 @@ export class Game {
       z = Math.round(q.z * 4) / 4
     const exterior=exteriorKinds.has(i.kind)
     const snap = heavyKinds.has(i.kind)||exterior ? openings(s).find(open=>dist({x,z},exterior?exteriorAlignment(i,open):alignment(i,open))<1.2) : undefined
+    if(exterior&&snap&&(/door|gate/.test(i.kind)!==(snap.kind==="door")))return "Choose a matching entrance or window"
     if(snap)({x,z,rot}=exterior?exteriorAlignment(i,snap):alignment(i,snap))
-    const b = bounds({ ...i, x, z, rot }),
+    if(exterior&&s.items.some(other=>other.id!==i.id&&other.f===p.f&&other.hp>0&&exteriorKinds.has(other.kind)&&dist(other,{x,z})<.85))return "Move the existing defense first"
+    const b = exterior?defenseBox({...i,x,z,rot}):bounds({ ...i, x, z, rot }),
       boxes = obstacles(s, p.f)
     if (
       Math.abs(x) + b.w / 2 > (!p.f&&(device(i.kind)||exterior)?14:9.9) ||
       Math.abs(z) + b.d / 2 > (!p.f&&(device(i.kind)||exterior)?13:6.9) ||
       (!s.paused && dist(p, b) > 3) ||
-      (i.w &&
+      ((i.w || exterior) &&
         (boxes.some(
           (t) => Math.abs(x - t.x) < (t.w + b.w) / 2 - 0.001 && Math.abs(z - t.z) < (t.d + b.d) / 2 - 0.001,
         ) ||
@@ -827,8 +830,8 @@ export class Game {
           (!snap && Math.abs(x) < 1 + b.w / 2)))
     )
       return "Leave a clear path and stand nearby"
-    if (i.w) {
-      const test = [...boxes, b]
+    if (i.w || exterior) {
+      const test = p.f?[...boxes,b]:escapeBoxes(s,[...boxes,b],{...i,x,z,rot,f:p.f})
       if (
         !route(p.f, p, landing[p.f], test) ||
         (p.f &&
@@ -968,6 +971,8 @@ export class Game {
       return this.note(ranged?"Aim within "+reach+" m · Unlimited shots":"Swing! Get within "+reach+" m")
     }
     if(ranged){this.learn("shot");this.shot={world:s,from:pos(p.x,p.z),to:pos(u.x,u.z),f:p.f,tick:s.tick};if(home(p)&&!home(u)&&protectedCrossing(s,p,u))this.learn("cover")}
+    u.noise=pos(p.x,p.z)
+    u.investigate=s.tick+combatRules.pursuitSeconds*T
     p.angle = Math.atan2(u.x - p.x, u.z - p.z)
     if(/bat|maul|mace/.test(weapon)&&weapon!=="bat")u.slow=10*tier(weapon)
     if(weapon==="greatsword")for(const q of choices)if(q!==u&&Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.05)this.damage(q,20,p.id)
@@ -1132,6 +1137,7 @@ export class Game {
     const screened=s.items.some(i=>i.on&&i.f===0&&i.id!==s.carry&&/^(blackout_drapes|curtains)$/.test(i.kind)&&dist(i,glass)<3)
     let searches=0
     const targets=[glass,get(s,"back"),get(s,"front")]
+    const vision=(!p.f||p.stair)&&Math.abs(p.x)<24&&Math.abs(p.z)<20?attackBoxes(s,true,boxes):boxes
     const defenses=s.wave||s.units.some(u=>u.investigate>s.tick&&home(u.noise))?targets.map(open=>layers(s,open)):[[],[],[]]
     for (const u of s.units) {
       if (u.hurt) u.hurt--
@@ -1152,7 +1158,7 @@ export class Game {
       const aim=exterior?(win?pos(obstacle.x-1,obstacle.z+offset):pos(obstacle.x+offset,obstacle.z+Math.sign(opening.z))):
         win?pos(-11,3+idx%3*.5):pos(offset,opening.z+Math.sign(opening.z))
       const sees =
-        (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < (active(s,"hidden")?4:kit(s).wear.body==="camouflage_coat"?8:12) && !(screened&&u.x<glass.x&&p.x>glass.x&&Math.abs(u.z+(p.z-u.z)*(glass.x-u.x)/(p.x-u.x)-glass.z)<1.2) && clear(u, p, boxes, 0.1)
+        (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < (active(s,"hidden")?4:kit(s).wear.body==="camouflage_coat"?8:12) && !(screened&&u.x<glass.x&&p.x>glass.x&&Math.abs(u.z+(p.z-u.z)*(glass.x-u.x)/(p.x-u.x)-glass.z)<1.2) && clear(u, p, vision, 0.1)
       if(sees){
        if(u.focus!=="player"||s.tick%T===0)for(const ally of s.units)if(!ally.wave&&ally!==u&&dist(u,ally)<8&&ally.focus!=="player"){
         ally.noise=pos(p.x,p.z);ally.investigate=s.tick+combatRules.pursuitSeconds*T
@@ -1160,9 +1166,11 @@ export class Game {
        u.noise=pos(p.x,p.z);u.investigate=s.tick+12*T
       }
       if(!u.wave&&!sees&&u.investigate<=s.tick){roam(s,u,boxes);continue}
-      const dest = sees ? p : obstacle && (pursuingInside||u.investigate<=s.tick) ? aim : u.investigate > s.tick ? u.noise : obstacle ? aim : pos(-3, 1)
-      const focus = sees ? "player" : dest === aim ? obstacle!.id : "search"
-      const close = sees ? dist(p, u) <= 1.35 : dest === aim && dist(u, aim) < 0.24
+      const canReach=sees&&clear(u,p,boxes,.1)
+      const blockedByDefense=sees&&!canReach&&!home(u)&&home(p)&&!!obstacle
+      const dest = blockedByDefense?aim:sees ? p : obstacle && (pursuingInside||u.investigate<=s.tick) ? aim : u.investigate > s.tick ? u.noise : obstacle ? aim : pos(-3, 1)
+      const focus = dest===p ? "player" : dest === aim ? obstacle!.id : "search"
+      const close = dest===p ? canReach&&dist(p, u) <= 1.35 : dest === aim && dist(u, aim) < 0.24
       if (focus !== u.focus) {
         u.path = []
         u.focus = focus
@@ -1182,7 +1190,7 @@ export class Game {
           (sees && s.tick % 10 === 0)
         )
           {
-           const radius=sees?.8:dest===aim?.18:.45
+           const radius=dest===aim?.18:dest===p?.8:.45
            if(u.wave)u.path=route(0,u,dest,boxes,radius)||[]
            else if(clear(u,dest,boxes,.41))u.path=[pos(dest.x,dest.z)]
            else if(searches++<3)u.path=route(0,u,dest,boxes,radius,900)||[]
@@ -1200,7 +1208,7 @@ export class Game {
       if (s.tick < u.hitAt) continue
       u.hitAt = s.tick + 40
       this.changed = true
-      if (sees && !p.shield && !p.dead) {
+      if (dest===p&&canReach && !p.shield && !p.dead) {
         const loss=takeHit(s);this.note("Ouch! −"+loss+" HP")
         if (!p.hp) {
           this.stand()
@@ -1221,7 +1229,7 @@ export class Game {
           s.carry = ""
           this.note("Home in 5 seconds")
         }
-      } else if (!sees && obstacle && obstacle.hp) {
+      } else if (dest===aim && obstacle && obstacle.hp) {
         s.p.xp.quest_wave_damage=1
         obstacle.hp = Math.max(0, obstacle.hp - 2)
         if (!obstacle.hp && heavyKinds.has(obstacle.kind)) {

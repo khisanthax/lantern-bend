@@ -27,13 +27,11 @@ for (const night of [3, 6, 9, 12, 15, 18])
         back = get(s, "back"),
         front = get(s, "front"),
         shelf = get(s, "shelf")
-      if (["bookcase", "multi", "advanced", "ranged", "repair"].includes(scenario))
+      if (["bookcase", "multi", "advanced", "repair"].includes(scenario))
         Object.assign(shelf, { ...alignment(shelf, glass), f: 0 })
       if (["multi", "advanced"].includes(scenario)) {
         const sofa = get(s, "sofa")
         Object.assign(sofa, alignment(sofa, back))
-        const cabinet = get(s, "cabinet")
-        Object.assign(cabinet, alignment(cabinet, front))
       }
       if (["reinforced", "advanced"].includes(scenario)) {
         for (const [opening, kind] of [
@@ -52,6 +50,7 @@ for (const night of [3, 6, 9, 12, 15, 18])
           [0, -12, 3.5],
           [1, 0, 9],
           [2, -11, 4],
+          [3,0,-9],
         ]) {
           const trap = prop("fixture_trap_" + j, "spike_strip", 0, x, z)
           trap.charges = 10
@@ -60,7 +59,12 @@ for (const night of [3, 6, 9, 12, 15, 18])
       }
       if (scenario === "ranged" || scenario === "repair" || scenario === "starting") {
         Object.assign(s.p, { f: 0, x: -8, z: 3.5, angle: -Math.PI / 2 })
-        if (scenario === "ranged") g.command({ type: "gear", key: "sling" })
+        if (scenario === "ranged") {
+          glass.hp=0
+          const bars=prop("fixture_ranged_bars","bars",0,glass.x,glass.z,0,0)
+          Object.assign(bars,exteriorAlignment(bars,glass));bars.hp=2500;s.items.push(bars)
+          g.command({ type: "gear", key: "sling" })
+        }
         if (scenario === "repair") {
           s.p.bag.wood = 20
           kit(s).minimum = 16
@@ -101,10 +105,15 @@ for (const night of [3, 6, 9, 12, 15, 18])
         if (!s.p.hp && !previousDead) deaths++
         previousDead = !!s.p.dead
         minHp = Math.min(minHp, s.p.hp)
-        if (breach === null && (glass.hp === 0 || back.hp === 0 || front.hp === 0)) breach = t / T
+        if (breach === null && ((initial.window>0&&glass.hp===0)||back.hp===0||front.hp===0)) breach = t / T
       }
       assert.equal(s.wave, 0)
       assert.equal(s.paid.length, 1)
+      assert.ok(actors.size>=6)
+      if(scenario==="unprepared")assert.ok(breach!==null&&breach<90)
+      if(scenario==="bookcase"||scenario==="multi")assert.ok(shelf.hp>0)
+      if(scenario==="reinforced"||scenario==="advanced")assert.ok(glass.hp>0&&back.hp>0&&front.hp>0&&deaths===0)
+      if(scenario==="ranged"){assert.equal(s.p.xp.done_cover,1);assert.ok(s.p.gold>0);if(night===3)assert.equal(deaths,0)}
       console.log(
         JSON.stringify({
           night,

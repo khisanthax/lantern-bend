@@ -1,9 +1,47 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { fresh, Game, get, validate } from "../src/sim"
+import {valid,obstacles} from "../src/nav"
 import { prop, pos, day } from "../src/content"
-import { alignment, layers, maximum, repairInfo } from "../src/defense"
+import { alignment, layers, maximum, repairInfo,exteriorAlignment,repairDefense } from "../src/defense"
 import { kit } from "../src/workshop"
+
+test("wrong exterior type and a duplicate defense cannot occupy the opening",()=>{
+ const s=fresh("normal"),g=new Game(s),window=get(s,"window")
+ Object.assign(s.p,{f:0,x:-8,z:3.5})
+ const gate=prop("made_gate","steel_gate",0,0,0,0,0,0,10000);s.items.push(gate);s.carry=gate.id
+ const q=exteriorAlignment(gate,window);assert.equal(g.previewPlacement(q,q.rot),false)
+ g.place(q,q.rot);assert.equal(s.carry,gate.id);assert.equal(s.p.xp.done_window,undefined)
+ s.items.pop();const bar=prop("made_bar","bars",0,0,0,0,0,0,2500);s.items.push(bar);s.carry=bar.id;g.place(q,q.rot);assert.equal(s.carry,"")
+ const second=prop("made_second","steel_bars",0,0,0,0,0,0,5000);s.items.push(second);s.carry=second.id
+ assert.equal(g.previewPlacement(q,q.rot),false)
+})
+test("vertical and horizontal restored collision never overlaps a zombie",()=>{
+ for(const id of ["window","back"]){
+ const s=fresh("normal"),g=new Game(s),opening=get(s,id)
+ opening.hp=0;const kind=id==="window"?"bars":"iron_door"
+ const i=prop("made_bar",kind,0,0,0,0,0,0,0);Object.assign(i,exteriorAlignment(i,opening));s.items.push(i)
+ Object.assign(s.p,id==="window"?{f:0,x:-8,z:3.5}:{f:0,x:0,z:5.5})
+ const u={...pos(i.x+(id==="window"?0:.55),i.z+(id==="window"?.55:0)),id:"mob_0_0",hp:30,max:30,path:[],lane:"patrol" as const,hitAt:0,focus:"",slow:0,wave:false,credit:[],hurt:0,investigate:0,noise:pos(i.x,i.z)}
+ s.units=[u];s.p.bag.scrap=40
+ assert.ok(valid(0,u,obstacles(s,0,true)))
+ assert.match(repairDefense(s,i),/clear/);assert.equal(i.hp,0)
+ Object.assign(s.p,id==="window"?{x:-12,z:3.5}:{x:0,z:9});s.p.bag.repair_kit=1;g.command({type:"gear",key:"repair_kit"});assert.equal(i.hp,0);assert.equal(s.p.bag.repair_kit,1)
+ }
+})
+test("direct projectile through barred breach supplies evidence without hitting through collision",()=>{
+ const s=fresh("normal"),g=new Game(s),window=get(s,"window")
+ window.hp=0
+ const bar=prop("made_bar","bars",0,0,0,0,0,0,2500);Object.assign(bar,exteriorAlignment(bar,window));s.items.push(bar)
+ Object.assign(s.p,{f:0,x:-8.5,z:3.5,angle:-Math.PI/2})
+ const u={...pos(-12,3.5),id:"mob_0_0",hp:100,max:100,path:[],lane:"patrol" as const,hitAt:0,focus:"patrol",slow:0,wave:false,credit:[],hurt:0,investigate:0,noise:pos(-12,3.5)}
+ s.units=[u];kit(s).groups=[];s.explored=true
+ g.command({type:"gear",key:"sling"});g.swing()
+ assert.ok(u.hp<100&&u.investigate>s.tick);assert.deepEqual(u.noise,pos(-8.5,3.5))
+ for(let n=0;n<20;n++)g.tick()
+ assert.notEqual(u.focus,"patrol");assert.equal(s.p.hp,100)
+})
+
 test("prior paused undo retains proportional durability after migration", () => {
   const s = fresh("normal")
   delete s.work!.defenseItems
