@@ -37,6 +37,12 @@ export function retire(s:State,u:Enemy){
 }
 export function stream(s:State,boxes:Box[]){
  const groups=s.work!.groups??=seedGroups()
+ // A rendezvous combines routes, never ownership or live member counts.
+ if(s.tick%(30*T)===0)for(const [i,g] of groups.entries()){
+  if(g.size>6)continue
+  const partner=groups.slice(i+1).find(v=>v.size<=6&&dist(v,g)<12)
+  if(partner)g.course=partner.course
+ }
  const ids=new Set<string>()
  s.units=s.units.filter(u=>{
  if(!u.id.startsWith("mob_"))return true
@@ -72,9 +78,10 @@ export function roam(s:State,u:Enemy,boxes:Box[]){
  const q=yard(u)?pos(u.x,u.z>=0?17:-17):g?pos(g.x+Math.cos(k*2.4)*Math.sqrt(k)*1.34,g.z+Math.sin(k*2.4)*Math.sqrt(k)*1.34):pos(u.x+2,u.z+2)
  if(!yard(q)&&valid(0,q,boxes)){
  const avoid=yard(u)?boxes:[...boxes,{x:0,z:0,w:22,d:30}]
- if(dist(u,q)<32)u.path=clear(u,q,avoid)?[q]:route(0,u,q,avoid,.55)||[]
+ if(dist(u,q)<32)u.path=clear(u,q,avoid)?[q]:route(0,u,q,avoid,.55,600)||[]
  }
  }
+ if(u.path.length&&(!valid(0,u.path[0],boxes)||!yard(u)&&yard(u.path[0])))u.path=[]
  follow(u,u.path,capped(.9))
 }
 export function forget(s:State){

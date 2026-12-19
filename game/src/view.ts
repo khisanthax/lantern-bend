@@ -166,7 +166,7 @@ export class View {
     this.economical = economical
     document.body.classList.toggle("economical", economical)
     const budget = [
-      this.software ? 400000 : this.quality.scale < 0.9 ? 680000 : 1650000,
+      this.quality.scale<.8?360000:this.software?400000:this.quality.scale<.9?680000:1650000,
       400000,
       850000,
       1650000,

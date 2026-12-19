@@ -40,7 +40,7 @@ function fire(g:Game,i:Item,manual=false){
  const s=g.s,k=i.kind,l=recipeFor(k)?.level||1
  if(!i.charges)return
  const cooldown=kit(s).depleted
- if(!manual&&cooldown[i.id]>s.tick)return
+ if(cooldown[i.id]>s.tick)return
  const alarm=/alarm|bell/.test(k),ranged=/dart|launcher|turret/.test(k),lure=/decoy|lure|noise/.test(k)
  const targets=s.units.filter(u=>{
  const d=dist(u,i)
@@ -61,12 +61,13 @@ function fire(g:Game,i:Item,manual=false){
  else if(k==="pressure_switch")trigger(g,i)
  else {
  for(const u of targets.slice(0,/net|field|repulsor|crusher/.test(k)?6:1)){
- if(/snare|clamp|net/.test(k)){u.slow=60*l;u.hitAt=s.tick+30*l}
- else if(/mat|ice|frost/.test(k))u.slow=100+40*l
+ if(/snare|clamp|net/.test(k)){u.immobilized=s.tick+30*l;u.slow=60*l;u.hitAt=0}
+ else if(/mat|ice|frost/.test(k)){u.slow=100+40*l;if(k==="frost_pad"||k==="ice_field")u.immobilized=s.tick+3*T}
  else if(/plate|bumper|repulsor|spring_pad/.test(k)){
  const boxes=obstacles(s,0,true),d=dist(i,u)||1
  const q=pos(u.x+(u.x-i.x)/d*(1+l),u.z+(u.z-i.z)/d*(1+l))
- if(valid(0,q,boxes)&&clear(u,q,boxes))u.path=[q]
+ if(valid(0,q,boxes)&&clear(u,q,boxes)){u.path=[q];u.pushed=s.tick+2*T}
+ if(k==="bumper")g.damage(u,12,s.p.id)
  u.hitAt=s.tick+T
  }else g.damage(u,4+l*4,s.p.id)
  }

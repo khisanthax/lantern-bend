@@ -76,6 +76,7 @@ export const enemy = point.extend({
   credit: z.string().array(),
   hurt: count,
   investigate: count,
+  immobilized:count.optional(),pushed:count.optional(),
   noise: point,
 })
 export type Enemy = z.infer<typeof enemy>
@@ -917,7 +918,10 @@ export class Game {
     if (p.shield) p.shield--
     if (p.dead) {
       if (!--p.dead) {
-        Object.assign(p, spawn, { f: 1, hp: 100, shield: 200 })
+        const boxes=obstacles(s,1)
+        const safe=[spawn,landing[1],...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))].find(q=>valid(1,q,boxes))
+        if(!safe){p.dead=T;this.note("Waiting for a safe place");return}
+        Object.assign(p,safe,{f:1,hp:100,shield:200})
         this.note("Home safe · Protected for 10 s")
       }
     } else {
@@ -977,7 +981,7 @@ export class Game {
           this.note(d.name + " discovered · Fast travel unlocked")
         }
       }
-    if(!p.f&&!home(p)&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
+    if(!p.f&&!home(p)&&!s.items.at(-1)?.id.startsWith("supply_")&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
     if (!s.explored && !p.f && (p.z > 15 || p.z < -14 || Math.abs(p.x) > 17)) this.explore()
     else if(s.explored&&s.tick%T===0){kit(s);stream(s,obstacles(s,0,true))}
     runDevices(this)
@@ -1004,10 +1008,14 @@ export class Game {
     if (blocked && !glass.hp && s.units.some((u) => u.lane === "window" && dist(u, target) < 1.8)) s.held++
     let wi = 0,
       bi = 0
+    const mats=s.items.filter(i=>i.kind==="slow_mat"&&i.charges&&i.f===0)
+    let searches=0
     for (const u of s.units) {
       if (u.hurt) u.hurt--
       if (u.slow) u.slow--
 
+      if((u.immobilized??0)>s.tick){u.hitAt=0;continue}
+      if((u.pushed??0)>s.tick&&u.path.length){u.hitAt=0;follow(u,u.path,capped(3.3));continue}
       const win = u.lane === "window",
         idx = !u.wave?0:win ? wi++ : bi++
       const obstacle = !u.wave
@@ -1043,8 +1051,8 @@ export class Game {
         u.focus = focus
         u.hitAt = 0
       }
-      for (const i of s.items)
-        if (i.kind === "slow_mat" && i.charges && dist(i, u) < 1.1 && !u.slow) {
+      for (const i of mats)
+        if (i.charges && dist(i, u) < 1.1 && !u.slow) {
           i.charges--
           u.slow = 100
           this.note("Slowed for 5 seconds")
@@ -1056,7 +1064,18 @@ export class Game {
           (!u.path.length && dist(u, dest) > 0.4 && (s.tick % 10 === 0 || s.wave >= 3599)) ||
           (sees && s.tick % 10 === 0)
         )
-          u.path = route(0, u, dest, boxes, sees ? 0.8 : dest === aim ? 0.18 : 0.45) || []
+          {
+           const radius=sees?.8:dest===aim?.18:.45
+           if(u.wave)u.path=route(0,u,dest,boxes,radius)||[]
+           else if(clear(u,dest,boxes,.41))u.path=[pos(dest.x,dest.z)]
+           else if(searches++<3)u.path=route(0,u,dest,boxes,radius,900)||[]
+          }
+        if(!u.wave&&u.path.length&&s.units.some(v=>v!==u&&dist(v,u)<.62&&dist(v,u.path[0])<dist(u,u.path[0]))){
+          const dx=u.path[0].x-u.x,dz=u.path[0].z-u.z,mag=Math.hypot(dx,dz)||1
+          const sidestep=pos(u.x-dz/mag*.04,u.z+dx/mag*.04)
+          if(valid(0,sidestep,boxes))Object.assign(u,sidestep)
+          continue
+        }
         follow(u,u.path,capped((u.wave?1.4:[.9,1.4,1.4,2.6,3.3][(Number(u.id.split("_")[2])||0)%5])*(u.slow?.5:1)))
         continue
       }
