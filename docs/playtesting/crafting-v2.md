@@ -31,8 +31,8 @@ TESTED means the named check ran. It does not certify every interaction, prove p
 | C13 | Death during orders, travel, gathering, combat, stairs, placement and carry | TESTED · five seconds then ten seconds protected |
 | C14 | Cold startup, route and single-drove stress | TESTED · physical iPad pending |
 | C15 | Local login, isolation, old-client write and new-client recovery | TESTED · dense legacy overflow corrected |
-| C16 | 477 automated checks and build. Desktop, Edge and WebKit exercised | IN PROGRESS · final browser repetition |
-| C17 | Independent approval for exact build followed by protected integration | IN PROGRESS · prior review requested changes |
+| C16 | 477 automated checks and build. Desktop, Edge and WebKit exercised | TESTED · repeat browser suites passed |
+| C17 | Independent approval for exact build followed by protected integration | IN PROGRESS · b5a3066 approved, recheck final revision |
 | C18 | Paired private activation, rollback and live verification | BLOCKED · pending gates |
 | C19 | Verified remote checkpoints throughout | IN PROGRESS · continue through verification |
 | C20 | Final reconciliation | IN PROGRESS · no stable tag |
@@ -49,6 +49,14 @@ Windows, local Vite, isolated fixtures. The route uses 100 frames per staged sce
 | Simulated dense tablet startup | 23.0–23.5 FPS, p95 66–69 ms before adaptive start | 38.0–39.1 FPS, p95 28–30 ms at f3af988 |
 
 The dense touch buffer starts at 828 pixels wide instead of 1483 in this simulation. A coarse pointer also covers browsers that report zero maximum touch points. The interface stays at CSS resolution. Sustained headroom restores detail. Drove touch-to-next-frame ranged from 15 to 47 ms on simulated WebKit. No WebKit heap API was available.
+
+### Supplementary stress cases
+
+The dense house fixture in `game/qa/defense-load.mjs` combines six upgraded stations, six furnishings and 18 defenses at Night 18. It starts with 44 in reserve and six active attackers. Three ten-second samples were 119.7–120.1 FPS in Chrome and 28.6–32.5 FPS in simulated WebKit. The first tablet interval dipped under 30 FPS. A staged layout tests load, not placement legality.
+
+Use `game/qa/lifetime.mjs` on loopback with LB_QA_PORT set to the Vite port. The original check sampled a changing camera and inbound wave. Three cold repetitions changed geometry counts between 12 and 18 switches. A longer trace reached 152 by switch 18 and stayed there through 120. Once the camera reached the staged defense and all six attackers were active, three 36-switch repetitions passed. The current test compares 120 switches under the same strict resource equality and simulation assertions. It observed 152 geometries, seven textures, 79 scene children and 49 listeners. Collected heap moved from 11.39 to 12.27 MB. This does not establish an indefinite memory bound.
+
+The exact runtime through 9772de4 passed isolated Chrome and WebKit camera checks and both-client rollback tests. See the checkpoint log for the final candidate and any later review or deployment.
 
 ## Reproduction and rollback
 
