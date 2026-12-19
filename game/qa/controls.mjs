@@ -3,7 +3,10 @@ import { chromium } from "playwright"
 import assert from "node:assert/strict"
 import fs from "node:fs"
 fs.mkdirSync("evidence", { recursive: true })
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] })
+const browser = await chromium.launch({
+  channel: process.argv.includes("chrome") ? "chrome" : undefined,
+  args: ["--enable-unsafe-swiftshader"],
+})
 try {
   const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, hasTouch: true })
   const errors = []
@@ -26,6 +29,7 @@ try {
   await page.mouse.move(700, 380)
   await page.mouse.wheel(0, -60)
   await page.waitForFunction((before) => lb.view.zoom < before, span)
+  const beforePinch = await page.evaluate(() => [lb.g.s.seq, lb.g.s.p.x, lb.g.s.p.z, lb.g.s.p.cool])
   const afterWheel = await page.evaluate(() => lb.view.zoom)
   const touch = await page.context().newCDPSession(page)
   const gesture = (type, gap) =>
@@ -43,7 +47,11 @@ try {
   await gesture("touchEnd", 0)
   await touch.detach()
   await page.waitForFunction((before) => lb.view.zoom < before, afterWheel)
-  console.log("Wheel and two-finger zoom passed")
+  assert.deepEqual(
+    await page.evaluate(() => [lb.g.s.seq, lb.g.s.p.x, lb.g.s.p.z, lb.g.s.p.cool]),
+    beforePinch,
+  )
+  console.log("Wheel and two-finger zoom passed without a game action")
   await tap("map")
   await tap("center")
   await tap("room")
