@@ -94,6 +94,7 @@ export const lighting = {
   siege: { value: 0 },
   evening: { value: 0 },
   bulb: { value: new THREE.Vector3() },
+  sight: { value: new THREE.Vector2(1, 1) },
   eye: { value: new THREE.Vector3() },
   asphalt: { value: null as THREE.CanvasTexture | null },
   paper: { value: null as THREE.DataTexture | null },
@@ -124,7 +125,8 @@ export function painted(soft: boolean) {
       birch: { value: birch },
       needle: { value: needle },
     })
-    const vary = "varying vec3 room; varying vec4 mark; varying vec2 panel; varying float loft;\n"
+    const vary =
+      "varying float architecture; varying vec3 room; varying vec4 mark; varying vec2 panel; varying float loft;\n"
     s.vertexShader =
       vary +
       "attribute vec4 stroke;\n" +
@@ -134,6 +136,7 @@ export function painted(soft: boolean) {
       #include <begin_vertex>
       room=(modelMatrix*vec4(position,1.)).xyz;
       loft=float(abs(modelMatrix[3].y-${rise.toFixed(2)})<.0001);
+      architecture=float(length(modelMatrix[3].xz)<.001);
       mark=stroke;
       panel=uv;
     `,
@@ -144,6 +147,7 @@ export function painted(soft: boolean) {
     uniform sampler2D paper,maple,birch,needle,asphalt;
     uniform float reveal,evening,siege;
     uniform vec3 bulb,eye;
+    uniform vec2 sight;
     float pool(vec3 d){return 1./(1.+dot(d,d)*1.4);}
     float pane(vec2 p){
       vec2 uv=abs(p);
@@ -166,12 +170,28 @@ export function painted(soft: boolean) {
         float limit=mix(-9.,1.,smoothstep(.04,.59,reveal))+15.*smoothstep(.69,1.,reveal);
         float fade=(limit-boundary)*.65+.5;
         float along=room.y-eye.y;
-        vec2 projected=room.xz-eye.xz-max(0.,along-.78);
+        vec2 projected=room.xz-eye.xz-sight*max(0.,along-.78);
         float guard=length(projected*vec2(1.,.74));
         if(along>.03 && nearSide>.28 && (nearSide>.63 || room.z< -2.37) && (abs(eye.x-1.5)<1.1 && eye.z<.98 && eye.z> -4.4))fade=min(fade,smoothstep(.86,1.37,guard));
         if(fade<1. && fade<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
       }
+      // Open a view through architecture along the live camera ray. Exclude the
+      // character and tools, including at the house origin.
+      if(architecture>.5 && room.y>eye.y+.14){
+        vec2 toward=room.xz-eye.xz;
+        float h=clamp(room.y-eye.y-dot(toward,sight)/max(dot(sight,sight),.01),.23,1.82);
+        vec2 gap=toward-sight*(room.y-eye.y-h);
+        float cut=smoothstep(.71,1.56,length(gap));
+        if(dot(toward,sight)>.075 && cut<fract(dot(gl_FragCoord.xy,vec2(.517,.391))))discard;
+      }
       float surface=mark.z;
+      if(surface==16.){
+        vec2 delta=room.xz-eye.xz;
+        float floorY=room.y>3.18?3.2:0.;
+        float nearWall=dot(delta,sight);
+        if(nearWall>0. && room.y>floorY+.84 && nearWall<23. && abs(eye.x)<10.2&&abs(eye.z)<7.2)discard;
+        surface=2.;
+      }
       // Open a sightline through the window head and the near jamb as a
       // walker reaches the glass. The sill, barricade and collision remain.
       if(siege>0. && room.x> -10.24 && room.x< -9.68 && room.y>1.15){
@@ -179,12 +199,12 @@ export function painted(soft: boolean) {
         float clear=siege*(1.-smoothstep(1.05,1.76,gap))*smoothstep(1.15,1.69,room.y);
         if(clear>fract(dot(gl_FragCoord.xy,vec2(.517,.391))))discard;
       }
-      if(surface==2. && room.y>eye.y+.46 && room.x-eye.x>0. && room.z-eye.z>0.){
-        vec2 across=room.xz-eye.xz-max(0.,room.y-eye.y-.71);
+      if(surface==2. && room.y>eye.y+.46 && dot(room.xz-eye.xz,sight)>0.){
+        vec2 across=room.xz-eye.xz-sight*max(0.,room.y-eye.y-.71);
         if(length(across)<1.14)discard;
       }
       if(surface==15.){
-        vec2 occluder=room.xz-eye.xz-max(0.,room.y-eye.y-.81);
+        vec2 occluder=room.xz-eye.xz-sight*max(0.,room.y-eye.y-.81);
         if(room.y>eye.y+.36 && length(occluder)<1.17)discard;
       }
       if(surface>=11. && surface<14.){
@@ -194,7 +214,7 @@ export function painted(soft: boolean) {
       }
       if((surface>=11.&&surface<14.)||surface==9.){
         float dy=room.y-eye.y-.85;
-        float distanceToHero=length(room.xz-eye.xz-dy);
+        float distanceToHero=length(room.xz-eye.xz-dy*sight);
         if(dy>-.64 && smoothstep(.4,1.94,distanceToHero)+.11<fract(dot(gl_FragCoord.xy,vec2(.381,.721))))discard;
       }
       vec2 uv=mark.xy;

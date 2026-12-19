@@ -301,6 +301,12 @@ export function interior(style: Style, f: number) {
     const along = t.w > t.d,
       high = along ? t.z <= -2 : t.x < -8 && f === 1
     const wall = (c: string, y: number, h: number, pad = 0) => b(c, t.x, y, t.z, t.w + pad, h, t.d + pad)
+    const outer = along ? Math.abs(t.z) === 7 : Math.abs(t.x) === 10
+    if (!high && outer) {
+      a.surface = 16
+      wall(a.soft ? "#4b4b61" : "#4c716e", 1.66, 2.35)
+      a.surface = null
+    }
     const h = high ? 2.87 : 0.31
     a.surface = high ? finish.print : finish.timber
     wall(high ? (a.soft ? "#444860" : "#426f70") : "#825037", h / 2, h)

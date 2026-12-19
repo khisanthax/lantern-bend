@@ -24,19 +24,35 @@ function dispose(m: THREE.Object3D) {
   releaseGeometry(m)
   m.removeFromParent()
 }
+import { initialYaw, initialPitch } from "./controls"
+const outsideKinds = new Set(["tree", "stone", "fiber", "berry", "well", "gate", "slow_mat"])
+export const modes = ["Automatic", "Performance", "Balanced", "High Quality"]
 export class View {
+  yaw = initialYaw
+  pitch = initialPitch
+  daylight = false
+  mode = 0
+  private economical = false
+  private impacts = new Map<string, { hp: number; at: number }>()
   scene = new THREE.Scene()
   light = new THREE.PointLight(0xffae45, 8, 5)
   actionTool: THREE.Mesh | null = null
-  axe = false
+
   step = 0
   lastHero = pos(0, 0)
   carry: THREE.Mesh | null = null
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 620)
   renderer: THREE.WebGLRenderer
+  private present = new Set<string>()
   items = new Map<string, THREE.Mesh>()
   actors = new Map<string, THREE.Mesh>()
   private walkers?: WalkerModels
+  // At most one inactive style. Retain no world data here. draw() reconciles
+  // item IDs, wearables, health, transforms and live walkers on every activation.
+  private alternate?: Pick<
+    View,
+    "world" | "house" | "lot" | "border" | "floors" | "items" | "actors" | "hero" | "key" | "actionTool"
+  > & { scenery: Scenery; walkers: WalkerModels | undefined }
   private scenery: Scenery
   border: THREE.Group
   lot: THREE.Mesh
@@ -143,36 +159,70 @@ export class View {
   resize() {
     // High-density tablets can otherwise allocate several million shaded pixels per frame.
     const pixels = Math.max(1, innerWidth * innerHeight)
-    const budget = this.software ? 400000 : this.quality.scale < 0.8 ? 850000 : 1650000
+    const economical = this.mode === 1 || (this.mode === 0 && this.quality.scale < 0.9)
+    this.economical = economical
+    document.body.classList.toggle("economical", economical)
+    const budget = [
+      this.software ? 400000 : this.quality.scale < 0.9 ? 680000 : 1650000,
+      400000,
+      850000,
+      1650000,
+    ][this.mode]
     const scale = Math.min(this.software ? 1 : Math.min(devicePixelRatio, 1.5), Math.sqrt(budget / pixels))
-    this.renderer.setDrawingBufferSize(innerWidth, innerHeight, Math.max(0.4, scale * this.quality.scale))
+    this.renderer.setDrawingBufferSize(
+      innerWidth,
+      innerHeight,
+      Math.max(0.4, scale * (this.mode === 0 ? this.quality.scale : 1)),
+    )
   }
   private adapt(dt: number) {
-    if (this.quality.sample(dt)) this.resize()
+    if (this.mode === 0 && this.quality.sample(dt)) this.resize()
   }
   swap(s: State) {
     const style = this.style === "Blocky" ? "Storybook" : "Blocky"
-    const border = woodland(style)
-    const floors = [interior(style, 0), interior(style, 1)],
-      env = landscape(style, s),
-      house = exterior(style)
-    this.border.traverse((o) => {
-      if (o instanceof THREE.InstancedMesh) {
-        o.dispose()
-        o.geometry.dispose()
-        o.material.dispose()
-      }
-    })
-    this.border.removeFromParent()
-    this.scene.add(border)
-    this.border = border
-    dispose(this.lot)
-    this.lot = landscape(style, s, true)
-    this.scene.add(this.lot)
-    for (const o of [...this.floors, this.world, this.house]) dispose(o)
-    for (const obj of this.items.values()) this.scenery.remove(obj)
-    this.scenery.dispose()
-    this.scenery = new Scenery(style)
+    const next = this.alternate ?? {
+      border: woodland(style),
+      world: landscape(style, s),
+      house: exterior(style),
+      floors: [interior(style, 0), interior(style, 1)],
+      lot: landscape(style, s, true),
+      items: new Map<string, THREE.Mesh>(),
+      actors: new Map<string, THREE.Mesh>(),
+      hero: avatar(style, s.p.look),
+      key: JSON.stringify(s.p.look) + false,
+      actionTool: null,
+      scenery: new Scenery(style),
+      walkers: undefined,
+    }
+    const { border, world, house, lot, floors, items, actors, hero, key, actionTool, scenery, walkers } = this
+    this.alternate = {
+      border,
+      world,
+      house,
+      lot,
+      floors,
+      items,
+      actors,
+      hero,
+      key,
+      actionTool,
+      scenery,
+      walkers,
+    }
+    this.scene.remove(border, world, house, lot, ...floors, hero, ...items.values(), ...actors.values())
+    Object.assign(this, next)
+    this.hero.userData.id = "hero"
+    this.hero.position.copy(hero.position)
+    this.scene.add(
+      next.border,
+      next.world,
+      next.house,
+      next.lot,
+      ...next.floors,
+      next.hero,
+      ...next.items.values(),
+      ...next.actors.values(),
+    )
     if (this.carry) {
       dispose(this.carry)
       this.carry = null
@@ -182,17 +232,7 @@ export class View {
       ;(this.previewMesh.material as THREE.Material).dispose()
       this.previewMesh = null
     }
-    this.actionTool = null
     this.style = style
-    this.items.clear()
-    for (const actor of this.actors.values()) actor.removeFromParent()
-    this.actors.clear()
-    this.releaseWalkers()
-    this.key = ""
-    this.world = env
-    this.house = house
-    this.floors = floors
-    this.scene.add(env, house, ...floors)
   }
   private releaseWalkers() {
     this.walkers?.dispose()
@@ -209,16 +249,28 @@ export class View {
     )
     const hit = this.ray
       .intersectObjects(
-        [...this.items.values(), ...this.actors.values(), this.hero].filter(
-          (o) => o.visible && o.userData.interactive !== false,
-        ),
+        [
+          ...this.items.values(),
+          ...this.actors.values(),
+          this.hero,
+          ...["back", "front"].flatMap((id) => {
+            const m = this.items.get(id)
+            return m?.visible && m.userData.interactive ? m.children.filter((c) => c.name === "leaf") : []
+          }),
+        ].filter((o) => o.visible && o.userData.interactive !== false),
         false,
       )
       .find(({ object, point }) => {
         if (object.userData.kind !== "tree") return true
         const eye = lighting.eye.value,
           dy = point.y - eye.y - 0.85
-        return dy <= -0.64 || Math.hypot(point.x - eye.x - dy, point.z - eye.z - dy) > 1.64
+        return (
+          dy <= -0.64 ||
+          Math.hypot(
+            point.x - eye.x - dy * lighting.sight.value.x,
+            point.z - eye.z - dy * lighting.sight.value.y,
+          ) > 1.64
+        )
       })
     const v = new THREE.Vector3()
     this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.height), v)
@@ -246,9 +298,10 @@ export class View {
     const wide = this.zoom > 50
     this.border.visible =
       wide || this.span > 23 || Math.abs(this.at.z + 8) > 27 || Math.abs(this.at.x - 18) > 53
-    const bedroom = f
-      ? THREE.MathUtils.smoothstep(-p.x, 1.8, 3.85) * THREE.MathUtils.smoothstep(-p.z, 0, 1.2)
-      : 0
+    const bedroom =
+      f && !this.preview && this.zoom >= 9 && Math.abs(this.yaw - initialYaw) < 0.001
+        ? THREE.MathUtils.smoothstep(-p.x, 1.8, 3.85) * THREE.MathUtils.smoothstep(-p.z, 0, 1.2)
+        : 0
     const aim =
       this.focus ||
       (wide
@@ -266,14 +319,24 @@ export class View {
     this.world.visible = !this.lot.visible
     const v = this.span / 2
     Object.assign(this.camera, { left: -v * asp, right: v * asp, top: v, bottom: -v })
-    this.camera.position.set(this.at.x + 152, 152.1 + this.height, this.at.z + 152)
+    const yaw = this.preview || wide ? initialYaw : this.yaw,
+      pitch = this.preview || wide ? initialPitch : this.pitch
+    const sx = Math.sin(yaw),
+      sz = Math.cos(yaw),
+      distance = 263 * Math.cos(pitch)
+    lighting.sight.value.set(sx / Math.tan(pitch), sz / Math.tan(pitch))
+    this.camera.position.set(
+      this.at.x + distance * sx,
+      0.79 + 263 * Math.sin(pitch) + this.height,
+      this.at.z + distance * sz,
+    )
     this.camera.lookAt(this.at.x, 0.79 + this.height, this.at.z)
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
     const story = this.style === "Storybook"
-    const warm = Math.min(1, Math.max(0, (s.time - day + 2400) / 2400))
+    const warm = this.daylight ? 0 : Math.min(1, Math.max(0, (s.time - day + 2400) / 2400))
     this.sun.intensity = (story ? 1.41 : 1.68) - warm * 1.23
-    this.ambient.intensity = (story ? 1.22 : 1.47) - warm * 0.47
+    this.ambient.intensity = (this.daylight ? 1.63 : story ? 1.13 : 1.39) - warm * 0.47
     this.ambient.color
       .set(story ? "#d4deff" : "#fff1dc")
       .lerp(new THREE.Color(story ? "#8ca4dd" : "#a6b4fc"), warm)
@@ -311,12 +374,14 @@ export class View {
       this.span > 50 || (!f && !home(p) && dist(p, pos(0, 0)) > 17 && !s.wave && !this.focus)
     this.floors.forEach((o, j) => (o.visible = (!j || climb > 0) && !this.house.visible))
     this.floors[1].castShadow = climb === 1
-    this.sun.castShadow = !this.house.visible && !this.software && this.quality.scale > 0.8
+    this.sun.castShadow =
+      !this.house.visible && !this.software && (this.mode === 3 || (this.mode === 0 && !this.economical))
     const look = this.preview || p.look,
       key = JSON.stringify(look) + !!seat
     if (key !== this.key) {
       this.key = key
       dispose(this.hero)
+      this.actionTool = null
       this.hero = avatar(this.style, look, !!seat)
       this.hero.userData.id = "hero"
       this.scene.add(this.hero)
@@ -347,14 +412,21 @@ export class View {
     } else if (s.carry && !s.paused) {
       for (const i of [1, 3]) this.hero.userData.joints[i].rotation.x = -1.25
     }
-    if (p.cool && !this.actionTool) {
-      this.actionTool = tool(this.style, this.axe)
-      this.hero.userData.joints[3].add(this.actionTool)
-    }
-    if (!p.cool && this.actionTool) {
+    const held = p.held ?? "bat",
+      display = !seat && !this.preview && !p.dead && !s.carry && !!p.bag[held]
+    if (this.actionTool && (!display || this.actionTool.name !== held)) {
       dispose(this.actionTool)
       this.actionTool = null
     }
+    if (display && !this.actionTool) {
+      this.actionTool = tool(this.style, held)
+      this.actionTool.name = held
+      this.actionTool.rotation.y = 0.72
+      this.actionTool.rotation.x = -0.42
+      this.actionTool.position.z = -0.14
+      this.hero.userData.joints[3].add(this.actionTool)
+    }
+    this.hero.userData.joints[3].rotation.y = -swing * 1.68
     if (!s.carry && this.carry) {
       dispose(this.carry)
       this.carry = null
@@ -384,8 +456,10 @@ export class View {
     this.ring.visible = !!p.path.length && !p.stair
     const goal = p.path.at(-1)
     if (goal) this.ring.position.set(goal.x, this.height + 0.088, goal.z)
+    this.present.clear()
     for (const i of s.items) {
-      const outside = ["tree", "stone", "fiber", "berry", "well", "gate", "slow_mat"].includes(i.kind)
+      this.present.add(i.id)
+      const outside = outsideKinds.has(i.kind)
       if (i.kind === "locked") continue
       let m = this.items.get(i.id)
       const dx = i.x - this.at.x,
@@ -395,13 +469,29 @@ export class View {
         i.on &&
         (i.gone < 0 || i.kind === "tree") &&
         i.id !== s.carry &&
-        Math.abs(dx - dz) < this.span * asp * 0.71 + 4 &&
-        Math.abs(dx + dz) < this.span * 1.24 + 10
+        Math.abs(dx * sz - dz * sx) < v * asp + 3 &&
+        Math.abs(dx * sx + dz * sz) * Math.sin(pitch) < v + (i.kind === "tree" ? 10 : 5)
       if (!visible) {
         if (m) m.visible = false
         continue
       }
-      const key = i.kind + ":" + i.hp + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)
+      const structure = i.kind === "door" || i.kind === "window" || i.id === "shelf"
+      let impact = this.impacts.get(i.id)
+      if (structure && impact?.hp !== i.hp) {
+        impact = { hp: i.hp, at: impact && impact.hp > i.hp ? t : -9999 }
+        this.impacts.set(i.id, impact)
+      }
+      const damage =
+        i.kind === "door"
+          ? Math.ceil(i.hp / 20)
+          : i.kind === "window"
+            ? i.hp === 60
+              ? 6
+              : Math.ceil(i.hp / 12)
+            : i.id === "shelf"
+              ? Number(i.hp > 0)
+              : i.hp
+      const key = i.kind + ":" + damage + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)
       if (!m || m.userData.key !== key) {
         if (m) this.scenery.remove(m)
         m = this.scenery.create(i, s.day)
@@ -428,6 +518,31 @@ export class View {
       }
       const y = i.kind === "stairs" ? 0 : i.f * rise
       m.position.set(i.x, y, i.z)
+      if (impact) {
+        const age = t - impact.at
+        if (age < 300 && !this.reduced) m.position.x += 0.095 * Math.sin(age * 0.066) * (1 - age / 300)
+        const chips = m.children.find((c) => c.name === "chips")
+        if (chips) {
+          chips.visible = age < 490 && !this.reduced
+          chips.scale.setScalar(0.25 + Math.min(1, age / 490))
+          chips.position.y = 1.26 - 1.2 * (age / 490) ** 2
+          chips.rotation.y = age * 0.007
+        }
+      }
+      if (i.kind === "door") {
+        const leaf = m.children.find((c) => c.name === "leaf")
+        if (leaf) {
+          const d = dist(p, i),
+            open = !f && d < 1.97
+          const goal = open ? 1.53 * Math.sign(i.z) : 0
+          leaf.rotation.y +=
+            (goal - leaf.rotation.y) * (this.reduced || d < 0.76 || this.init ? 1 : 1 - Math.exp(-12 * dt))
+        }
+      }
+      if (i.kind === "door") {
+        const leaf = m.children.find((c) => c.name === "leaf")
+        if (leaf) leaf.userData = { id: i.id, kind: i.kind }
+      }
       m.userData.interactive = outside || i.f === f
       if (i.w && i.kind !== "stairs" && (!p.stair || !i.f))
         this.shadows.add(
@@ -444,9 +559,8 @@ export class View {
         if (i.gone < 0) this.shadows.add(i.x - 0.38, 0.017, i.z - 0.26, 4.3, 3.8)
       }
     }
-    const existing = new Set(s.items.map((o) => o.id))
     for (const [id, m] of this.items)
-      if (!existing.has(id)) {
+      if (!this.present.has(id)) {
         this.scenery.remove(m)
         this.items.delete(id)
       }
@@ -467,9 +581,24 @@ export class View {
       if (!f) this.shadows.add(u.x, 0.074, u.z, 1.17, 1.22)
       m.visible =
         (!f || Math.abs(u.x) > 10 || Math.abs(u.z) > 7) && dist(u, this.at) < this.span * (asp + 0.7)
+      if (!m.visible) continue
+      if (m.userData.low !== this.economical) {
+        m.userData.low = this.economical
+        m.traverse((o) => {
+          if (o instanceof THREE.LineSegments) o.visible = !this.economical
+        })
+      }
       gait(m, t, !!u.path.length && !this.reduced, 0, false, true)
       m.position.set(u.x, !this.reduced && u.path.length ? 0.045 * Math.abs(Math.sin(0.008 * t)) : 0, u.z)
-      m.rotation.y = Math.atan2((u.path[0] || p).x - u.x, (u.path[0] || p).z - u.z)
+      const aim = (u.hitAt && get(s, u.focus)) || u.path[0] || p
+      m.rotation.y = Math.atan2(aim.x - u.x, aim.z - u.z)
+      if (u.hitAt && !this.reduced) {
+        const remaining = u.hitAt - s.tick
+        const wind = Math.max(0, 1 - Math.abs(remaining - 5) / 6)
+        const strike = remaining > 33 ? (remaining - 33) / 7 : 0
+        for (const j of [1, 3]) m.userData.joints[j].rotation.x = -0.22 - wind * 1.38 + strike * 0.35
+        m.rotation.x = strike * 0.45 - wind * 0.19
+      } else m.rotation.x = 0
       m.rotation.z = u.hurt
         ? 0.31
         : u.hitAt && u.hitAt - s.tick < 10
@@ -478,7 +607,7 @@ export class View {
             ? 0
             : 0.08 * Math.sin(t * 0.007)
     }
-    this.flies.visible = night
+    this.flies.visible = night && !this.daylight
     if (!this.reduced) {
       this.flies.rotation.y = t * 0.000038
       this.flies.position.y = 0.28 * Math.sin(t * 0.002)

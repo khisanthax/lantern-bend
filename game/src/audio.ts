@@ -61,7 +61,11 @@ export class Soundtrack {
   }
   effect(text: string) {
     if (this.quiet) return
-    if (/Knock|Bonk|Chop|Swing|Ouch/.test(text)) this.note(157, 0.069, 0.16)
+    if (/Crack|Glass shattered|window gave way/i.test(text)) {
+      this.note(1160, 0.06, 0.13)
+      this.note(1730, 0.104, 0.08)
+    } else if (/Knock|door gave way/i.test(text)) this.note(89, 0.135, 0.19)
+    else if (/Bonk|Chop|Swing|Ouch/.test(text)) this.note(157, 0.069, 0.16)
     else if (/\+|ready|cozy|Placed|repaired|saved|barricad/i.test(text)) {
       this.note(523, 0.055, 0.22)
       this.note(784, 0.023, 0.41)
