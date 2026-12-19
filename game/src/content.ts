@@ -216,6 +216,8 @@ export const hairColors = [
 ]
 export const skins = ["#ffe2c2", "#f1b77e", "#d88a59", "#b56c48", "#814631", "#522f2a"]
 export const look = z.object({
+  // Optional overlays preserve the original outfit indices for earlier readers.
+  details: z.int().min(0).max(1023).optional(),
   accessory: z.int().min(0).max(4).default(0),
   skin: z.int().min(0).max(5),
   hair: z.int().min(0).max(3),
