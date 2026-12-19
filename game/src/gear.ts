@@ -1,4 +1,4 @@
-import {near,bounds,type Item,dist,T} from "./content"
+import {B,near,bounds,type Item,dist,T} from "./content"
 import type {State} from "./sim"
 import {kit,recipeFor,changePack,packs,friendly,stations} from "./workshop"
 export function occupied(s:State,i:Item){
@@ -23,6 +23,17 @@ export function protection(s:State){
 }
 export function useGear(s:State,id:string){
  const p=s.p,a=kit(s),r=recipeFor(id)
+ if(id==="raw_water"&&p.bag.raw_water){
+ if(p.water>=100)return "Already hydrated"
+ p.bag.raw_water--;p.water=Math.min(100,p.water+25)
+ if(!active(s,"raw_window")){a.buffs.raw_count=0;a.buffs.raw_window=s.tick+B.player.rawWindow*T}
+ if(++a.buffs.raw_count>=B.player.rawDrinksForDebuff){
+ a.buffs.upset=s.tick+B.player.upsetDuration*T
+ a.buffs.raw_count=0
+ return "Upset stomach · slower recovery · try antidote"
+ }
+ return "Raw water · boil next time to avoid an upset stomach"
+ }
  if(!r||!p.bag[id])return "Check your bag"
  if(Object.hasOwn(packs,id))return changePack(s,id)
  if(weapon(id)){
@@ -62,7 +73,10 @@ export function useGear(s:State,id:string){
  if(id==="endurance_elixir")boost("endurance",120)
  }else if(/herbal_paste|resistance|guard/.test(id))boost("guard",25*r.level)
  else if(/scent|mist|repellent/.test(id))boost("hidden",20*r.level)
- else if(id==="antidote")delete a.buffs.upset
+ else if(id==="antidote"){
+ if(!active(s,"upset"))return "Save this for an upset stomach"
+ delete a.buffs.upset
+ }
  else boost(id,45*r.level)
  }else return "Ingredient · check Craft"
  if(id!=="mallet")p.bag[id]--

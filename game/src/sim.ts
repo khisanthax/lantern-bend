@@ -812,6 +812,12 @@ export class Game {
     kit(s).nextBurst=0
     s.reserve=Math.round(waveSize(s.day)*(1+w.additionalFractionPerExtraPlayer*(members-1)))
     s.waveHP = Math.round(30 * (1 + 0.1 * s.bosses) * (1 + boost(deployed(s))))
+    // Return the most distant roaming members to their persistent groups to reserve wave slots.
+    for(const u of s.units.filter(u=>u.id.startsWith("mob_")).sort((a,b)=>dist(s.p,b)-dist(s.p,a))){
+      if(s.units.length<=24)break
+      const [,i,j]=u.id.split("_"),group=s.work?.groups?.[Number(i)]
+      if(group){group.injuries[j]=u.hp;s.units.splice(s.units.indexOf(u),1)}
+    }
     this.fill()
     this.changed = true
     this.note("Knock knock! Watch the kitchen window and back door.")
@@ -947,7 +953,7 @@ export class Game {
         p.energy -= active(s,"endurance")?.3:kit(s).wear.feet==="runner_boots"?.35:kit(s).wear.feet==="hiking_boots"?.42:.5
         this.sound(16, p)
       } else if (p.tired) p.tired--
-      else p.energy = Math.min(100, p.energy + (active(s,"energy")?1:0.6) * (p.food < 10 || p.water < 10 ? 0.75 : 1))
+      else p.energy = Math.min(100, p.energy + (active(s,"energy")?1:0.6)*(active(s,"upset")?.5:1) * (p.food < 10 || p.water < 10 ? 0.75 : 1))
       const speed =
         ((s.carry ? kit(s).wear.strap||p.hp<50&&active(s,"splint")?2.2:1.8 : run ? 4.2 : active(s,"chilled")&&!active(s,"warming_balm")?1.8:2.4) / T) * (n ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
       if (p.stair) this.stepStairs(input, speed)
@@ -1020,6 +1026,7 @@ export class Game {
     let wi = 0,
       bi = 0
     const mats=s.items.filter(i=>i.kind==="slow_mat"&&i.charges&&i.f===0)
+    const screened=s.items.some(i=>i.on&&i.f===0&&i.id!==s.carry&&/^(blackout_drapes|curtains)$/.test(i.kind)&&dist(i,glass)<3)
     let searches=0
     for (const u of s.units) {
       if (u.hurt) u.hurt--
@@ -1046,7 +1053,7 @@ export class Game {
         u.noise = { ...s.noise }
       }
       const sees =
-        (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < (active(s,"hidden")?4:kit(s).wear.body==="camouflage_coat"?8:12) && clear(u, p, boxes, 0.1)
+        (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < (active(s,"hidden")?4:kit(s).wear.body==="camouflage_coat"?8:12) && !(screened&&u.x<glass.x&&p.x>glass.x&&Math.abs(u.z+(p.z-u.z)*(glass.x-u.x)/(p.x-u.x)-glass.z)<1.2) && clear(u, p, boxes, 0.1)
       if(sees){
        if(u.focus!=="player"||s.tick%T===0)for(const ally of s.units)if(!ally.wave&&ally!==u&&dist(u,ally)<8&&ally.focus!=="player"){
         ally.noise=pos(p.x,p.z);ally.investigate=s.tick+12*T

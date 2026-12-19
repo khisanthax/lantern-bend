@@ -347,6 +347,10 @@ export class View {
       .lerp(new THREE.Color(story ? "#8ca4dd" : "#a6b4fc"), warm)
     this.sun.color.set(story ? "#ffeae0" : "#ffe0bb").lerp(new THREE.Color("#ffbf91"), warm)
     const lamp = s.items.filter(i=>i.on&&i.f===f&&s.carry!==i.id&&["lamp","reading_lamp","light_beacon","candle"].includes(i.kind)).sort((a,b)=>dist(a,p)-dist(b,p))[0]||get(s,"lamp")
+    const brightness=lamp.kind==="reading_lamp"?[1.3,1.8,.65][lamp.charges%3]:lamp.kind==="candle"?.55:lamp.kind==="light_beacon"?2:1
+    lighting.lampStrength.value=brightness
+    this.light.intensity=8*brightness
+    this.light.distance=5*Math.sqrt(brightness)
     this.light.position.set(lamp.x, lamp.f * rise + 1.43, lamp.z)
     this.light.visible = lamp.on && lamp.f === f && s.carry !== lamp.id
     this.rim.position.set(p.x + 1.12, this.height + 1.76, p.z + 1.05)

@@ -1,7 +1,7 @@
 import {dist,T, type Item,pos} from "./content"
 import type {Game,State,Enemy} from "./sim"
 import {valid,clear,obstacles} from "./nav"
-import {recipeFor,kit,friendly} from "./workshop"
+import {slots,capacity,recipeFor,kit,friendly} from "./workshop"
 
 export function device(k:string){
  return recipeFor(k)?.station==="engineering_table"||["noise_maker","spike_board","bumper","spring_pad","frost_pad"].includes(k)
@@ -18,10 +18,14 @@ export function activate(g:Game,i:Item){
  a[i.id]=a[i.id]?0:1
  return g.note(a[i.id]?"Shutter open":"Shutter closed")
  }
+ if(k==="reading_lamp"){
+ i.charges=(i.charges+1)%3
+ return g.note(["Reading light","Bright light","Dim light"][i.charges])
+ }
  if(k==="water_filter"){
  if(!s.p.bag.raw_water)return g.note("Bring raw water")
- if(s.p.bag.raw_water>1&&!s.p.bag.clean_water)return g.note("Keep space for filtered water")
- s.p.bag.raw_water--;s.p.bag.clean_water++;return g.note("Filtered water +1")
+ if(slots({...s.p.bag,raw_water:s.p.bag.raw_water-1,clean_water:(s.p.bag.clean_water||0)+1})>capacity(s))return g.note("Keep space for filtered water")
+ s.p.bag.raw_water--;s.p.bag.clean_water=(s.p.bag.clean_water||0)+1;return g.note("Filtered water +1")
  }
  if(k==="remote_switch")return trigger(g,i)
  if(device(k)){

@@ -703,7 +703,7 @@ function renderPanel() {
             ? ico("Swords") + "12 · 2 m" + (equipped !== "cup" && equipped !== id ? " =" : "")
             : "") +
           '<details><summary>Shortcuts</summary><div class="bindings">'+kit(s).quick.map((k,i)=>btn("link-"+i,"Link to slot "+((i+1)%10),undefined,k===id?"primary":"",'<b data-count="'+((i+1)%10)+'"></b>')).join("")+(kit(s).quick.includes(id)?btn("unlink","Clear"):"")+'</div></details>'+
-          (deployable(id)?btn("furnish-"+id,"Place"):
+          (id==="raw_water"?"Boil first to avoid an upset stomach "+btn("usegear-raw_water","Drink"):deployable(id)?btn("furnish-"+id,"Place"):
            !tool(id)&&id!=="meal"&&id!=="clean_water"&&id!=="slow_mat"&&recipeFor(id)&&!["thread","cloth","rope","nails","spring","metal_plate","wire","hinge"].includes(id)?
            btn("usegear-"+id,kit(s).pack===id||Object.values(kit(s).wear).includes(id)?"Remove":weapon(id)||gearSlot(id)||packs[id]?"Equip":"Use"):
            equipped === id
@@ -926,6 +926,7 @@ function doAction(key: string) {
  if(parts[0]==="quick"||parts[0]==="usegear"){
  const k=parts[0]==="quick"?kit(s).quick[Number(parts[1])]:parts[1]
  if(!k||!p.bag[k])return open("bag")
+ if(k==="raw_water"&&parts[0]==="quick")return open("bag")
  close()
  if(["bat","axe","cup"].includes(k))return doAction(k)
  if(k==="meal"||k==="clean_water"||k==="slow_mat")return doAction(k==="meal"?"eat":k==="clean_water"?"drink":"mat")
