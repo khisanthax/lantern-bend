@@ -14,7 +14,7 @@ $env:LANTERN_PREVIEW_PORT = '4277'
 node launch.mjs --no-open
 ```
 
-Open [the local build](http://127.0.0.1:4277/) on the same computer. The private Windows review package includes a copy of the launcher set to that port. Extract the whole folder before double-clicking **Play Lantern Bend.cmd**. The checked-in launcher retains its original port. A different hostname, port or browser profile has separate IndexedDB worlds. The hosted game is unchanged.
+Open the local build at `http://127.0.0.1:4277/` on the same computer. The private Windows review package includes a copy of the launcher set to that port. Extract the whole folder before double-clicking **Play Lantern Bend.cmd**. The checked-in launcher retains its original port. A different hostname, port or browser profile has separate IndexedDB worlds. The development site uses the same game bundle and its own browser storage.
 
 ## Visual review
 
@@ -66,8 +66,20 @@ The prior build transferred between floors in one tick. For this branch the sile
 
 Run `node game/qa/stairs.mjs blocky` or `node game/qa/stairs.mjs webkit blocky` to begin with an explicitly saved Blocky preference and repeat the silent route without labels. Both passed. They begin with the same prepared practice world, restore the Storybook carry halfway down and finish with the single barricade. The Blocky-first WebKit route measured 21.8 FPS before reload and 13.5 FPS on the return and switch.
 
-## Rollback
+## Local rollback
 
 Keep the previous build on its original port. Close this preview and return to that address for an immediate rollback without touching storage. No infrastructure rollback is involved.
 
 For local progress that must travel back, finish the flight in the new build, step clear, save and export a separate copy of each slot. Keep both original revisions. Use the prior build at `aadbec5` in a disposable profile to check the copies. Do not open a mid-flight save with the earlier engine. It does not understand stair state. A round trip with both synthetic slots loaded an old approach, completed the new descent, placed the shelf and passed the previous validator and ascent after landing. No save key, player namespace, backup key or authentication binding changed.
+
+## Development deployment
+
+The owner subsequently authorized development deployment of game revision 8edf81a. The private operator compared the reviewed ten-file build with the local package, confirmed the previous version against its receipt and matched the login Worker byte for byte. The existing players deployment retained its inherited secrets, directory binding, Worker-first routing and development origin. The staged version received traffic only after the runtime and namespace checks passed.
+
+On iPad, let the game save before reloading the existing Safari tab. Reuse the same player and regular browser profile. Select Storybook with the palette if Blocky is saved. Check pinch zoom and try stopping and reversing with the shelf. Keep site data intact.
+
+### Hosted rollback
+
+Finish any climb and save on a clear landing before a planned rollback. Preserve exports and both browser revisions. Earlier game code cannot interpret an in-progress climb. If needed, keep an affected world closed until a compatible build returns.
+
+Run the development profile and live status checks in the [access runbook](../../infrastructure/login/README.md). Use the private illustrated deployment operator in the reviewed checkout with check-rollback. Require the current receipt, matching player directory, inherited login bindings, original route and the immediately preceding version serving aadbec5. Stop on drift. For an authorized recovery use rollback to restore that exact players version and its paired assets. Repeat profile, status, sign-in and asset denial tests. Never restore a family gate, reset the directory or clear local data.

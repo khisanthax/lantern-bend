@@ -6,7 +6,7 @@ You can also use the [Windows launcher](../README.md). The launcher and website 
 
 The [player sign-in guide](../infrastructure/login/README.md#player-guide) describes Google sign-in and three private words for managed players. If the browser offers to copy earlier worlds, accept only for the intended player. Only one player can copy them. Sign out from **Menu → Player account** before handing over a shared device.
 
-## Illustrated local preview
+## Illustrated development preview
 
 This branch starts new players in Storybook. A saved Blocky preference still wins. Try **+**, **−**, the wheel or a two-finger pinch. **Follow player** restores your playing distance after a floor or block view. Dressing up has its own close-up.
 
