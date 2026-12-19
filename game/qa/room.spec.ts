@@ -111,3 +111,21 @@ test("sneaking state can round trip without radius integer truncation",()=>{
  assert.equal(g.game.s.radius,.5)
  assert.equal(readArchive(g.snapshot()).state.radius,.5)
 })
+test("sleep vote is invalidated if the voter leaves bed or loses consciousness",()=>{
+ const g=room(2),s=g.game.s,bed=get(s,"bed")
+ s.time=day+1
+ stage(g,0,bed.x+1.25,bed.z,1);stage(g,1,bed.x+1.25,bed.z,1)
+ send(g,0,{type:"sleep"});stage(g,0,50,90);send(g,1,{type:"sleep"})
+ assert.equal(s.day,1)
+ stage(g,0,bed.x+1.25,bed.z,1);send(g,0,{type:"sleep"});assert.equal(s.day,2)
+})
+test("shared wardrobe cannot change during a wave even if previously paused",()=>{
+ const g=room(2),s=g.game.s
+ send(g,0,{type:"pause"});assert.equal(g.archive.people[ids[0]].paused,true)
+ const look={...g.archive.people[ids[0]].p.look,top:1}
+ s.wave=100
+ const before={...g.archive.people[ids[0]].p.look}
+ assert.equal(send(g,0,{type:"equip",look}).accepted,false)
+ assert.deepEqual(g.archive.people[ids[0]].p.look,before)
+ steps(g,1);assert.equal(g.archive.people[ids[0]].paused,false)
+})

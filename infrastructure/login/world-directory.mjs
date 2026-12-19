@@ -38,7 +38,7 @@ export async function worldAction(ctx){
  const membership=id=>one("SELECT * FROM lb_members WHERE person=?",id)
  const grant=p=>p?.manager&&one("SELECT * FROM lb_world_grants WHERE person=? AND manager=?",p.id,p.manager)
  const canHost=p=>active(p)&&(!!p.subject||!!grant(p)?.host)
- const canJoin=(p,w)=>active(p)&&(!p.manager||p.manager===w.owner||p.id===w.owner&&!!grant(p)?.host||!!grant(p)?.other_join)&&(!guest(sql,p.id)||membership(p.id)?.world===w.id||one("SELECT 1 FROM lb_guests WHERE person=? AND inviter=?",p.id,w.owner))
+ const canJoin=(p,w)=>active(p)&&(!p.manager||p.manager===w.owner||p.id===w.owner&&!!grant(p)?.host||!!grant(p)?.other_join)
  const authority=(p,id)=>{
   requireTrue(active(p)&&idPattern.test(id),403)
   const m=membership(p.id),w=world(id)
@@ -68,7 +68,7 @@ export async function worldAction(ctx){
  }
  if(task==="world-list"){
   const p=signed(),m=membership(p.id),w=m&&world(m.world)
-  return out({world:w?{id:w.id,name:w.name,ready:!!w.ready,role:m.role,allowed:!!(w.ready&&canJoin(p,w))}:null,
+  return out({world:w?{id:w.id,name:w.name,ready:!!w.ready,role:m.role,allowed:!!(w.ready&&canJoin(p,w)),...(m.role==="owner"&&!w.ready?{seed:w.seed}:{})}:null,
    host:!!canHost(p),managed:!!p.manager,guest:guest(sql,p.id)})
  }
  if(task==="world-create"){
@@ -89,6 +89,16 @@ export async function worldAction(ctx){
    sql("INSERT INTO lb_worlds VALUES(?,?,?,?,0,?)",id,self.id,name,a.seed,now())
    sql("INSERT INTO lb_members VALUES(?,?,?,?)",self.id,id,"owner",now())
    return out({id,seed:a.seed})
+  })
+ }
+ if(task==="world-cancel-pending"){
+  const p=signed()
+  return atomic(()=>{
+   const w=ownerOf(p,a.world)
+   requireTrue(!w.ready&&w.seed===a.seed,409)
+   sql("DELETE FROM lb_members WHERE world=?",w.id)
+   sql("DELETE FROM lb_worlds WHERE id=? AND ready=0",w.id)
+   return out()
   })
  }
  if(task==="world-ready"){

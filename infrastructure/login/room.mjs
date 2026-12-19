@@ -7,8 +7,8 @@ const directory=(env)=>env.PLAYERS.get(env.PLAYERS.idFromName("development-login
 async function authority(env,attachment){
  const result=await directory(env).fetch("https://directory.invalid/",{method:"POST",body:JSON.stringify({task:"world-lease",data:{world:attachment.world,player:attachment.id,verifier:attachment.verifier}})})
  if(!result.ok)return null
- const a=await result.json()
- if(a.id!==attachment.id||a.world!==attachment.world||!roomRole.safeParse(a.role).success)return null
+ const {body:a}=await result.json()
+ if(!a||a.id!==attachment.id||a.world!==attachment.world||!roomRole.safeParse(a.role).success)return null
  return a
 }
 export class SharedRoom {
@@ -43,7 +43,12 @@ export class SharedRoom {
   return this.queue(async()=>{
    try{
     const path=new URL(request.url).pathname
+    if(this.env.LB_SHARED_MODE!=="enabled")return reply(404)
     await this.ensure()
+    if(path==="/init-status"&&request.method==="GET"){
+     const m=this.store.meta()
+     return reply(200,m?{ready:true,id:m.id,seed:m.seed}:{ready:false})
+    }
     if(path==="/init"&&request.method==="POST"){
      const a=await request.json()
      if(!worldId.safeParse(a.id).success||!playerId.safeParse(a.owner).success||a.seed!==await seedDigest(a.copy))return reply(400)
@@ -140,7 +145,7 @@ export class SharedRoom {
     let dirty=false
     for(let i=0;i<steps;i++)dirty=this.game.step(now)||dirty
     this.last+=steps*50
-    if(dirty||now-this.lastSave>=2000)await this.persist()
+    if(dirty||now-this.lastSave>=6000)await this.persist()
     if(steps&&this.game.game.s.tick%2===0)this.broadcast()
    }).catch(()=>this.fail()).finally(()=>{this.busy=false})
   },50)
@@ -155,13 +160,14 @@ export class SharedRoom {
  }
  webSocketMessage(ws,data){
   return this.queue(async()=>{
+   if(this.env.LB_SHARED_MODE!=="enabled"){ws.close(1012,"Shared worlds paused");return}
    await this.ensure()
    const info=ws.deserializeAttachment(),id=info?.id,c=this.sockets.get(id)
    if(!c||c.ws!==ws||!this.game||this.failed)return ws.close(4003,"Reconnect")
    if(typeof data!=="string"||data.length>4096)return ws.close(1009,"Message too large")
    const now=Date.now()
    if(now-c.window>=1000){c.window=now;c.hits=0}
-   if(++c.hits>50)return ws.close(1008,"Too many messages")
+   if(++c.hits>20)return ws.close(1008,"Too many messages")
    let raw
    try{raw=JSON.parse(data)}catch{return ws.close(1007,"Invalid data")}
    const parsed=roomMessage.safeParse(raw)

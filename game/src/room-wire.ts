@@ -11,7 +11,13 @@ export type RoomDelta = {
   items: RecordDelta<State["items"][number]>
   units: RecordDelta<State["units"][number]>
 }
-const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
+function same(a:unknown,b:unknown):boolean{
+ if(a===b)return true
+ if(!a||!b||typeof a!=="object"||typeof b!=="object")return false
+ const left=a as Record<string,unknown>,right=b as Record<string,unknown>
+ const keys=Object.keys(left)
+ return keys.length===Object.keys(right).length&&keys.every(key=>Object.prototype.hasOwnProperty.call(right,key)&&same(left[key],right[key]))
+}
 const fields=<T extends object>(old:T,next:T):FieldDelta<T>=>{
  const set:Partial<T>={},remove:(keyof T)[]=[]
  for(const key of Object.keys(next) as (keyof T)[])if(!same(old[key],next[key])){if(next[key]===undefined)remove.push(key);else set[key]=next[key]}
@@ -37,7 +43,12 @@ export function diffView(old:RoomView,next:RoomView):RoomDelta{
 }
 function applyRecords<T extends ID>(rows:T[],delta:RecordDelta<T>){
  const removed=new Set(delta.remove),updates=new Map(delta.upsert.map(x=>[x.id,x]))
- return [...rows.filter(x=>!removed.has(x.id)&&!updates.has(x.id)),...delta.upsert]
+ const result=rows.filter(x=>!removed.has(x.id)).map(x=>{
+  const replacement=updates.get(x.id)
+  updates.delete(x.id)
+  return replacement??x
+ })
+ return [...result,...updates.values()]
 }
 export function applyRoomDelta(state:State,delta:RoomDelta){
  const apply=<T extends object>(target:T,part:FieldDelta<T>)=>{for(const key of part.remove)delete target[key];Object.assign(target,part.set)}

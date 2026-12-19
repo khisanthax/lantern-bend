@@ -168,6 +168,7 @@ export function canReachGlass(s: State) {
 export const action = z.discriminatedUnion("type", [
   z.object({type:z.literal("journal-view"),page:z.enum(["bag","inspect"]),key:z.string().optional()}),
   z.object({type:z.literal("journal-track"),id:z.string()}),
+  z.object({type:z.literal("journal-settings"),tab:z.int().min(0).max(2).optional(),selected:z.int().min(0).max(30).optional(),collapsed:z.boolean().optional()}),
   z.object({ type: z.literal("travel"), name: z.enum(["Home", "Forest", "School", "Field", "Library"]) }),
   z.object({ type: z.literal("hold"), tool: z.enum(["bat", "axe", "cup"]) }),
   z.object({ type: z.literal("make"), id: z.string(), station:z.string().optional() }),
@@ -608,6 +609,12 @@ export class Game {
     switch (a.type) {
       case "journal-view":
         if(a.page==="bag"||a.key&&p.bag[a.key])this.learn(a.page)
+        break
+      case "journal-settings":
+        if(a.tab!==undefined)p.xp.journal_tab=a.tab
+        if(a.selected!==undefined)p.xp.journal_selected=a.selected
+        if(a.collapsed!==undefined)p.xp.quest_collapsed=Number(a.collapsed)
+        this.changed=true
         break
       case "journal-track": {
         const quest=quests.find(q=>q.id===a.id)
@@ -1141,6 +1148,13 @@ export class Game {
           }
       } else if (p.path.length) {
         const a = p.path[0]
+        if(this.room){
+          const fraction=Math.min(1,speed/Math.max(.0001,dist(p,a)))
+          const next=pos(p.x+(a.x-p.x)*fraction,p.z+(a.z-p.z)*fraction)
+          if(!valid(p.f,next,obstacles(s,p.f))){
+            p.path=[];p.intent="";this.note("Path changed · Choose another route");return
+          }
+        }
         p.angle = Math.atan2(a.x - p.x, a.z - p.z)
         follow(p, p.path, speed)
         if (!p.path.length && p.intent) this.arrive()

@@ -29,6 +29,7 @@ body:has(aside:not([hidden])) #player-tag {
   display: block;
   margin: 10px 0;
 }
+#username-settings input,
 #username-settings select,
 #username-settings button {
   display: block;
@@ -37,6 +38,7 @@ body:has(aside:not([hidden])) #player-tag {
   margin: 6px 0 12px;
   font: inherit;
 }
+#username-settings input,
 #username-settings select {
   padding: 8px;
   border: 1px solid #937450;

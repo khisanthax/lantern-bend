@@ -10,6 +10,7 @@ type Command = {type:"action";seq:number;action:Action}
 export class RoomClient {
   private socket?:WebSocket
   private stopped=false
+  private connected=false
   private delay=500
   private timer?:ReturnType<typeof setTimeout>
   private seq=0
@@ -31,6 +32,7 @@ export class RoomClient {
           const m=message as Snapshot
           if(m.state.id!==this.id||m.state.p.id!==this.player)throw Error("Wrong room")
           this.state=m.state
+          this.connected=true
           this.delay=500
           this.seq=Math.max(this.seq,m.ack)
           this.pending=this.pending.filter(c=>c.seq>m.ack)
@@ -51,6 +53,7 @@ export class RoomClient {
     socket.onclose=event=>{
       if(this.socket!==socket)return
       this.socket=undefined
+      this.connected=false
       this.lastInput=""
       if(this.stopped)return
       if(event.code===4003||event.code===4009){
@@ -74,14 +77,14 @@ export class RoomClient {
     return true
   }
   action(action:Action){
-    if(!this.state||this.socket?.readyState!==WebSocket.OPEN||this.pending.length>=32)return false
+    if(!this.connected||!this.state||this.socket?.readyState!==WebSocket.OPEN||this.pending.length>=32)return false
     const message:Command={type:"action",seq:++this.seq,action}
     if(!this.send(message)){this.seq--;return false}
     this.pending.push(message)
     return true
   }
   input(input:Input){
-    if(!this.state)return
+    if(!this.connected||!this.state)return
     const data={...input,x:Math.round(input.x*100)/100,z:Math.round(input.z*100)/100,pressure:Math.round((input.pressure??1)*100)/100}
     const sig=JSON.stringify(data),now=performance.now()
     if(sig===this.lastInput&&now-this.lastAt<250)return
@@ -91,6 +94,7 @@ export class RoomClient {
     this.input({x:0,z:0,pressure:0})
     const socket=this.socket
     this.socket=undefined
+    this.connected=false
     socket?.close(1000,"Suspended")
     clearTimeout(this.timer)
     this.lastInput=""

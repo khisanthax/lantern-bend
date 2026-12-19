@@ -49,7 +49,7 @@ export function inviteBrowser(){
  if(!pending?.token){
   body.replaceChildren();add("p","Open the private link your friend sent you.");link("Back to Lantern Bend","/");return
  }
- if(pending.attempt){body.replaceChildren();add("p","Your invitation was interrupted. Resume the same join request.");button("Retry",redeem);link("Cancel","/players");return}
+ if(pending.attempt){body.replaceChildren();add("p","Your invitation was interrupted. Resume the same join request.");button("Retry",redeem);button("Return to sign-in",()=>{if(confirm("Leave this invitation? If enrollment finished, recover the account before accepting another invitation.")){sessionStorage.removeItem(key);location.assign("/players")}});return}
  call("preview").then(preview=>{
   body.replaceChildren()
   add("h2",preview.world)

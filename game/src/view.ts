@@ -33,19 +33,22 @@ export const modes = ["Automatic", "Performance", "Balanced", "High Quality"]
 import { StreetStream } from "./streetStream"
 export class View {
   remotePlayers:Presence[]=[]
-  private remotes=new Map<string,{body:THREE.Mesh;tag:HTMLDivElement;key:string;carry?:THREE.Mesh;carryId?:string}>()
+  private remotes=new Map<string,{body:THREE.Mesh;tag:HTMLDivElement;key:string;carry?:THREE.Mesh;carryId?:string;shot?:THREE.Line}>()
+  private removeShot(line?:THREE.Line){
+    if(line){line.geometry.dispose();(line.material as THREE.Material).dispose();line.removeFromParent()}
+  }
   private clearRemotes(){
-    for(const avatar of this.remotes.values()){dispose(avatar.body);if(avatar.carry)dispose(avatar.carry);avatar.tag.remove()}
+    for(const avatar of this.remotes.values()){dispose(avatar.body);if(avatar.carry)dispose(avatar.carry);this.removeShot(avatar.shot);avatar.tag.remove()}
     this.remotes.clear()
   }
   private drawRemotes(s:State,dt:number,t:number){
     const present=new Set(this.remotePlayers.map(p=>p.id))
-    for(const [id,a] of this.remotes)if(!present.has(id)){dispose(a.body);if(a.carry)dispose(a.carry);a.tag.remove();this.remotes.delete(id)}
+    for(const [id,a] of this.remotes)if(!present.has(id)){dispose(a.body);if(a.carry)dispose(a.carry);this.removeShot(a.shot);a.tag.remove();this.remotes.delete(id)}
     for(const p of this.remotePlayers){
       const seat=get(s,p.seat),key=JSON.stringify([p.look,p.wear,p.pack,p.held,!!seat,!!p.carry])
       let a=this.remotes.get(p.id)
       if(!a||a.key!==key){
-        if(a){dispose(a.body);if(a.carry)dispose(a.carry)}
+        if(a){dispose(a.body);if(a.carry)dispose(a.carry);this.removeShot(a.shot)}
         const body=avatar(this.style,p.look,!!seat,false,{...p.wear,pack:p.pack})
         const tag=a?.tag||document.createElement("div")
         tag.className="remote-player-tag"
@@ -69,6 +72,13 @@ export class View {
       const item=p.carry&&get(s,p.carry)
       if(item&&!a.carry){a.carry=model(item,this.style,s.day);a.carryId=p.carry;a.carry.scale.setScalar(.46);this.scene.add(a.carry)}
       if(a.carry){a.carry.visible=a.body.visible;a.carry.position.set(a.body.position.x+.43*Math.sin(p.angle)-.24*Math.cos(p.angle),a.body.position.y+.46,a.body.position.z+.43*Math.cos(p.angle)+.24*Math.sin(p.angle));a.carry.rotation.y=p.angle}
+      if(p.shot&&s.tick-p.shot.tick<5&&!this.reduced&&a.body.visible){
+        if(!a.shot){const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(6),3));a.shot=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xffe19c,transparent:true,opacity:.8}));a.shot.frustumCulled=false;this.scene.add(a.shot)}
+        const {from,to,f,tick}=p.shot,prop=a.shot.geometry.getAttribute("position"),fraction=Math.min(1,(s.tick-tick+1)/5),tail=Math.max(0,fraction-.35)
+        prop.setXYZ(0,from.x+(to.x-from.x)*tail,f*rise+1.1,from.z+(to.z-from.z)*tail)
+        prop.setXYZ(1,from.x+(to.x-from.x)*fraction,f*rise+1.1,from.z+(to.z-from.z)*fraction)
+        prop.needsUpdate=true;a.shot.visible=true
+      }else if(a.shot)a.shot.visible=false
       if(a.tag.textContent!==p.name)a.tag.textContent=p.name
       const point=this.screen(a.body.position,a.body.position.y-this.height+2.14)
       a.tag.hidden=!a.body.visible||!!p.dead||!!this.preview||this.span>50||point.x<0||point.x>innerWidth||point.y<24||point.y>innerHeight

@@ -103,7 +103,7 @@ const email = "test" + String.fromCharCode(64) + "example.invalid"
 const permit = await mac(key, "permit", email)
 const { privateKey, publicKey } = await generateKeyPair("RS256")
 const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "RS256", use: "sig" }
-const settings = (stage) =>
+const settings = (stage,sharedMode=multiplayer?"enabled":"disabled") =>
   convertV4MiniflareOptions({
     modules: true,
     script: outputFiles[0].text,
@@ -113,6 +113,7 @@ const settings = (stage) =>
       LB_PREVIEW_HOST: host,
       LB_ENVIRONMENT: "development",
       LB_MODE: stage,
+      LB_SHARED_MODE:sharedMode,
       LB_GATE_KEY: gateKey.toString("hex"),
       LB_CODE_MAC: createHmac("sha256", gateKey)
         .update("family/" + oldCode)
@@ -279,12 +280,12 @@ try {
       assert.equal(await p.locator("code").first().textContent().then(x=>x.split(" ").length),3)
       await click(p,"Play")
       await signed(p)
-      await p.getByText("Connected",{exact:true}).waitFor()
+      await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})
       await click(a,"Done")
       if(i<3)await click(a,"Invite Player")
     }
     await click(a,"Enter shared world")
-    await a.getByText("Connected",{exact:true}).waitFor()
+    await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
     const before=actions.get(clients[1]).players.find(p=>p.name==="Forest Friend 2")
@@ -296,9 +297,21 @@ try {
     const guest=clients[1],id=actions.get(guest).state.p.id
     await guest.reload()
     await signed(guest)
-    await guest.getByText("Connected",{exact:true}).waitFor()
+    await guest.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     assert.equal(await guest.locator('meta[name="lb-player"]').getAttribute("content"),id)
-    const output=await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-"+mode+"-"+i+".png"})))
+    await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-"+mode+"-"+i+".png"})))
+    const sharedId=actions.get(guest).state.id
+    await mf.setOptions(settings("players","disabled"))
+    await guest.reload();await signed(guest)
+    assert.equal(await guest.locator('meta[name="lb-player"]').getAttribute("content"),id)
+    assert.equal(await guest.locator('meta[name="lb-shared"]').count(),0)
+    assert.equal(await guest.evaluate(()=>fetch("/world/list",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.status)),404)
+    await mf.setOptions(settings("players","enabled"))
+    await guest.reload();await signed(guest)
+    await guest.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+    assert.equal(actions.get(guest).state.id,sharedId)
+    assert.equal(actions.get(guest).state.p.id,id)
+    console.log(mode,"compatible rollback disabled room entry, preserved invited identity; re-upgrade recovered room and player")
     console.log(mode,"four active authenticated players; three private QR invitations decoded and enrolled; remote keyboard movement and reconnect passed")
     console.log("Received frames and bytes",clients.map(p=>{const {frames,bytes}=actions.get(p);return {frames,bytes}}))
     assert.deepEqual(errors,[])

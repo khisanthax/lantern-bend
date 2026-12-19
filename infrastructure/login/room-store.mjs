@@ -30,6 +30,21 @@ export class RoomStore{
  }
  async load(){return this.checked(this.one("SELECT * FROM room_head WHERE id=1"))}
  async backup(revision){return this.checked(this.one("SELECT revision,body,checksum FROM room_revisions WHERE revision=?",revision))}
+ // Recovery is only into empty isolated storage. Application rollback keeps the
+ // live head and directory intact; it must never rewind membership or progress.
+ async restoreIsolated(value,seed){
+  const archive=readArchive(value)
+  if(!/^[a-f0-9]{64}$/.test(seed))throw Error("Invalid seed")
+  const body=JSON.stringify(archive),checksum=await digest(body)
+  if(bytes.encode(body).byteLength>1800000)throw Error("World storage limit")
+  this.storage.transactionSync(()=>{
+   if(this.meta()||this.one("SELECT 1 FROM room_head"))throw Error("Restore requires empty isolated storage")
+   this.sql.exec("INSERT INTO room_meta VALUES(?,?,?)",archive.id,archive.owner,seed)
+   this.sql.exec("INSERT INTO room_head VALUES(1,?,?,?)",archive.revision,body,checksum)
+   this.sql.exec("INSERT INTO room_revisions VALUES(?,?,?,?)",archive.revision%6,archive.revision,body,checksum)
+   for(const [id,p] of Object.entries(archive.people))for(const r of p.receipts)this.sql.exec("INSERT INTO command_receipts VALUES(?,?,?,?)",id,r.seq,archive.revision,Number(r.accepted))
+  })
+ }
  async commit(archive,expected,receipt,initial){
   const next=archive.revision
   if(next!==expected+1)throw Error("Room sequence mismatch")

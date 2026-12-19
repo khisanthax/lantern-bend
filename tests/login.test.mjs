@@ -522,6 +522,15 @@ test("private invitation atomically enrolls once, returns existing receipt on in
  await host.world("remove",{world:created.id,id:profile.id})
  await friend.world("authorize",{world:created.id},403)
  assert.equal((await friend.call("profile")).id,profile.id)
+ await rival.google("next-owner")
+ const otherOwner=(await rival.call("profile")).id
+ await rival.call("nickname",{player:otherOwner,name:"Second Leader",previous:null})
+ const newWorld=await rival.world("create",{name:"Second Home",seed:"c".repeat(64),confirm:true})
+ await rival.world("ready",{world:newWorld.id,seed:newWorld.seed})
+ const newInvite=await rival.world("invite",{world:newWorld.id})
+ await friend.world("redeem",{token:newInvite.token,claim:"C".repeat(52),confirm:true,existing:true})
+ assert.equal((await friend.world("authorize",{world:newWorld.id})).id,profile.id)
+ await friend.world("authorize",{world:created.id},403)
 })
 
 test("expired/revoked invites, existing account admission, competing final seat and username uniqueness",async()=>{

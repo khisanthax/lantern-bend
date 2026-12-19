@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { Game, action, fresh, get, home, player, schema, validate, type Action, type Player, type State, type Input } from "./sim"
-import { type Floor, type Box, type Item, pos, near, spawn, landing, dist } from "./content"
+import { Game, action, fresh, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
+import { type Floor, type Box, type Item, pos, near, spawn, landing, dist, day } from "./content"
 import { obstacles, valid } from "./nav"
 import { kit, newKit, workshop } from "./workshop"
 import { heavyKinds } from "./defense"
@@ -54,12 +54,13 @@ function takePersonal(s:State,station="",previous?:Personal):Personal {
 }
 const noInput:Input={x:0,z:0}
 type Connection={role:RoomRole;name:string;input:Input;inputAt:number;number:number;events:Event[];sprinting:boolean;exhausted:boolean}
+type Shot={from:{x:number;z:number};to:{x:number;z:number};f:Floor;tick:number}
 export type Presence={
-  id:string;name:string;x:number;z:number;f:Floor;angle:number;look:Player["look"];stair:Player["stair"];dead:number;cool:number;seat:string;carry:string;held:string;wear:Work["wear"];pack:string
+  id:string;name:string;x:number;z:number;f:Floor;angle:number;look:Player["look"];stair:Player["stair"];dead:number;cool:number;seat:string;carry:string;held:string;wear:Work["wear"];pack:string;shot?:Shot
 }
 export type RoomView={
   state:State;players:Presence[];station:string;ack:number;events:Event[];sprinting:boolean;exhausted:boolean;
-  shot?:{from:{x:number;z:number};to:{x:number;z:number};f:Floor;tick:number}
+  shot?:Shot
 }
 
 // A room seed is an explicitly confirmed owner-created local world. This is the
@@ -178,6 +179,7 @@ export class SharedGame {
     const builder=c.role==="builder"||c.role==="owner"
     const s=this.game.s
     if(a.type==="dusk")return "Shared worlds use the normal clock"
+    if(s.paused&&["equip","toggle","carry","place"].includes(a.type)&&restriction(s,a.type==="equip"))return restriction(s,a.type==="equip")
     if(a.type==="undo")return "Shared edits are already saved. Move or repair to change them."
     if(["carry","place","furnish","toggle","upgrade","mat","smash"].includes(a.type)&&!builder)return "Ask the world owner for building permission"
     if(a.type==="carry"||a.type==="toggle"||a.type==="use"){
@@ -203,7 +205,7 @@ export class SharedGame {
     if(this.online.size>=4&&!this.online.has(id))throw Error("Room is full")
     if(!this.archive.people[id]){
       const seed=fresh("normal",this.archive.id,id)
-      const point=[spawn,landing[1],pos(-3,-1.2),pos(-5,-1.2),pos(-4,-2)].find(q=>valid(1,q,obstacles(this.game.s,1))&&!this.players().some(p=>p.f&&dist(p,q)<.6))??spawn
+      const point=[spawn,landing[1],pos(-3,-1.2),pos(-5,-1.2),pos(-4,-2)].find(q=>valid(1,q,obstacles(this.game.s,1))&&!Object.values(this.archive.people).some(({p})=>p.f&&dist(p,q)<.85))??spawn
       Object.assign(seed.p,point)
       this.archive.people[id]=takePersonal(seed)
     }
@@ -225,6 +227,7 @@ export class SharedGame {
       if(s.carry&&!s.p.dead)this.game.command({type:"cancel"})
     })
     this.online.delete(id)
+    this.shots.delete(id)
     this.sleepVotes.delete(id)
     this.syncPresence()
     this.changed=true
@@ -262,12 +265,20 @@ export class SharedGame {
     return receipt
   }
   private voteSleep(){
+    this.game.s.p.path=[]
+    this.game.s.p.intent=""
+    this.online.get(this.current)!.input=noInput
     this.sleepVotes.add(this.current)
     const total=this.online.size
     this.game.note("Waiting for friends to sleep · "+this.sleepVotes.size+"/"+total)
     this.checkSleep()
   }
   private checkSleep(){
+    for(const id of this.sleepVotes){
+      const p=this.archive.people[id]?.p
+      const s=this.game.s
+      if(!p||!this.online.has(id)||p.dead||p.stair||s.time<day||s.wave||!s.items.some(i=>i.kind==="bed"&&i.f===p.f&&dist(i,p)<=range(i)))this.sleepVotes.delete(id)
+    }
     if(this.online.size&&this.sleepVotes.size===this.online.size){
       for(const id of this.online.keys())this.withPlayer(id,()=>this.game.healSleep())
       this.game.dawn()
@@ -285,12 +296,14 @@ export class SharedGame {
     this.audience=null
     if(g.advanceClock()){
       for(const [id,c] of this.online)this.withPlayer(id,()=>{
+        if(g.s.paused&&restriction(g.s)){g.s.paused=false;g.note(restriction(g.s));this.changed=true}
         g.tickPlayer(now-c.inputAt<=750?c.input:noInput)
         c.sprinting=g.isSprinting;c.exhausted=g.sprintExhausted
       })
       this.audience=null
       g.tickWorld()
     }
+    this.checkSleep()
     this.collect()
     this.changed ||= g.changed
     return this.changed
@@ -309,10 +322,14 @@ export class SharedGame {
       for(const [other,presence] of this.online){
         if(other===id)continue
         const m=this.archive.people[other],p=m.p
-        players.push({id:other,name:presence.name,x:p.x,z:p.z,f:p.f,angle:p.angle,look:p.look,stair:p.stair,dead:p.dead,cool:p.cool,seat:p.seat,carry:m.carry,held:m.work.weapon||p.held||"bat",wear:m.work.wear,pack:m.work.pack})
+        const held=m.work.weapon||p.held||"bat"
+        const shot=this.shots.get(other)
+        players.push({id:other,name:presence.name,x:p.x,z:p.z,f:p.f,angle:p.angle,look:p.look,stair:p.stair,dead:p.dead,cool:p.cool,seat:p.seat,carry:m.carry,held:p.bag[held]?held:"",wear:m.work.wear,pack:m.work.pack,...(shot&&s.tick-shot.tick<5?{shot}:{})})
       }
       const {groups,...work}=kit(s)
-      const state=structuredClone({...s,work,undo:null,roomPlayers:undefined,units:s.units.filter(u=>dist(u,s.p)<=110||u.wave&&home(s.p))})
+      const state=structuredClone({...s,work,undo:null,roomPlayers:undefined,
+        items:s.items.filter(i=>i.f||Math.abs(i.x)<12&&Math.abs(i.z)<16||dist(i,s.p)<=160||i.id===s.carry),
+        units:s.units.filter(u=>dist(u,s.p)<=110||u.wave&&home(s.p))})
       return {state,players,station:this.game.station,ack:this.archive.people[id].ack,events:c.events.splice(0),sprinting:c.sprinting,exhausted:c.exhausted,shot:this.shots.get(id)}
     })!
   }

@@ -1,4 +1,5 @@
 import QRCode from "qrcode"
+import { createElement,UserPlus } from "lucide"
 import type { State } from "./sim"
 import { displayName } from "./username"
 import "./shared-menu.css"
@@ -60,7 +61,11 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
     else box.append(el("p",world?"Your world access is paused.":"Ask a world owner for an invitation. Managed players may need their manager's permission."))
     return
   }
-  if(list.host&&(!world||world.role==="owner"))box.append(button("Invite Player",()=>world?.ready?showInvite(world):creation(true)))
+  if(list.host&&(!world||world.role==="owner")){
+    const invite=button("Invite Player",()=>world?.ready?showInvite(world):creation(true))
+    invite.prepend(createElement(UserPlus))
+    box.append(invite)
+  }
   if(!world?.allowed){box.append(el("p","No active shared world."));return}
   box.append(el("h2",world.name),button("Enter shared world",()=>opts.enter(world.id)))
   const listMembers=await worldRequest<Members>("members",{world:world.id})
