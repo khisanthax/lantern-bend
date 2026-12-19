@@ -52,7 +52,7 @@ import {
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
 import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
 import { FrameReadout } from "./quality"
-import { View } from "./view"
+import { View, gameplaySpan } from "./view"
 import { importPreview, store } from "./store"
 import { guardPlayer, player, prefix } from "./player"
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!
@@ -129,7 +129,8 @@ const say = (msg: string) => {
 }
 let timeout = 0,
   panel = "",
-  zoomBefore = 10.2,
+  overview: number | null = null,
+  zoomBefore = gameplaySpan,
   style = localStorage.lbStyle,
   tips = localStorage.lbTips !== "0",
   running = false,
@@ -157,7 +158,7 @@ document.addEventListener("touchend", () => sound.unlock(), { passive: true })
 document.addEventListener("keydown", () => sound.unlock())
 const view = (() => {
   try {
-    return new View(canvas, s, style === "Storybook" ? style : "Blocky")
+    return new View(canvas, s, style === "Blocky" ? style : "Storybook")
   } catch (error) {
     aside.hidden = false
     aside.innerHTML =
@@ -173,9 +174,14 @@ function cmd(action: Action) {
   dispatch(port, g, action)
   events()
 }
+function followPlayer() {
+  if (overview !== null) view.zoom = overview
+  overview = null
+  view.focus = null
+}
 function use(id?: string) {
   if (!id) return say("Try again after the plants grow back")
-  if (view.zoom > 21) view.zoom = 10.2
+  followPlayer()
   view.axe = get(s, id)?.kind === "tree"
   view.focus = null
   cmd({ type: "use", id })
@@ -221,7 +227,8 @@ async function switchWorld(to: Slot, reset = false) {
     acc = 0
     keys.clear()
     view.focus = null
-    view.zoom = 10.2
+    overview = null
+    view.zoom = gameplaySpan
     view.init = true
     ghost = null
     close(false)
@@ -258,6 +265,7 @@ const fields: Record<string, string[]> = {
 function open(name: string) {
   if (recovery) name = "recovery"
   if (panel === "look" && name !== "look") close(false)
+  if (name === "look" || name === "room") followPlayer()
   if (name === "look" || name === "room") {
     if (!s.paused) cmd({ type: "pause" })
     if (!s.paused) return
@@ -679,8 +687,19 @@ function doAction(key: string) {
     case "block":
     case "floor":
       close()
+      if (key === "center") {
+        followPlayer()
+        break
+      }
+      overview ??= view.zoom
       view.focus = key === "floor" ? pos(0, 0) : null
-      view.zoom = key === "block" ? 123 : key === "floor" ? 24 : 10.2
+      view.zoom = key === "block" ? 123 : 24
+      break
+    case "halt":
+    case "ascend":
+    case "descend":
+      close()
+      cmd({ type: "climb", direction: key === "halt" ? 0 : key === "ascend" ? 1 : -1 })
       break
     case "stairs":
       ghost = null
@@ -771,7 +790,14 @@ document.addEventListener("click", (e) => {
   if (key) doAction(key)
 })
 function zoom(m: number) {
-  view.zoom = Math.max(4, Math.min(164, view.zoom * m))
+  if (view.preview) return
+  const next = Math.max(4, Math.min(164, view.zoom * m))
+  if (next > 50) overview ??= view.zoom
+  else if (next < 22) {
+    overview = null
+    view.focus = null
+  }
+  view.zoom = next
   view.focus = null
 }
 const touches = new Map<number, Point>()
@@ -793,7 +819,7 @@ canvas.onpointermove = (e) => {
 }
 canvas.onpointercancel = (e) => touches.delete(e.pointerId)
 canvas.onpointerup = (e) => {
-  touches.delete(e.pointerId)
+  if (!touches.delete(e.pointerId)) return
   if (pinch || recovery) return
   if (panel) {
     if (!recovery) close()
@@ -809,7 +835,12 @@ canvas.onpointerup = (e) => {
     if (i) say("Locked home · Bluebell Lane")
     return
   }
-  view.focus = null
+  followPlayer()
+  if (s.p.stair) {
+    const dy = view.screen(s.p, 0.84).y - e.clientY
+    cmd({ type: "climb", direction: Math.abs(dy) < 18 ? 0 : Math.sign(dy) })
+    return
+  }
   if (id?.startsWith("stairs") || id === "window") {
     use(id)
     return
@@ -919,19 +950,21 @@ function update() {
     night = s.time >= day,
     next = s.day + ((3 - (s.day % 3)) % 3) + (night && s.day % 3 === 0 ? 3 : 0)
   const near = nearest(),
-    hint = p.seat
-      ? btn("interact", "Stand up", "Footprints")
-      : s.carry
-        ? btn("rotate", "Rotate", "RotateCw") +
-          btn("confirm", "Place", "Armchair", "primary") +
-          btn("cancel", "Cancel", "X")
-        : s.craft
-          ? btn("cancel", "Making " + friendly(s.order) + " · " + clock(s.craft) + " · Cancel")
-          : tips && !p.dressed && !s.wave
-            ? btn("look", "Pick a look", "Shirt", "primary")
-            : near && dist(p, near) < range(near)
-              ? btn("interact", label[near.kind] || near.kind, "Footprints")
-              : btn("map", "Walk to…", "Map")
+    hint = p.stair
+      ? btn("ascend", "Up", "House") + btn("halt", "Stop", "X") + btn("descend", "Down", "Footprints")
+      : p.seat
+        ? btn("interact", "Stand up", "Footprints")
+        : s.carry
+          ? btn("rotate", "Rotate", "RotateCw") +
+            btn("confirm", "Place", "Armchair", "primary") +
+            btn("cancel", "Cancel", "X")
+          : s.craft
+            ? btn("cancel", "Making " + friendly(s.order) + " · " + clock(s.craft) + " · Cancel")
+            : tips && !p.dressed && !s.wave
+              ? btn("look", "Pick a look", "Shirt", "primary")
+              : near && dist(p, near) < range(near)
+                ? btn("interact", label[near.kind] || near.kind, "Footprints")
+                : btn("map", "Walk to…", "Map")
   const status = s.paused
     ? "Time paused"
     : s.wave
@@ -1021,7 +1054,7 @@ function update() {
     '<div class="bottom"><div class="hint">' +
     (p.dead
       ? btn("homeSoon", "Home in " + Math.ceil(p.dead / T) + "s", "Heart")
-      : s.carry || s.craft || p.seat
+      : p.stair || s.carry || s.craft || p.seat
         ? hint
         : s.wave && p.f
           ? btn("stairs", "Watch the window", "Shield")
@@ -1034,11 +1067,13 @@ function update() {
     quick.map(([id, name, i]) => btn(id, name, i)).join("") +
     "</div></div>" +
     '<div class="travel">' +
-    (s.carry && s.paused
-      ? btn("carryOut", "Carry with me", "Footprints")
-      : s.carry === "shelf" && !p.f
-        ? btn("window", "Barricade", "Star", "primary")
-        : btn("stairs", p.f ? "Downstairs" : "Upstairs", "House", s.carry ? "primary" : "")) +
+    (p.stair
+      ? ""
+      : s.carry && s.paused
+        ? btn("carryOut", "Carry with me", "Footprints")
+        : s.carry === "shelf" && !p.f
+          ? btn("window", "Barricade", "Star", "primary")
+          : btn("stairs", p.f ? "Downstairs" : "Upstairs", "House", s.carry ? "primary" : "")) +
     "</div>"
   if (h !== html) {
     const copy = document.createElement("div")
@@ -1100,7 +1135,7 @@ function frame(t: number) {
   const down = (...a: string[]) => +a.some((key) => keys.has(key))
   const dx = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
     dy = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp")
-  if ((dx || dy) && !panel) view.focus = null
+  if ((dx || dy) && !panel) followPlayer()
   if (!document.hidden && !recovery) {
     acc += dt
     while (acc >= 1 / T) {
@@ -1114,6 +1149,7 @@ function frame(t: number) {
     g.changed = false
     save()
   }
+  if (s.p.stair) ghost = null
   view.ghost = ghost
   view.rot = rot
   view.draw(s, dt, t)

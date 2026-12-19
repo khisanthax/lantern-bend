@@ -1,10 +1,25 @@
+import { rise, treads } from "./content"
+import { lighting } from "./paint"
+import { contactShadows } from "./contact"
 import { FrameQuality } from "./quality"
 import { woodland } from "./woodland"
 import * as THREE from "three"
-import { avatar, model, gait, tool, WalkerModels, Scenery, releaseGeometry, type Style } from "./art"
+import {
+  climbPose,
+  avatar,
+  model,
+  gait,
+  tool,
+  WalkerModels,
+  Scenery,
+  releaseGeometry,
+  type Style,
+} from "./art"
 import { label, pos, dist, day, type Point, type Look } from "./content"
 import { get, home, type State } from "./sim"
 import { interior, exterior, landscape } from "./environment"
+export const gameplaySpan = 13.056
+
 function dispose(m: THREE.Object3D) {
   releaseGeometry(m)
   m.removeFromParent()
@@ -16,10 +31,6 @@ export class View {
   axe = false
   step = 0
   lastHero = pos(0, 0)
-  heroShadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.51, 24),
-    new THREE.MeshBasicMaterial({ color: 0x402035, transparent: true, opacity: 0.29, depthWrite: false }),
-  )
   carry: THREE.Mesh | null = null
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 620)
   renderer: THREE.WebGLRenderer
@@ -44,7 +55,9 @@ export class View {
     new THREE.MeshBasicMaterial({ color: 0xffed9e, side: THREE.DoubleSide }),
   )
   at = pos(-5.9, -3.22)
-  zoom = 10.2
+  shadows = contactShadows()
+  height = 0
+  zoom = gameplaySpan
   span = this.zoom
   focus: Point | null = null
   reduced = false
@@ -95,20 +108,20 @@ export class View {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.scene.background = new THREE.Color("#8fab74")
-    this.sun.position.set(5, 13, 7)
+    this.sun.position.set(5, 14, 3)
     this.sun.castShadow = true
     Object.assign(this.sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 0.1, far: 45 })
-    this.sun.shadow.mapSize.set(1024, 1024)
+    this.sun.shadow.mapSize.set(1536, 1536)
     this.sun.shadow.normalBias = 0.028
     this.sun.shadow.bias = -0.00035
     this.scene.add(this.sun, this.ambient, this.marker, this.ring, this.flies)
     this.ring.rotation.x = -Math.PI / 2
     const lamp = this.light
-    this.heroShadow.rotation.x = -Math.PI / 2
-    this.scene.add(this.heroShadow)
+    this.scene.add(this.shadows.mesh)
     const glow = new THREE.PointLight(0xffb854, 5.1, 5)
-    glow.position.set(-6, 1.865, -5.6)
-    this.scene.add(lamp, glow)
+    glow.position.set(-6, rise + 1.865, -5.6)
+    this.scene.add(lamp, glow, this.rim)
+    this.deskLamp = glow
     const kitchen = new THREE.PointLight(0xffad5d, 7, 6)
     kitchen.position.set(-7.9, 2.2, 3.5)
     this.scene.add(kitchen)
@@ -123,12 +136,14 @@ export class View {
     this.scene.add(this.world, this.house, ...this.floors, this.hero)
     this.resize()
   }
+  private deskLamp: THREE.PointLight
+  private rim = new THREE.PointLight(0xffdfa2, 1.68, 3.2)
   private software = false
   readonly quality = new FrameQuality()
   resize() {
     // High-density tablets can otherwise allocate several million shaded pixels per frame.
     const pixels = Math.max(1, innerWidth * innerHeight)
-    const budget = this.software ? 460000 : 1650000
+    const budget = this.software ? 400000 : this.quality.scale < 0.8 ? 850000 : 1650000
     const scale = Math.min(this.software ? 1 : Math.min(devicePixelRatio, 1.5), Math.sqrt(budget / pixels))
     this.renderer.setDrawingBufferSize(innerWidth, innerHeight, Math.max(0.4, scale * this.quality.scale))
   }
@@ -184,7 +199,7 @@ export class View {
     this.walkers = undefined
   }
   screen(p: Point, h = 0) {
-    const v = new THREE.Vector3(p.x, h, p.z).project(this.camera)
+    const v = new THREE.Vector3(p.x, h + this.height, p.z).project(this.camera)
     return { x: ((1 + v.x) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 }
   }
   pick(x: number, y: number) {
@@ -192,12 +207,21 @@ export class View {
       new THREE.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight),
       this.camera,
     )
-    const hit = this.ray.intersectObjects(
-      [...this.items.values(), ...this.actors.values(), this.hero].filter((o) => o.visible),
-      false,
-    )[0]
+    const hit = this.ray
+      .intersectObjects(
+        [...this.items.values(), ...this.actors.values(), this.hero].filter(
+          (o) => o.visible && o.userData.interactive !== false,
+        ),
+        false,
+      )
+      .find(({ object, point }) => {
+        if (object.userData.kind !== "tree") return true
+        const eye = lighting.eye.value,
+          dy = point.y - eye.y - 0.85
+        return dy <= -0.64 || Math.hypot(point.x - eye.x - dy, point.z - eye.z - dy) > 1.64
+      })
     const v = new THREE.Vector3()
-    this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v)
+    this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.height), v)
     return { id: hit?.object.userData.id as string | undefined, to: pos(v.x, v.z) }
   }
   draw(s: State, dt: number, t: number) {
@@ -212,16 +236,27 @@ export class View {
       this.focus = null
       this.lastF = f
     }
+    this.shadows.mesh.count = 0
+    const climb = p.stair?.progress ?? f
+    const altitude = THREE.MathUtils.clamp((climb * 4.25 - 0.25) / 4, 0, 1) * rise
+    this.height += (altitude - this.height) * (this.init || this.reduced ? 1 : 1 - Math.exp(-24 * dt))
+    if (Math.abs(altitude - this.height) < 0.002) this.height = altitude
+    lighting.eye.value.set(p.x, this.height, p.z)
+    lighting.reveal.value = climb
     const wide = this.zoom > 50
     this.border.visible =
       wide || this.span > 23 || Math.abs(this.at.z + 8) > 27 || Math.abs(this.at.x - 18) > 53
+    const bedroom = f
+      ? THREE.MathUtils.smoothstep(-p.x, 1.8, 3.85) * THREE.MathUtils.smoothstep(-p.z, 0, 1.2)
+      : 0
     const aim =
       this.focus ||
       (wide
         ? pos(18, -21)
-        : f && p.x < -2 && p.z < 0
-          ? pos(-5.9 + (p.x + 4) * 0.26, -3.22 + (p.z + 1.25) * 0.26)
-          : p)
+        : pos(
+            THREE.MathUtils.lerp(p.x, -5.9 + (p.x + 4) * 0.26, bedroom),
+            THREE.MathUtils.lerp(p.z, -3.22 + (p.z + 1.25) * 0.26, bedroom),
+          ))
     this.at.x += (aim.x - this.at.x) * k
     this.at.z += (aim.z - this.at.z) * k
     const span = this.zoom * (this.preview ? 1 : Math.max(1, (wide ? 1.39 : 0.79) / asp))
@@ -231,25 +266,52 @@ export class View {
     this.world.visible = !this.lot.visible
     const v = this.span / 2
     Object.assign(this.camera, { left: -v * asp, right: v * asp, top: v, bottom: -v })
-    this.camera.position.set(this.at.x + 152, 152.1, this.at.z + 152)
-    this.camera.lookAt(this.at.x, 0.79, this.at.z)
+    this.camera.position.set(this.at.x + 152, 152.1 + this.height, this.at.z + 152)
+    this.camera.lookAt(this.at.x, 0.79 + this.height, this.at.z)
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
     const story = this.style === "Storybook"
     const warm = Math.min(1, Math.max(0, (s.time - day + 2400) / 2400))
-    this.sun.intensity = (story ? 1.4 : 1.87) - warm * 1.16
-    this.ambient.intensity = (story ? 1.84 : 1.57) - warm * 0.52
+    this.sun.intensity = (story ? 1.41 : 1.68) - warm * 1.23
+    this.ambient.intensity = (story ? 1.22 : 1.47) - warm * 0.47
     this.ambient.color
-      .set(story ? "#fff6ea" : "#fff1dc")
-      .lerp(new THREE.Color(story ? "#d9c8fe" : "#a6b4fc"), warm)
+      .set(story ? "#d4deff" : "#fff1dc")
+      .lerp(new THREE.Color(story ? "#8ca4dd" : "#a6b4fc"), warm)
     this.sun.color.set(story ? "#ffeae0" : "#ffe0bb").lerp(new THREE.Color("#ffbf91"), warm)
     const lamp = get(s, "lamp")
-    this.light.position.set(lamp.x + 0.35, 1.62, lamp.z + 0.22)
+    this.light.position.set(lamp.x, lamp.f * rise + 1.43, lamp.z)
     this.light.visible = lamp.on && lamp.f === f && s.carry !== "lamp"
+    this.rim.position.set(p.x + 1.12, this.height + 1.76, p.z + 1.05)
+    this.rim.intensity = 1.48 + warm * 3.45
+    const desk = get(s, "desk"),
+      angle = (desk.rot * Math.PI) / 2
+    this.deskLamp.position.set(
+      desk.x - 0.613 * Math.cos(angle),
+      desk.f * rise + 1.68,
+      desk.z + 0.613 * Math.sin(angle),
+    )
+    this.deskLamp.visible = s.carry !== "desk" && desk.on && desk.f === f
+    lighting.evening.value = warm
+    lighting.siege.value = 0
+    if (!f)
+      for (const u of s.units) {
+        if (u.lane === "window")
+          lighting.siege.value = Math.max(
+            lighting.siege.value,
+            1 - THREE.MathUtils.smoothstep(Math.hypot(u.x + 11, u.z - 3.5), 1.45, 4.3),
+          )
+      }
+    if (this.light.visible) lighting.bulb.value.copy(this.light.position)
+    else lighting.bulb.value.set(0, -100, 0)
+    this.floors[1].position.y = rise
+    this.floors[0].renderOrder = 2
+    this.world.renderOrder = this.lot.renderOrder = 3
+    this.world.castShadow = this.lot.castShadow = false
     this.house.visible =
       this.span > 50 || (!f && !home(p) && dist(p, pos(0, 0)) > 17 && !s.wave && !this.focus)
-    this.floors.forEach((o, j) => (o.visible = j === f && !this.house.visible))
-    this.sun.castShadow = !this.house.visible && !this.software
+    this.floors.forEach((o, j) => (o.visible = (!j || climb > 0) && !this.house.visible))
+    this.floors[1].castShadow = climb === 1
+    this.sun.castShadow = !this.house.visible && !this.software && this.quality.scale > 0.8
     const look = this.preview || p.look,
       key = JSON.stringify(look) + !!seat
     if (key !== this.key) {
@@ -266,7 +328,9 @@ export class View {
     this.hero.position.lerp(
       new THREE.Vector3(
         q.x,
-        seat ? 0.36 : walking && !this.reduced ? 0.04 * Math.abs(Math.sin(t * 0.012)) : 0,
+        this.height +
+          0.003 +
+          (seat ? 0.36 : walking && !this.reduced ? 0.04 * Math.abs(Math.sin(t * 0.012)) : 0),
         q.z,
       ),
       this.init || seat || dist(q, this.hero.position) > 2 ? 1 : Math.min(1, dt * 20),
@@ -274,9 +338,15 @@ export class View {
     this.hero.rotation.y = this.preview ? 0.8 + this.turn : seat ? (seat.rot * Math.PI) / 2 : p.angle
     const swing = this.reduced ? 0 : p.cool ? Math.sin(Math.PI * (1 - p.cool / 14)) : 0
     this.hero.rotation.z = p.dead ? 1.4 : -0.155 * swing
-    this.heroShadow.visible = !seat && !wide
-    this.heroShadow.position.set(q.x, 0.094, q.z)
+    if (!seat && !wide && !p.stair) this.shadows.add(q.x, this.height + 0.088, q.z, 1.43, 1.25)
     gait(this.hero, this.step, walking && !this.reduced, swing, !!seat)
+    if (p.stair) {
+      const phase = (altitude / rise) * treads
+      this.hero.position.y = 0.003 + (phase * rise) / treads
+      climbPose(this.hero, phase, p.angle === 0 ? -1 : 1, !!s.carry)
+    } else if (s.carry && !s.paused) {
+      for (const i of [1, 3]) this.hero.userData.joints[i].rotation.x = -1.25
+    }
     if (p.cool && !this.actionTool) {
       this.actionTool = tool(this.style, this.axe)
       this.hero.userData.joints[3].add(this.actionTool)
@@ -292,24 +362,28 @@ export class View {
     if (s.carry && !s.paused) {
       if (!this.carry) {
         this.carry = model(get(s, s.carry), this.style, s.day)
-        this.carry.scale.setScalar(0.48)
+        this.carry.scale.setScalar(0.46)
         this.scene.add(this.carry)
       }
-      this.carry.position.set(q.x + 0.52 * Math.sin(p.angle), 0.57, q.z + 0.52 * Math.cos(p.angle))
+      this.carry.position.set(
+        this.hero.position.x + 0.43 * Math.sin(p.angle) - 0.24 * Math.cos(p.angle),
+        this.hero.position.y + 0.46,
+        this.hero.position.z + 0.43 * Math.cos(p.angle) + 0.24 * Math.sin(p.angle),
+      )
       this.carry.rotation.y = p.angle
     } else if (this.carry) this.carry.visible = false
     if (this.carry) this.carry.visible = !s.paused && !!s.carry
 
     this.marker.position.set(
       q.x,
-      (seat ? 2.51 : 2.12) + (this.reduced ? 0 : 0.046 * Math.sin(t * 0.003)),
+      this.height + 0.003 + (seat ? 2.51 : 2.12) + (this.reduced ? 0 : 0.046 * Math.sin(t * 0.003)),
       q.z,
     )
     this.marker.scale.setScalar(Math.max(1, this.span / 11))
     this.marker.visible = !this.preview && !s.carry && !wide
-    this.ring.visible = !!p.path.length
+    this.ring.visible = !!p.path.length && !p.stair
     const goal = p.path.at(-1)
-    if (goal) this.ring.position.set(goal.x, 0.088, goal.z)
+    if (goal) this.ring.position.set(goal.x, this.height + 0.088, goal.z)
     for (const i of s.items) {
       const outside = ["tree", "stone", "fiber", "berry", "well", "gate", "slow_mat"].includes(i.kind)
       if (i.kind === "locked") continue
@@ -317,7 +391,7 @@ export class View {
       const dx = i.x - this.at.x,
         dz = i.z - this.at.z
       const visible =
-        (outside || (i.f === f && !this.house.visible)) &&
+        (outside || ((i.f === f || (p.stair && i.kind !== "stairs")) && !this.house.visible)) &&
         i.on &&
         (i.gone < 0 || i.kind === "tree") &&
         i.id !== s.carry &&
@@ -331,16 +405,44 @@ export class View {
       if (!m || m.userData.key !== key) {
         if (m) this.scenery.remove(m)
         m = this.scenery.create(i, s.day)
-        m.userData = { id: i.id, key, fallback: !label[i.kind] }
+        m.userData = { id: i.id, key, kind: i.kind, fallback: !label[i.kind] }
         this.items.set(i.id, m)
         this.scene.add(m)
       }
       m.visible = true
-      m.position.set(i.x, 0, i.z)
+      if (p.stair && i.f && i.kind !== "stairs") {
+        const edge = i.z + Math.abs(i.x - 1.5) * 0.43 + (i.x > 1.8 ? 3 : 0)
+        const limit =
+          -9 +
+          10 * THREE.MathUtils.smoothstep(climb, 0.04, 0.59) +
+          15 * THREE.MathUtils.smoothstep(climb, 0.69, 1)
+        if (edge > limit + 2.9) {
+          m.visible = false
+          continue
+        }
+        m.castShadow = edge < limit
+        for (const o of m.children) o.visible = edge < limit - 1.2
+      } else {
+        m.castShadow = true
+        for (const o of m.children) o.visible = i.kind !== "window" || lighting.siege.value < 0.18
+      }
+      const y = i.kind === "stairs" ? 0 : i.f * rise
+      m.position.set(i.x, y, i.z)
+      m.userData.interactive = outside || i.f === f
+      if (i.w && i.kind !== "stairs" && (!p.stair || !i.f))
+        this.shadows.add(
+          i.x + 0.07,
+          y + (outside ? 0.026 : 0.076),
+          i.z + 0.055,
+          i.w * 1.57 + 0.47,
+          i.d * 1.57 + 0.47,
+          (i.rot * Math.PI) / 2,
+        )
       m.rotation.y = (i.rot * Math.PI) / 2
-      const hides =
-        i.kind === "tree" && i.x > p.x && i.z > p.z && Math.abs(i.x - p.x - i.z + p.z) < 2.1 && dist(i, p) < 8
-      m.scale.y = hides ? 0.26 : 1
+      if (i.kind === "tree") {
+        m.castShadow = false
+        if (i.gone < 0) this.shadows.add(i.x - 0.38, 0.017, i.z - 0.26, 4.3, 3.8)
+      }
     }
     const existing = new Set(s.items.map((o) => o.id))
     for (const [id, m] of this.items)
@@ -362,6 +464,7 @@ export class View {
         this.actors.set(u.id, m)
         this.scene.add(m)
       }
+      if (!f) this.shadows.add(u.x, 0.074, u.z, 1.17, 1.22)
       m.visible =
         (!f || Math.abs(u.x) > 10 || Math.abs(u.z) > 7) && dist(u, this.at) < this.span * (asp + 0.7)
       gait(m, t, !!u.path.length && !this.reduced, 0, false, true)
@@ -399,9 +502,10 @@ export class View {
         this.scene.add(m)
         this.previewMesh = m
       }
-      this.previewMesh.position.set(this.ghost.x, 0.15, this.ghost.z)
+      this.previewMesh.position.set(this.ghost.x, this.height + 0.15, this.ghost.z)
       this.previewMesh.rotation.y = (this.rot * Math.PI) / 2
     }
+    this.shadows.mesh.instanceMatrix.needsUpdate = true
     this.renderer.render(this.scene, this.camera)
     this.init = false
   }
