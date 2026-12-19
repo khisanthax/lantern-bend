@@ -386,3 +386,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Fresh independent reviewer APPROVED f882b13 for private development staging and activation only. Both 287-file comparisons, 43 game checks, unchanged Worker and two changed output files confirmed. Both reviewed fingerprints matched the private operator receipt. Profile, status and dry run verified 72213006 as the active and pinned rollback target. No activation yet.
 - Repeated normal local login fixtures in Chromium and simulated WebKit. Both passed managed return, revocation, recovery and account isolation. Existing disposable save rehearsals passed. No live player data used. No new defect or performance sample.
 - Next, verify the staged version and unchanged identity before activation. Owner will check signed-in gameplay separately. No production or stable designation.
+
+## 2026-12-19 13:03:05 -05:00 · Verify the staged development version before traffic
+
+- Cloudflare accepted the reviewed manifest and requested exactly two files. Upload guards passed. Verified version 5c0b75c0 staged without traffic. Its receipt matches the independently approved fingerprint and unchanged Worker. Prior deployment 72213006 and directory identity matched. No deployment success claimed at this checkpoint.
+- Authentication bindings inherited, runtime and player directory checks passed. No save changes, new player access, performance sample or defects. Next, repeat the target and binding checks before activation. Recheck provider traffic, rollback and access afterward.
