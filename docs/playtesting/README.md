@@ -6,6 +6,8 @@ For each run record the revision, setup, browser or device, viewport, inputs, ex
 
 See the [login checks](login.md) for the controlled switch from the family gate to individual accounts.
 
+See [the illustrated preview and stairs](illustrated-stairs.md) for the local successor, comparison procedure, new input checks and rollback.
+
 ## First checks
 
 - Walk around three occupied seats. Dress, decorate, carry the bookcase downstairs, craft a mat and protect the kitchen. Verify the player can still leave.
