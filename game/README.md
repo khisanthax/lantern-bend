@@ -6,6 +6,16 @@ You can also use the [Windows launcher](../README.md). The launcher and website 
 
 The [player sign-in guide](../infrastructure/login/README.md#player-guide) describes Google sign-in and three private words for managed players. If the browser offers to copy earlier worlds, accept only for the intended player. Only one player can copy them. Sign out from **Menu → Player account** before handing over a shared device.
 
+## Play with two thumbs
+
+Use a regular Safari tab in landscape. Keep the same player and browser for your existing world. Move the round pad with your left thumb. Push farther to walk faster. Let go to stop. Drag the floor with the other hand to look around. Pinch or use **+** and **−** to zoom. The circular arrow above **+** restores the starting view. Taps and keyboard controls still work.
+
+- Tap **Bat** or **Axe** and use **Attack** while moving. Stand within two metres with a clear path. **Chop · Axe** selects your axe and takes one chop. Three chops give four wood and one resin. The cup collects water at the stream.
+- Walk up to either door to open it. At the kitchen window **Strike glass** deliberately damages the pane. It takes five full hits from intact. Watch for cracks and flying chips. Use **Bag → Repair nearby** with wood. Move clear before rebuilding an opening.
+- **Look** pauses time inside when safe. Scroll to **Mix & match**, tap a piece and choose **Wear it**. **My Gold** is your share. **House Gold** belongs to the household.
+- **Try Night 3** opens a separate practice save. Use **Resume Night 3** to continue it. In practice, open **Menu** for **Restart Night 3** or **Return to Personal World**. Restart requires confirmation. Do not clear site data.
+- In **Menu**, tap **Graphics** to cycle through **Automatic**, **Performance**, **Balanced** and **High Quality**. Try Performance on a slower tablet. **Daylight Mode** keeps nights bright. The wave banner and clock still show danger. **Frame rate** shows local three-second readings without sending data.
+
 ## Illustrated development preview
 
 This branch starts new players in Storybook. A saved Blocky preference still wins. Try **+**, **−**, the wheel or a two-finger pinch. **Follow player** restores your playing distance after a floor or block view. Dressing up has its own close-up.
