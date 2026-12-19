@@ -36,7 +36,7 @@ function refundPlacement(copy:State){
  const chair=copy.items.find(i=>i.id===copy.p.seat&&i.kind==="armchair")
  if(chair){chair.owner="";copy.p.seat=""}
  if(copy.undo?.items.some(i=>i.id.startsWith("made_")&&!i.on))copy.undo=null
- const i=copy.items.find(q=>q.id===copy.carry&&!q.on&&q.id.startsWith("made_"))
+ const i=copy.items.find(q=>q.id===copy.carry&&!q.on&&q.gone<0&&q.id.startsWith("made_"))
  if(!i)return
  const key=i.kind==="seat"?"chair":i.kind
  copy.p.bag[key]=(copy.p.bag[key]||0)+1
@@ -49,7 +49,7 @@ export function packWorld(s: State) {
   if(townV1.work?.job){townV1.order="slow_mat";townV1.craft=0}
   const lane=laneView(s)
   refundPlacement(lane)
-  const placed=townV1.items.find(q=>q.id===townV1.carry&&!q.on&&q.id.startsWith("made_"))
+  const placed=townV1.items.find(q=>q.id===townV1.carry&&!q.on&&q.gone<0&&q.id.startsWith("made_"))
   refundPlacement(townV1)
   return {...lane,townV1,seated:townV1.p.seat!==s.p.seat?s.p.seat:undefined,edit:s.undo&&!townV1.undo?s.undo:undefined,placing:placed, pending:s.work?.job?{order:s.order,craft:s.craft}:undefined}
 }
@@ -66,7 +66,7 @@ export function readWorld(data: unknown, slot: Slot, continuity?: unknown, prima
     if(raw.edit)copy.undo=raw.edit
     if(raw.placing){
      const i=raw.placing,k=i.kind==="seat"?"chair":i.kind
-     if(!i.id.startsWith("made_")||i.on||!copy.p.bag[k]||copy.carry)throw Error("Invalid pending placement")
+     if(!i.id.startsWith("made_")||i.gone>=0||i.on||!copy.p.bag[k]||copy.carry)throw Error("Invalid pending placement")
      copy.p.bag[k]--
      copy.items.push(i)
      copy.carry=i.id

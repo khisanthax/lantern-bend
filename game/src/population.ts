@@ -44,6 +44,7 @@ export function stream(s:State,boxes:Box[]){
   if(partner)g.course=partner.course
  }
  const ids=new Set<string>()
+ const budget=s.wave||s.day%3===0?24:30
  s.units=s.units.filter(u=>{
  if(!u.id.startsWith("mob_"))return true
  if(dist(u,s.p)<75||u.investigate>s.tick){ids.add(u.id);return true}
@@ -58,8 +59,8 @@ export function stream(s:State,boxes:Box[]){
  if(yard(next)||!valid(0,next,boxes))g.course+=1.74
  else Object.assign(g,next)
  if((Math.floor(s.tick/T)+i)%24===0)g.course+=g.size>=16?.18:1.43
- if(distance>53||s.p.f||s.p.dead||s.units.length>=20)continue
- for(let j=0;j<g.size&&s.units.length<20;j++){
+ if(distance>53||s.p.f||s.p.dead||s.units.length>=budget)continue
+ for(let j=0;j<g.size&&s.units.length<budget;j++){
  const id="mob_"+i+"_"+j
  if(ids.has(id)||g.rest[j]>s.tick)continue
  const angle=j*2.4,rad=Math.sqrt(j)*1.45

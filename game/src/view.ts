@@ -530,7 +530,7 @@ export class View {
         for (const o of m.children) o.visible = i.kind !== "window" || lighting.siege.value < 0.18
       }
       const y = i.kind === "stairs" ? 0 : i.f * rise
-      m.position.set(i.x, y, i.z)
+      m.position.set(i.x, y+(i.charges&&["pennant","bouquet"].includes(i.kind)?1.6:0), i.z)
       if (impact) {
         const age = t - impact.at
         if (age < 300 && !this.reduced) m.position.x += 0.095 * Math.sin(age * 0.066) * (1 - age / 300)

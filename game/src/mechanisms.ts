@@ -60,9 +60,10 @@ function fire(g:Game,i:Item,manual=false){
  else if(alarm)g.note("Walkers · "+(targets[0].x<i.x?"west":"east")+" · "+targets.length)
  else if(k==="pressure_switch")trigger(g,i)
  else {
- for(const u of targets.slice(0,/net|field|repulsor|crusher/.test(k)?6:1)){
- if(/snare|clamp|net/.test(k)){u.immobilized=s.tick+30*l;u.slow=60*l;u.hitAt=0}
- else if(/mat|ice|frost/.test(k)){u.slow=100+40*l;if(k==="frost_pad"||k==="ice_field")u.immobilized=s.tick+3*T}
+ for(const u of targets.slice(0,/snare_mat|net|field|repulsor|crusher/.test(k)?6:1)){
+ if(k==="snare_mat")u.slow=180
+ else if(/snare|clamp|net/.test(k)){u.immobilized=s.tick+30*l;u.slow=60*l;u.hitAt=0}
+ else if(/mat|ice|frost/.test(k)){u.slow=100+40*l;if(k==="frost_pad"||k==="ice_field"){u.immobilized=s.tick+3*T;if(!s.p.f&&dist(i,s.p)<1.5)kit(s).buffs.chilled=s.tick+3*T}}
  else if(/plate|bumper|repulsor|spring_pad/.test(k)){
  const boxes=obstacles(s,0,true),d=dist(i,u)||1
  const q=pos(u.x+(u.x-i.x)/d*(1+l),u.z+(u.z-i.z)/d*(1+l))

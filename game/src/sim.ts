@@ -80,7 +80,7 @@ export const enemy = point.extend({
   noise: point,
 })
 export type Enemy = z.infer<typeof enemy>
-const edit = z.object({ items: item.array(), look })
+const edit = z.object({ items:item.array(),look,pending:z.string().optional() })
 export const schema = z.object({
   work: workshop.optional(),
   version: z.literal(1),
@@ -326,7 +326,8 @@ export class Game {
   }
   remember() {
     const s = this.s
-    s.undo = { items: structuredClone(s.items), look: { ...s.p.look } }
+    const held=get(s,s.carry)
+    s.undo = { items: structuredClone(s.items), look: { ...s.p.look },...(held&&!held.on&&held.gone<0&&held.id.startsWith("made_")?{pending:held.id}:{}) }
   }
   sound(r: number, p: Point) {
     Object.assign(this.s, { heard: this.s.tick + T, radius: r, noise: pos(p.x, p.z) })
@@ -554,8 +555,8 @@ export class Game {
         if (s.paused && s.undo) {
           s.items = s.undo.items
           p.look = s.undo.look
-          s.undo = null
-          s.carry = s.items.find(i=>i.id.startsWith("made_")&&!i.on)?.id||""
+          s.carry=s.undo.pending&&s.items.some(i=>i.id===s.undo?.pending&&!i.on&&i.gone<0&&i.id.startsWith("made_"))?s.undo.pending:""
+          s.undo=null
         }
         break
       case "walk":
@@ -598,7 +599,7 @@ export class Game {
         break
       case "cancel": {
         const held = get(s, s.carry)
-        if (held?.id.startsWith("made_") && !held.on) {
+        if (held?.id.startsWith("made_") && !held.on && held.gone<0) {
           const key = held.kind === "seat" ? "chair" : held.kind
           s.undo=null
           p.bag[key]=(p.bag[key]||0)+1
@@ -777,6 +778,7 @@ export class Game {
     if (s.paused) this.remember()
     p.path = []
     p.intent = ""
+    if(["pennant","bouquet"].includes(i.kind))i.charges=Number(s.items.some(a=>a.kind==="folding_ladder"&&a.f===p.f&&a.on&&dist(a,{x,z})<3))
     Object.assign(i, { x, z, rot, f: p.f, on: true })
     s.carry = ""
     this.sound(12,p)
@@ -855,18 +857,21 @@ export class Game {
     if (s.carry) return this.note("Put down the furniture to attack")
     if (p.cool) return
     const weapon = kit(s).weapon||p.held||"bat"
-    const reach=weapon.includes("bow")||weapon==="sling"?active(s,"focus_drops")?14:10:weapon.includes("spear")?3.6:2
+    const ranged=weapon.includes("bow")||weapon==="sling"
+    const reach=ranged?10:weapon.includes("spear")?3.6:2
     if (weapon === "cup" || weapon==="bucket"||!p.bag[weapon]) return this.note("Equip the bat or axe to attack")
     if(weapon==="sling"){if(!p.bag.stone)return this.note("Gather stones for your sling");p.bag.stone--}
     p.cool = weapon==="sling"?B.weapons.sling.interval*T:14
     // Respawn protection lasts the entire recovery window.
     this.sound(8, p)
-    const u = s.units
-      .filter((u) => !p.f && dist(p, u) <= reach && clear(p, u, obstacles(s, 0, true), 0.05))
+    const terrain=obstacles(s,0,true)
+    const choices=s.units.filter(u=>!p.f&&dist(p,u)<=reach&&clear(p,u,terrain,.05))
+    const u = choices.filter(q=>!ranged||active(s,"focus_drops")||dist(q,p)<=2||Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.25)
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
-    if (!u) return this.note("Swing! Get within 2 m")
+    if (!u) return this.note(ranged?"Face a walker within 10 m":"Swing! Get within "+reach+" m")
     p.angle = Math.atan2(u.x - p.x, u.z - p.z)
     if(/bat|maul|mace/.test(weapon)&&weapon!=="bat")u.slow=10*tier(weapon)
+    if(weapon==="greatsword")for(const q of choices)if(q!==u&&Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.05)this.damage(q,20,p.id)
     this.damage(u,weapon==="sling"?B.weapons.sling.damage:12+4*(tier(weapon)-1)+(weapon.includes("sword")?3:0),p.id)
   }
   damage(u: Enemy, n: number, actor?: string) {
@@ -944,7 +949,7 @@ export class Game {
       } else if (p.tired) p.tired--
       else p.energy = Math.min(100, p.energy + (active(s,"energy")?1:0.6) * (p.food < 10 || p.water < 10 ? 0.75 : 1))
       const speed =
-        ((s.carry ? kit(s).wear.strap?2.2:1.8 : run ? 4.2 : 2.4) / T) * (n ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
+        ((s.carry ? kit(s).wear.strap||p.hp<50&&active(s,"splint")?2.2:1.8 : run ? 4.2 : active(s,"chilled")&&!active(s,"warming_balm")?1.8:2.4) / T) * (n ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
       if (p.stair) this.stepStairs(input, speed)
       else if (n) {
         this.stand()
@@ -1100,7 +1105,7 @@ export class Game {
           p.path = []
           p.intent = ""
           const held = get(s, s.carry)
-          if (held && !held.on && held.id.startsWith("made_")) {
+          if (held && !held.on && held.gone<0 && held.id.startsWith("made_")) {
             const key=held.kind==="seat"?"chair":held.kind
           p.bag[key]=(p.bag[key]||0)+1
           s.undo=null
