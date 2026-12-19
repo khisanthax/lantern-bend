@@ -1,0 +1,166 @@
+GOAL
+
+Implement the newly approved visual direction and staircase
+movement for Lantern Bend, repository khisanthax/lantern-bend,
+within Milestone A.
+
+Extract and inspect Lantern-Bend-Visuals.zip, including every
+reference image, the animation and Approved-Direction.md.
+These are the owner's approved visual targets.
+
+Read AGENTS.md, governance documents, decisions, roadmap,
+logbook and recent changes before starting. Identify the latest
+playable development branch. At review, draft PR #4 contained
+the playable game.
+
+Preserve existing work, including pending authentication fixes.
+
+Implement, test, inspect, improve and retest autonomously.
+
+1. DARKER GRAPHICS AND ATMOSPHERE
+
+Adopt the approved illustrated Storybook direction.
+
+- Hand-inked outlines and textured surfaces.
+- Muted autumn colors and atmospheric fog.
+- Cold, gloomy daylight and deeper nighttime shadows.
+- Warm interior lighting contrasting with outdoor danger.
+- Weathered houses and environmental signs of abandonment.
+- More unsettling, expressive zombies.
+- Maintain visibility of characters, enemies, exits and objects.
+- Keep the experience family-friendly without gore or jump scares.
+
+The world should feel like a zombie apocalypse even during
+ordinary daylight.
+
+Rebuild assets and materials where necessary. A simple global
+brightness reduction or color filter is insufficient.
+
+Make Storybook the default for new players. Preserve existing
+player preferences and the Blocky alternative.
+
+2. WIDER CAMERA
+
+- Increase default visible world width by approximately 28%.
+- Start with a camera span of 13.056 instead of 10.2.
+- Preserve the elevated isometric perspective.
+- Smoothly follow the player.
+- Support pinch-to-zoom, mouse wheel and zoom buttons.
+- Preserve selected gameplay zoom across interactions,
+  movement and floor transitions.
+- Prevent zoom gestures from triggering movement or attacks.
+- Preserve existing room and neighborhood overview functions.
+
+Free camera panning is outside this implementation.
+
+3. HIGHER-QUALITY TREES AND VEGETATION
+
+Replace the simplistic stacked cones and polygon clusters.
+
+Implement:
+
+- Natural branching trunks.
+- Visible bark texture and roots.
+- Irregular, layered foliage.
+- Distinct evergreen and deciduous silhouettes.
+- Varied heights, shapes and autumn colors.
+- Natural variation between individual trees.
+- Fading foliage when obstructing the player.
+
+Use efficient shared assets, instancing and distance-based
+detail to protect iPad performance.
+
+Preserve existing harvesting, collision, resource yields
+and regrowth mechanics.
+
+4. PHYSICAL STAIRCASE TRAVERSAL
+
+The current instantaneous floor switching is unacceptable.
+
+Use the included animation as the movement reference.
+
+Implement a genuinely traversable staircase connecting both
+floors within the existing house.
+
+The player must be able to:
+
+- Walk directly onto the stairs.
+- Visibly climb each step.
+- Stop halfway.
+- Reverse direction.
+- Walk back down.
+- Walk naturally onto either landing.
+- Carry furniture throughout the entire journey.
+
+Animate feet, knees, arms and body elevation appropriately.
+
+The camera must rise and descend smoothly with the character,
+preserving viewing direction and selected zoom.
+
+Gradually reveal the destination floor while making obstructing
+walls, ceilings and the departing floor recede appropriately.
+
+Keep the player visible throughout.
+
+Do not substitute teleportation, loading screens, cutscenes,
+blackouts or disguised instantaneous floor changes.
+
+Update navigation, simulation, collision, rendering and save
+handling as necessary.
+
+5. PERFORMANCE AND COMPATIBILITY
+
+- Preserve existing saves and player identities.
+- Preserve both art styles.
+- Preserve existing gameplay rules and progression.
+- Maintain desktop, phone and iPad compatibility.
+- Target sustained 30 FPS or better on iPad Safari.
+- Preserve reduced-motion support.
+- Keep simulation independent from rendering.
+
+6. VERIFICATION
+
+Perform multiple implementation and self-audit passes.
+
+Capture and inspect:
+
+- Daytime neighborhood.
+- Nighttime neighborhood.
+- Detailed trees at multiple zoom levels.
+- Interior lighting.
+- Upstairs and downstairs movement.
+- Night 3 zombie attacks.
+
+Record an uninterrupted demonstration of the player walking
+upstairs, reversing direction midway, completing the climb,
+collecting the bookcase and carrying it downstairs.
+
+Verify that a player can recognize the floor transition
+without reading a floor label.
+
+Test save/reload during traversal, existing saves, style
+switching, touch controls and keyboard movement.
+
+Run all applicable repository tests, builds, browser checks
+and performance comparisons.
+
+Fix discovered problems and repeat verification.
+
+7. DELIVERABLES
+
+- Working local playable build.
+- Updated approved design decisions and logbook.
+- Before-and-after screenshots.
+- Staircase demonstration video.
+- Performance comparison.
+- Test results and remaining limitations.
+- Instructions for launching the updated preview.
+
+Keep reference artwork and recordings private.
+
+Do not merge, deploy, change authentication, expand into
+multiplayer or introduce unrelated features.
+
+Work autonomously until the implementation and verification
+are complete. Report genuine blockers and distinguish measured
+results from estimates.

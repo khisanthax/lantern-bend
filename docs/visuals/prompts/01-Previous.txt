@@ -1,0 +1,17 @@
+Implement the approved Lantern Bend visual and staircase changes in khisanthax/lantern-bend, Milestone A. Work through implementation, testing and fixes autonomously. Read the attached Lantern-Bend-Visuals.zip and inspect its images and video first.
+
+Read AGENTS.md, the roadmap, decisions, logbook and playtest notes. Use the latest playable preview on a dedicated branch. At review, draft PR #4 held the game and main held only setup. Preserve existing work, including any pending login changes. Record these four approved decisions.
+
+1. Darker Storybook graphics
+Match 01-Wide-Street.png outdoors and 02-Night-Stairs.png indoors. Use inked edges, textured surfaces, cool mist, worn surroundings and warm pools of light. Even daylight should feel uneasy. At night keep players, zombies, exits and interactions easy to see. Keep it family-friendly, without gore or jump scares. Use Storybook for new players and respect saved style choices. Keep Blocky available. Build live scenes with original assets. Use the reviewed concepts for art direction. Keep source packages and raw playtest material private.
+
+2. Wider camera
+Start normal play one zoom step wider, about 28% more visible width. Follow the player smoothly at the same isometric angle. Keep pinch, wheel, plus/minus, room and block views. Preserve the chosen gameplay zoom through interactions and floor changes. No accidental movement during zoom. Leave free panning out of this pass.
+
+3. Detailed trees
+Replace stacked cones and faceted clumps with distinct silhouettes, branching trunks, bark and layered autumn foliage. Keep clear paths and fade obstructing branches. Use simpler distant trees to protect iPad performance. Preserve chopping, regrowth and collision.
+
+4. Walk both ways
+Use 03-Stair-Cutaway.png and the climb video for continuity. Connect both landings with real, traversable steps. Let players walk on, stop, reverse and walk off. Route touch, keyboard and stair shortcuts through the same movement. Plant feet on treads. Follow elevation smoothly, revealing the next floor while the previous one recedes. Keep the player and carried bookcase visible. No teleport, cutscene, camera snap or floor swap disguised by a fade.
+
+Deliver a tested local build, before/after day and night screenshots, and an uncut recording of walking up and carrying the bookcase down. Verify both styles, hidden floor labels, mid-stair reversal, save/reload, live style changes and Night 3. Run repository, build, controls and browser checks. Report measured performance against the 30 FPS iPad target, distinguishing emulation from hardware. Update the logbook and give local launch instructions. No merge, deployment or unrelated changes.

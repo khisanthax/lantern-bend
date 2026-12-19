@@ -1,5 +1,7 @@
 # Lantern Bend
 
+**Reference branch** · [Open the visual handoff and combined Codex prompt](docs/visuals/README.md). This branch carries reviewed artwork and instructions. For playable code, see [the Milestone A preview](https://github.com/khisanthax/lantern-bend/pull/4) or its latest successor.
+
 A family-friendly cooperative survival game about making a home and defending a neighborhood. Hang moon lights, gather supplies in the woods and turn an upstairs bookcase into a kitchen barricade before dusk.
 
 **Current milestone** · Infrastructure and design handoff. This checkout contains no playable build. The next milestone is the private, local [family preview](ROADMAP.md).
