@@ -329,3 +329,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Chrome at 1366 × 768 completed Night 3 in 180.7 s, switched styles, reloaded mid-wave, reached Day 4, verified one reward and unchanged personal state. Storybook 119.8 FPS and Blocky 120 FPS with 8.4 ms p95 and zero sampled stalls above 100 ms. Local disposable worlds. No new defect or live login.
 - Reconstructed 145 source-line checks from the recovered ten-phase request, separately from the historical audit count. The first private export hit a Windows command length limit. Writing bounded chunks succeeded. Resolved four governance conflicts in an isolated working index against #8, identical to its snapshot before adding later features. No game integration into main yet.
 - Full release approval remains open. Development 72213006, rollback a80d0cd2. No deployment. Next, verify dependency separation and replay a fresh checkout.
+
+## 2026-12-19 12:44:56 -05:00 · Separate the historical streaming control from the deployed comparison
+
+- A diagnostic comparing two streaming builds incorrectly retained a zero-request assertion from the pre-stream control. The released version loaded 26 tiles where the historical control expects zero. Its short walk measured 120 FPS, p95 8 ms. Corrected the setup by serving the historical pre-stream game separately and repeating the original checks with only loopback ports adjusted. Current-release comparisons stay separate.
+- Synthetic practice only. No real login, save or Worker changes. Development 72213006 and rollback a80d0cd2 unchanged. Full candidate approval pending. Next, check memory, retries and candidate package isolation.
