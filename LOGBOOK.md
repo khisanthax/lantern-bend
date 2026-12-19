@@ -25,3 +25,9 @@ Append entries in chronological order. Record observed outcomes separately from 
 - Resolved the initial CLI limitation with a separate configuration directory and a project-only Wrangler profile. The first login lacked the native Windows keyring dependency. Installed the pinned dependency in the isolated directory, repeated the same account selection and confirmed the stored login works. Verified the previous default login retained its original scope.
 - Added a rejection test for credentials spanning multiple accounts. All 12 checks passed with `node --test`. Ran `node infrastructure/check.mjs profile development` and `node infrastructure/check.mjs profile production` against the live account. Both verified one accessible account, the namespace and the expected D1 name and identifier. The Worker list was empty.
 - The foundation is ready for milestone A. No active setup blocker remains. Next work is the private local preview. Hosted identity, server secrets, room bindings, migrations, backup recovery testing and release approval remain future work. Reverting the verification helper has no cloud or save effect. Keep infrastructure in place.
+
+## 2026-12-19 11:31:59 -05:00 · Require traceable QA, independent approval and evidence for completion
+
+- Added 16 policy sections, five templates and three read-only checks. Reconciled setup-era guidance with current interface, reporting and release safeguards. Main baseline 12/12 in 181 ms. Candidate node --test passed 15/15 in 199 ms including missing evidence and prechecked release gate cases. No failures or skips.
+- Governance only. No runtime measurement, login or save change or live check. Cloudflare development last recorded 72213006 with a80d0cd2 fallback. No deployment. No known test defect.
+- Items 1–26 implemented. Next, obtain independent review, correct findings and confirm remote inheritance. Default branch adoption awaits authorized merge.

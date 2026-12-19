@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-19 · Development and QA
+
+Added mandatory evidence, independent review, correction and release checks with five reusable templates. No game or data changes.
+
 ### 2026-12-18 · Project setup
 
 - Established the development record, ownership rules and milestone checks.

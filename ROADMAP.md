@@ -1,5 +1,7 @@
 # Roadmap
 
+All milestones follow the [development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md). Earlier status entries are historical evidence. Verify outstanding criteria separately before claiming completion.
+
 The owner controls sequencing and scope. The targets below describe acceptance criteria. Only the foundation is in scope for this setup.
 
 | Stage | Status | Exit check |
