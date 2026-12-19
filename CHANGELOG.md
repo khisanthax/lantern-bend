@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-12-18 · Illustrated Milestone A preview
+
+- New profiles start in Storybook. Timber, patterned plaster, cloth, glass, warm light and cool shadows distinguish the elevated house from the misty street. Existing style choices still work.
+- Normal play opens 28% wider. The selected distance returns after temporary views. Near trees have branching trunks, turned roots and layered autumn foliage in both styles.
+- Walk onto a full-height staircase. Stop, reverse, change looks or reload with a bookcase in hand. Arrival at either end is part of normal movement. Clocks and attacks continue.
+- [Development deployment and rollback](docs/playtesting/illustrated-stairs.md). The same QR code opens the updated game. Sign-in, browser save keys and production remain unchanged.
+
 ### 2026-12-18 · Milestone A Google player access
 
 - Added player sign-up by verified Google identity to the development site in players mode. Existing grants keep the same checks. New players cannot claim unassigned family worlds through the old browser import prompt.

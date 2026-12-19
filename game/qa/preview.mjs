@@ -6,6 +6,7 @@ fs.mkdirSync(".work", { recursive: true })
 const engine = process.argv[2] || "chromium",
   phone = process.argv.includes("phone")
 const browser = await (engine === "webkit" ? webkit : chromium).launch({
+  channel: engine === "chromium" && process.argv.includes("chrome") ? "chrome" : undefined,
   args: engine === "webkit" ? [] : ["--enable-unsafe-swiftshader"],
 })
 try {
@@ -82,8 +83,8 @@ try {
       })
     assert.equal(await pick(), "shelf")
     await tap("swap")
-    await check(() => lb.view.style === "Storybook")
-    await snap("storybook")
+    await check(() => lb.view.style === "Blocky")
+    await snap("blocky")
     assert.equal(await pick(), "shelf")
     await tap("swap")
     for (const [key, id] of [
@@ -102,7 +103,7 @@ try {
     await tap("shelf")
     await flush()
     assert.equal((await state()).carry, "shelf")
-    for (const style of ["Storybook", "Blocky"]) {
+    for (const style of ["Blocky", "Storybook"]) {
       await tap("swap")
       await p.waitForFunction((style) => lb.view.style === style && lb.view.carry?.visible, style)
       assert.equal((await state()).carry, "shelf")
@@ -170,7 +171,7 @@ try {
     })
     assert.equal(unchanged, true, "the live style switch must leave every field intact")
     console.log("Live mid-wave style swap left the entire game state unchanged")
-    await snap("defense-storybook")
+    await snap("defense-blocky")
     const before = await state()
     assert(before.wave > 0)
     await p.evaluate(() => lb.save())

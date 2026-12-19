@@ -8,6 +8,8 @@ import {
   initial,
   spawn,
   landing,
+  flight,
+  rise,
   label,
   point,
   floor,
@@ -36,6 +38,7 @@ const cupboard = () => ({ sugar: 2, berry: 3, raw_water: 2 })
 export const player = point.extend({
   id: z.string(),
   f: floor,
+  stair: z.object({ progress: z.number().min(0).max(1), direction: z.int().min(-1).max(1) }).optional(),
   look,
   hp: count.max(100),
   energy: z.number(),
@@ -108,6 +111,7 @@ export const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("make"), id: z.string() }),
   z.object({ type: z.literal("transfer"), key: z.string(), take: z.boolean() }),
   z.object({ type: z.literal("furnish"), id: z.enum(["chair", "table"]) }),
+  z.object({ type: z.literal("climb"), direction: z.int().min(-1).max(1) }),
   z.object({ type: z.literal("walk"), to: point }),
   z.object({ type: z.literal("use"), id: z.string() }),
   z.object({ type: z.literal("carry"), id: z.string() }),
@@ -235,7 +239,10 @@ export function validate(data: unknown, slot: Slot) {
   if (s.p.seat && get(s, s.p.seat).kind !== "seat") throw Error("Invalid seat")
   s.p.bag.berry ??= 0
   s.p.bag.raw_water ??= 0
-  if (!s.p.f && s.p.x === 1.5 && s.p.z === 0) Object.assign(s.p, landing[0])
+  if (s.p.stair) {
+    if (s.p.seat || s.paused || dist(s.p, flight(s.p.stair.progress)) > 0.001)
+      throw Error("Invalid stair position")
+  } else if (!s.p.f && s.p.x === 1.5 && s.p.z === 0) Object.assign(s.p, landing[0])
   return s
 }
 export const deployed = (s: State) =>
@@ -269,7 +276,18 @@ export class Game {
       p = s.p
     if (s.paused) return this.note("Finish your makeover to walk")
     if (p.seat) this.stand()
-    const path = route(p.f, p, to, obstacles(s, p.f), radius)
+    const stairs = get(s, id)?.kind === "stairs"
+    const boxes = obstacles(s, p.f)
+    const gate = landing[p.f]
+    const path = stairs ? route(p.f, p, gate, boxes, 0.26) : route(p.f, p, to, boxes, radius)
+    if (stairs && path) {
+      if (!this.openStairs() || !clear(path.at(-1) ?? p, gate, boxes, 0.4)) {
+        p.path = []
+        p.intent = ""
+        return this.note("Clear both stair landings first")
+      }
+      if (dist(path.at(-1) ?? p, gate) > 0.001) path.push({ ...gate })
+    }
     if (!path) {
       p.path = []
       p.intent = ""
@@ -278,6 +296,46 @@ export class Game {
     p.path = path
     p.intent = id
     if (!path.length && id) this.arrive()
+  }
+  private openStairs() {
+    return valid(0, landing[0], obstacles(this.s, 0)) && valid(1, landing[1], obstacles(this.s, 1))
+  }
+  // Keep the owning floor until the player steps off. The single progress value
+  // is measured up the flight, independent of camera, speed, or facing.
+  private driveStairs(direction: number) {
+    const p = this.s.p
+    if (!p.stair) return
+    p.stair.direction = direction
+    p.path = direction ? [{ ...landing[direction > 0 ? 1 : 0] }] : []
+    if (direction) p.angle = direction > 0 ? Math.PI : 0
+    this.changed = true
+  }
+  private stepStairs(input: Input, speed: number) {
+    const s = this.s,
+      p = s.p,
+      stair = p.stair!
+    const manual = input.x !== 0 || input.z !== 0
+    if (manual && stair.direction) this.driveStairs(0)
+    const direction = manual ? -Math.sign(input.z) : stair.direction
+    if (!direction) return
+    p.angle = direction > 0 ? Math.PI : 0
+    stair.progress = Math.max(
+      0,
+      Math.min(1, stair.progress + (direction * speed) / Math.hypot(dist(landing[0], landing[1]), rise)),
+    )
+    Object.assign(p, flight(stair.progress))
+    if (stair.progress > 0 && stair.progress < 1) return
+    p.f = stair.progress === 1 ? 1 : 0
+    delete p.stair
+    p.path = []
+    this.changed = true
+    this.note(
+      p.f
+        ? "Upstairs · Tap your bed to sleep"
+        : s.carry === "shelf"
+          ? "Kitchen · Tap Barricade to fit your shelf"
+          : "Downstairs · Kitchen to the left",
+    )
   }
   stand() {
     const p = this.s.p
@@ -295,15 +353,11 @@ export class Game {
     if (!i || i.f !== p.f || dist(p, i) > range(i) + 0.15 || s.carry === id) return
     this.changed = true
     if (i.kind === "stairs") {
-      p.f = p.f ? 0 : 1
-      Object.assign(p, landing[p.f])
-      this.note(
-        p.f
-          ? "Upstairs · Tap your bed to sleep"
-          : s.carry === "shelf"
-            ? "Kitchen · Tap Barricade to fit your shelf"
-            : "Downstairs · Kitchen to the left",
-      )
+      // An older save can still contain an approach to the old interaction radius.
+      if (dist(p, landing[p.f]) > 0.001) return this.go(i, i.id)
+      if (!this.openStairs()) return this.note("Clear both stair landings first")
+      p.stair = { progress: p.f, direction: 0 }
+      this.driveStairs(p.f ? -1 : 1)
     } else if (i.kind === "seat") {
       if (i.owner) return this.note("This seat is taken")
       p.seat = id
@@ -376,6 +430,14 @@ export class Game {
       return this.note("Time paused · Finish your makeover first")
     s.seq++
     this.changed = true
+    if (p.stair) {
+      if (a.type === "climb") return this.driveStairs(a.direction)
+      if (a.type === "walk") return this.driveStairs(Math.sign(p.z - a.to.z))
+      if (a.type === "use" && get(s, a.id)?.kind === "stairs")
+        return this.driveStairs(a.id === "stairs-down" ? 1 : -1)
+      if (a.type === "cancel" || a.type === "stand") return this.driveStairs(0)
+      return this.note("Step off the stairs first")
+    }
     switch (a.type) {
       case "pause":
         if (!home(p) || s.wave || s.units.some((u) => dist(u, p) < 10))
@@ -750,16 +812,32 @@ export class Game {
       } else if (p.tired) p.tired--
       else p.energy = Math.min(100, p.energy + 0.6 * (p.food < 10 || p.water < 10 ? 0.75 : 1))
       const speed = (s.carry ? 1.8 : run ? 4.2 : 2.4) / T
-      if (n) {
+      if (p.stair) this.stepStairs(input, speed)
+      else if (n) {
         this.stand()
         p.path = []
         p.intent = ""
         p.angle = Math.atan2(input.x, input.z)
         const boxes = obstacles(s, p.f)
-        for (const axis of ["x", "z"] as const) {
-          const v = p[axis] + (input[axis] * speed) / n
-          if (valid(p.f, { ...p, [axis]: v }, boxes)) p[axis] = v
-        }
+        const gate = landing[p.f]
+        const entering =
+          input.z * (p.f ? 1 : -1) > 0 &&
+          Math.abs(input.z) >= Math.abs(input.x) &&
+          Math.abs(p.x - gate.x) < 0.41 &&
+          Math.abs(p.z - gate.z) < 0.43 &&
+          this.openStairs() &&
+          clear(p, gate, boxes, 0.4)
+        if (entering) {
+          follow(p, [gate], speed)
+          if (dist(p, gate) < 0.001) {
+            p.stair = { progress: p.f, direction: 0 }
+            this.changed = true
+          }
+        } else
+          for (const axis of ["x", "z"] as const) {
+            const v = p[axis] + (input[axis] * speed) / n
+            if (valid(p.f, { ...p, [axis]: v }, boxes)) p[axis] = v
+          }
       } else if (p.path.length) {
         const a = p.path[0]
         p.angle = Math.atan2(a.x - p.x, a.z - p.z)
@@ -832,7 +910,8 @@ export class Game {
         u.investigate = s.tick + 120
         u.noise = { ...s.noise }
       }
-      const sees = !p.f && !p.dead && dist(p, u) < 12 && clear(u, p, boxes, 0.1)
+      const sees =
+        (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < 12 && clear(u, p, boxes, 0.1)
       if (!sees && u.focus === "player") {
         u.noise = { ...u.noise, x: p.x, z: p.z }
         u.investigate = s.tick + 6 * T
@@ -881,6 +960,7 @@ export class Game {
         this.note("Ouch! −6 HP")
         if (!p.hp) {
           this.stand()
+          delete p.stair
           p.dead = 100
           p.path = []
           p.intent = ""

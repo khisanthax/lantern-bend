@@ -1,3 +1,6 @@
+import { crown } from "./canopy"
+import { painted, finish } from "./paint"
+import { rise, treads, run } from "./content"
 import * as THREE from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
 import { firstLook, colors, skins, hairColors, type Item, type Look } from "./content"
@@ -9,6 +12,32 @@ const box = new THREE.BoxGeometry(),
   cone = new THREE.CylinderGeometry(0.32, 0.5, 1, 12),
   twig = new THREE.ConeGeometry(0.5, 1, 8),
   bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.14)
+// A gathered cover. Sculpt the seat and ridges in the surface itself so the
+// pleats take light when the chair turns, without intersecting shells.
+function cushionCover() {
+  const g = new THREE.SphereGeometry(0.5, 52, 18),
+    p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      y = p.getY(i),
+      a = Math.atan2(x, z)
+    const radial = Math.hypot(x, z),
+      fold = Math.cos(a * 13 + 0.6 * Math.sin(11 * y))
+    const tuck = Math.max(0, fold) ** 5 * radial * 0.103
+    const d = 1.078 + Math.sin(5 * a) * 0.024 - tuck * 1.6
+    const top = Math.max(0, y) * 2
+    p.setXYZ(
+      i,
+      x * d,
+      y * 0.76 + 0.421 - top * (0.33 * Math.exp(-radial * radial * 17) + z * 0.54 + tuck),
+      z * d,
+    )
+  }
+  g.computeVertexNormals()
+  return g
+}
+const cover = cushionCover()
 const pattern = new THREE.Shape()
 for (let j = 0; j < 10; j++) {
   const a = (j * Math.PI) / 5,
@@ -16,9 +45,9 @@ for (let j = 0; j < 10; j++) {
   pattern[j ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r)
 }
 const starShape = new THREE.ExtrudeGeometry(pattern, { depth: 0.08, bevelEnabled: false })
-const flat = new THREE.MeshLambertMaterial({ vertexColors: true })
-const ink = new THREE.MeshToonMaterial({ vertexColors: true })
-const edge = new THREE.LineBasicMaterial({ color: 0x462036, transparent: true, opacity: 0.34 })
+const flat = painted(false),
+  ink = painted(true)
+const edge = new THREE.LineBasicMaterial({ color: 0x231622, transparent: true, opacity: 0.55 })
 export const oak = "#995136",
   dark = "#613329",
   maple = "#d48a49",
@@ -32,6 +61,7 @@ export class Art {
   private parts: {
     g: THREE.BufferGeometry
     color: string
+    surface: number
     x: number
     y: number
     z: number
@@ -42,6 +72,7 @@ export class Art {
     ry: number
     rz: number
   }[] = []
+  surface: number | null = null
   soft: boolean
   constructor(public style: Style) {
     this.soft = style === "Storybook"
@@ -59,10 +90,21 @@ export class Art {
     ry = 0,
     rz = 0,
   ) {
-    this.parts.push({ g, color: c, x, y, z, w, h, d, rx, ry, rz })
+    const surface =
+      this.surface ??
+      (["#ffcf64", "#fff4a0", "#ffed83", "#fff2a3"].includes(c)
+        ? finish.flame
+        : c === gold
+          ? finish.brass
+          : g === box || g === bevel
+            ? finish.timber
+            : finish.wash)
+    this.parts.push({ g, surface, color: c, x, y, z, w, h, d, rx, ry, rz })
     this.size += 3 * (g.index?.count ?? g.attributes.position.count)
   }
   private geometry() {
+    const marks = new Float32Array((this.size / 3) * 4),
+      uv = new Float32Array((this.size / 3) * 2)
     const positions = new Float32Array(this.size)
     const normals = new Float32Array(this.size)
     const colors = new Float32Array(this.size)
@@ -71,13 +113,28 @@ export class Art {
       q = new THREE.Quaternion(),
       euler = new THREE.Euler()
     let index = 0
-    for (const { g, color, x, y, z, w, h, d, rx, ry, rz } of this.parts) {
+    for (const { g, surface, color, x, y, z, w, h, d, rx, ry, rz } of this.parts) {
       const a = g.attributes.position,
         b = g.attributes.normal
       k.set(color)
       q.setFromEuler(euler.set(rx, ry, rz))
       for (let i = 0; i < (g.index?.count ?? a.count); i++) {
         const j = g.index ? g.index.getX(i) : i
+        const ax = Math.abs(b.getX(j)),
+          ay = Math.abs(b.getY(j))
+        const l = ax > 0.75 ? d : w,
+          v = ay > 0.75 ? d : h
+        const u0 = g.attributes.uv.getX(j),
+          v0 = g.attributes.uv.getY(j)
+        const turn = surface === finish.bark || (surface === finish.timber && v > l)
+        const n = index / 3,
+          offset = n * 4
+        uv[n * 2] = u0
+        uv[n * 2 + 1] = v0
+        marks[offset] = (turn ? v0 * v : u0 * l) + x + z
+        marks[offset + 1] = (turn ? u0 * l : v0 * v) + y + z
+        marks[offset + 2] = surface
+        marks[offset + 3] = g === box ? Math.min(1, Math.min(l, v) * 5) : 0
         p.set(a.getX(j) * w, a.getY(j) * h, a.getZ(j) * d).applyQuaternion(q)
         positions[index] = p.x + x
         positions[index + 1] = p.y + y
@@ -87,10 +144,22 @@ export class Art {
           .applyQuaternion(q)
           .toArray(normals, index)
         k.toArray(colors, index)
+        if (g === cover) {
+          const crease =
+            1 -
+            Math.pow(
+              Math.max(0, Math.cos(13 * Math.atan2(a.getX(j), a.getZ(j)) + 0.62 * Math.sin(a.getY(j) * 10))),
+              5,
+            ) *
+              0.64
+          for (let channel = 0; channel < 3; channel++) colors[index + channel] *= crease
+        }
         index += 3
       }
     }
     const out = new THREE.BufferGeometry()
+    out.setAttribute("uv", new THREE.BufferAttribute(uv, 2))
+    out.setAttribute("stroke", new THREE.BufferAttribute(marks, 4))
     out.setAttribute("position", new THREE.BufferAttribute(positions, 3))
     out.setAttribute("normal", new THREE.BufferAttribute(normals, 3))
     out.setAttribute("color", new THREE.BufferAttribute(colors, 3))
@@ -130,6 +199,29 @@ export class Art {
     this.add(this.soft ? ball : poly, c, x, y, z, w, h, d)
   plant(x: number, y: number, z: number) {
     this.add(cone, "#bb5633", x, y + 0.12, z, 0.33, 0.26, 0.33, Math.PI)
+    if (this.soft) {
+      this.disc("#61372b", x, y + 0.25, z, 0.385, 0.09)
+      for (let n = 0; n < 15; n++) {
+        const angle = 2.4 * n,
+          dx = Math.sin(angle),
+          dz = Math.cos(angle),
+          r = 0.18 - 0.008 * n
+        this.add(
+          ball,
+          ["#4a5732", "#839042", "#b3a846"][n % 3],
+          x + dx * r,
+          y + 0.34 + 0.017 * n,
+          z + dz * r,
+          0.133,
+          0.054,
+          0.391,
+          0.51 - n * 0.12,
+          angle,
+          dx * 0.31,
+        )
+      }
+      return
+    }
     for (let n = 0; n < 6; n++)
       this.leaf(
         n % 2 ? "#91bd5b" : "#478554",
@@ -145,11 +237,60 @@ export class Art {
     this.disc(dark, x, y + 0.04, z, 0.37, 0.08)
     this.disc(maple, x, y + 0.32, z, 0.075, 0.59)
     this.add(cone, "#ffcf64", x, y + 0.64, z, 0.54, 0.42, 0.54)
+    if (this.soft) {
+      for (let j = 0; j < 14; j++) {
+        const a = (Math.PI * j) / 7
+        this.box(
+          "#c47b34",
+          x + Math.sin(a) * 0.224,
+          y + 0.638,
+          z + Math.cos(a) * 0.224,
+          0.016,
+          0.423,
+          0.017,
+          -0.208,
+          a,
+        )
+      }
+      this.disc("#714032", x, y + 0.848, z, 0.349, 0.042)
+    }
     this.disc(cream, x, y + 0.45, z, 0.55, 0.046)
     this.orb("#fff4a0", x, y + 0.8, z, 0.22)
   }
   window(x: number, z: number, broken = false, crack = false) {
     const b = this.box
+    if (this.soft) {
+      if (z !== 0) b("#352724", x, 1.62, z - 0.05, 2.16, 2, 0.13)
+      if (!broken) {
+        this.surface = finish.glass
+        b("#537489", x, 1.62, z + 0.034, 1.93, 1.81, 0.07)
+        this.surface = null
+      }
+      for (const sign of [-1, 1]) {
+        b("#653c2d", x + sign, 1.62, z + 0.12, 0.15, 2.02, 0.22)
+        b("#ad8159", x + sign * 0.92, 1.62, z + 0.16, 0.052, 1.89, 0.137)
+        b(oak, x, 1.62 + sign * 0.94, z + 0.13, 2.15, 0.14, 0.25)
+        b("#936547", x + sign * 0.31, 1.62, z + 0.116, 0.046, 1.77, 0.068)
+      }
+      b("#d2b184", x, 1.62, z + 0.11, 1.88, 0.049, 0.069)
+      b("#b17d52", x, 0.712, z + 0.185, 2.24, 0.122, 0.44)
+      b(dark, x, 2.65, z + 0.135, 2.27, 0.086, 0.32)
+      if (crack || broken)
+        for (let j = 0; j < 6; j++)
+          b(
+            "#312928",
+            x + 0.26 * Math.sin(j),
+            1.51 + 0.26 * Math.cos(j),
+            z + 0.156,
+            0.026,
+            0.59,
+            0.027,
+            0,
+            0,
+            -j,
+          )
+      return
+    }
     if (z === 0 && !broken) b("#8dc1d1", x, 1.65, z, 1.77, 1.65, 0.044)
     if (z !== 0) b(dark, x, 1.63, z, 1.98, 1.84, 0.15)
     if (z !== 0)
@@ -192,7 +333,7 @@ export class Art {
     const m = new THREE.Mesh(g, this.soft ? ink : flat)
     m.castShadow = true
     m.receiveShadow = true
-    if (this.soft && outline && this.size < 55000)
+    if (this.soft && outline && this.size < 55000 && !this.parts.some((p) => p.g === cover))
       m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 38), edge))
     return m
   }
@@ -202,19 +343,23 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
     b = a.round,
     head = a.soft ? a.orb : b
   const joints: THREE.Mesh[] = []
-  const skin = monster ? "#9bc77a" : skins[l.skin],
+  const skin = monster ? "#93a181" : skins[l.skin],
     hair = monster ? "#3f514e" : hairColors[l.dye],
-    shirt = monster ? "#8270a6" : colors[l.shirt],
+    shirt = monster ? "#705557" : colors[l.shirt],
     pants = monster ? "#425970" : colors[l.pants],
     shoe = colors[l.feet]
   for (const s of [-1, 1]) {
     const leg = new Art(style),
       arm = new Art(style)
-    leg.round(pants, 0, -0.138, sit ? 0.23 : 0, 0.24, 0.43, 0.25, sit ? -1.4 : 0)
-    leg.round(l.bottom === 1 ? skin : pants, 0, -0.248, sit ? 0.41 : 0, 0.22, 0.23, 0.23)
-    leg.round(shoe, 0, -0.33, sit ? 0.5 : 0.045, 0.255, l.shoe === 1 ? 0.32 : 0.2, 0.36)
-    leg.round(l.shoe === 2 ? gold : cream, 0, -0.4, sit ? 0.51 : 0.055, 0.26, 0.065, 0.38)
-    const foot = leg.mesh(true)
+    const shin = new Art(style)
+    leg.round(pants, 0, -0.088, sit ? 0.23 : 0, 0.24, sit ? 0.43 : 0.265, 0.25, sit ? -1.4 : 0)
+    shin.round(l.bottom === 1 ? skin : pants, 0, -0.052, sit ? 0.41 : 0, 0.22, 0.219, 0.23)
+    shin.round(shoe, 0, -0.136, sit ? 0.5 : 0.045, 0.255, l.shoe === 1 ? 0.32 : 0.2, 0.36)
+    shin.round(l.shoe === 2 ? gold : cream, 0, -0.205, sit ? 0.51 : 0.055, 0.26, 0.065, 0.38)
+    const foot = leg.mesh(true),
+      knee = shin.mesh(true)
+    knee.position.y = -0.2
+    foot.add(knee)
     foot.position.set(s * 0.139, 0.458, 0)
     joints.push(foot)
     arm.round(shirt, 0, -0.19, monster ? 0.24 : 0, 0.183, 0.445, 0.26, monster ? -1.25 : -0.15, 0, s * 0.14)
@@ -232,8 +377,25 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
   head(skin, 0, 1.292, 0, 0.71, 0.662, 0.606)
   for (const sign of [-1, 1]) {
     a.orb(skin, sign * 0.35, 1.27, 0, 0.125, 0.161, 0.11)
-    a.orb("#382133", sign * 0.133, 1.307, 0.3, 0.076, monster ? 0.118 : 0.1, 0.053)
-    a.orb(cream, sign * 0.133 - 0.012, 1.33, 0.326, 0.021)
+    if (a.soft) {
+      b(hair, sign * 0.139, 1.403, 0.28, 0.115, 0.031, 0.036, 0, 0, sign * 0.18)
+      a.orb(monster ? "#444339" : cream, sign * 0.133, 1.31, 0.282, 0.148, 0.143, 0.083)
+      a.orb(skin, 0, 1.24, 0.311, 0.076, 0.075, 0.063)
+      for (let j = 0; j < 3; j++)
+        a.orb("#9b5342", sign * (0.184 + j * 0.024), 1.225 + 0.023 * (j % 2), 0.309, 0.016)
+      for (let j = 0; j < 3; j++)
+        b("#653536", sign * 0.223, 0.56 + 0.13 * j, 0.17, 0.064, 0.018, 0.017, 0, 0, sign * -0.37)
+    }
+    a.orb(
+      monster && a.soft ? "#faeab6" : "#2b1620",
+      sign * 0.133,
+      1.307,
+      0.307,
+      0.091,
+      monster ? 0.118 : 0.111,
+      0.065,
+    )
+    a.orb(cream, sign * 0.133 - 0.012, 1.33, 0.341, 0.028)
     a.orb(monster ? "#689a60" : "#e18068", sign * 0.212, 1.222, 0.297, 0.09, 0.044, 0.023)
     b("#48232b", sign * 0.037, 1.196, 0.309, 0.087, 0.026, 0.018, 0, 0, sign * 0.32)
   }
@@ -272,7 +434,15 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
     }
   }
   if (monster) {
-    a.orb("#e18b35", 0, 1.668, 0, 0.83, 0.28, 0.73)
+    if (a.soft) {
+      for (const j of [-1, 1]) {
+        b("#4d3934", j * 0.14, 0.78, 0.193, 0.165, 0.27, 0.035, 0, 0, 0.1 * j)
+        b("#94816b", j * 0.14, 0.78, 0.215, 0.138, 0.216, 0.026, 0, 0, 0.1 * j)
+        a.orb("#f6dc87", j * 0.173, 1.293, 0.307, 0.063)
+        b("#ddd09b", j * 0.047, 1.169, 0.321, 0.044, 0.061, 0.016)
+      }
+    }
+    a.orb("#884225", 0, 1.668, 0, 0.83, 0.28, 0.73)
     b("#679452", 0, 1.88, 0, 0.105, 0.2, 0.11)
   }
   const body = a.mesh(true)
@@ -309,10 +479,37 @@ export function gait(
   const limbs = body.userData.joints as THREE.Mesh[]
   if (!limbs) return
   const cycle = walking && !sit ? 0.53 * Math.sin(t * (monster ? 0.008 : 0.013)) : 0
+  for (const j of [0, 2]) {
+    limbs[j].scale.y = 1
+    limbs[j].children.at(-1)!.rotation.x = 0
+  }
   limbs[0].rotation.x = cycle
   limbs[2].rotation.x = -cycle
   limbs[1].rotation.x = sit ? -0.42 : monster ? -0.12 * Math.sin(t * 0.006) : -cycle * 0.76
   limbs[3].rotation.x = sit ? -0.42 : monster ? -0.12 * Math.sin(t * 0.006) : cycle * 0.76 - swing * 1.38
+}
+// Alternate a planted sole with one swinging to the next tread. Solve in the
+// sagittal plane so stopping, turning or restoring a save needs no animation clock.
+export function climbPose(body: THREE.Mesh, phase: number, facing: number, held: boolean) {
+  const limbs = body.userData.joints as THREE.Mesh[]
+  for (const j of [0, 1]) {
+    const index = Math.floor(phase),
+      u = phase - index,
+      planted = index % 2 === j
+    const center = index + 0.5
+    const foot = THREE.MathUtils.clamp(center + (planted ? 0 : 2 * u - 1), 0, treads)
+    const lift = planted ? 0 : 0.116 * Math.sin(u * Math.PI)
+    const ahead = ((foot - phase) * facing * run) / treads
+    const drop = 0.411 - ((foot - phase) * rise) / treads - lift
+    const leg = limbs[j * 2],
+      knee = leg.children.at(-1)!
+    const length = Math.hypot(drop, ahead)
+    const bend = Math.acos(Math.min(1, length / 0.49))
+    leg.rotation.x = -Math.atan2(ahead, drop) - bend
+    leg.scale.y = Math.max(1, length / 0.42)
+    knee.rotation.x = 2 * bend
+    limbs[j * 2 + 1].rotation.x = held ? -1.23 : Math.cos(phase * Math.PI + j * Math.PI) * 0.49 * facing
+  }
 }
 export function tool(style: Style, axe: boolean) {
   const a = new Art(style)
@@ -332,7 +529,7 @@ function treeSize(i: Item, day: number) {
 }
 function treeColor(id: string) {
   const n = id.split("").reduce((v, c) => v + c.charCodeAt(0), 0)
-  return ["#e08b37", "#aa4b35", "#e7b43c", "#367969", "#699649", "#ce6738"][n % 6]
+  return id === "pine" ? 5 : n % 6
 }
 
 // Only these scenery variants are interchangeable. Keep private mesh transforms
@@ -396,10 +593,21 @@ export function model(i: Item, style: Style, day: number) {
       r(w, 0, 0.735, -1.09, 1.73, 1.055, 0.135)
       r(maple, 0, 1.25, -1.09, 1.85, 0.127, 0.185)
       r("#fff3d2", 0, 0.796, -0.726, 1.15, 0.245, 0.55)
-      r("#5662a1", 0, 0.72, 0.281, 1.596, 0.27, 1.66)
+      a.surface = finish.weave
+      a.surface = 16
+      r("#394978", 0, 0.72, 0.281, 1.596, 0.27, 1.66)
+      a.surface = finish.weave
       r("#9da6d9", 0, 0.838, -0.452, 1.63, 0.12, 0.24)
       for (let k = -1; k <= 1; k++)
         for (let j = 0; j < 3; j++) a.star(cream, k * 0.48, 0.87, j * 0.48 - 0.14, 0.22, -Math.PI / 2)
+      a.surface = null
+      if (soft)
+        for (const t of [-1, 1]) {
+          b(dark, t * 0.785, 0.53, 1.09, 0.117, 0.936, 0.119)
+          a.orb("#eab968", t * 0.785, 1.03, 1.09, 0.162)
+          for (let j = 0; j < 6; j++)
+            b("#253257", t * 0.795, 0.73, 0.992 - j * 0.254, 0.026, 0.196, 0.022, 0.26)
+        }
       for (const t of [-1, 1]) a.orb(gold, t * 0.771, 1.353, -1.09, 0.16)
       // A tiny fox keeping watch from the pillow.
       if (i.id === "bed") {
@@ -421,8 +629,8 @@ export function model(i: Item, style: Style, day: number) {
         wid = i.w,
         d = i.d
       if (soft) {
-        a.orb(w, 0, h, 0, wid, 0.72, d)
-        a.star(gold, 0, h + 0.17, d / 2, 0.32)
+        b("#4c3128", 0, h + 0.118, 0, wid + 0.17, 0.058, d + 0.164)
+        b("#b27547", 0, h + 0.166, 0, wid + 0.21, 0.052, d + 0.18)
       }
       b(dark, 0, h / 2, -d * 0.4, wid, h, 0.1)
       for (const t of [-1, 1]) {
@@ -518,6 +726,12 @@ export function model(i: Item, style: Style, day: number) {
       break
     case "seat": {
       const c = ["#ac76c5", "#edaf43", "#548fc9", "#d85f59"][Number(i.id.at(-1))] || teal
+      a.surface = finish.weave
+      if (soft) {
+        a.add(cover, c, 0, 0, 0, 1, 1, 1)
+        a.orb("#583331", 0, 0.479, 0, 0.069, 0.035, 0.069)
+        break
+      }
       const cushion = soft ? a.orb : a.round
       cushion(c, 0, 0.278, 0, 1.075, 0.558, 1.04)
       cushion(c, 0, 0.52, -0.303, 1, 0.74, 0.56)
@@ -529,6 +743,7 @@ export function model(i: Item, style: Style, day: number) {
       break
     }
     case "rug":
+      a.surface = 17
       for (const [j, c] of [
         "#773943",
         "#e1a557",
@@ -560,13 +775,26 @@ export function model(i: Item, style: Style, day: number) {
         } else a.star(cream, j * 0.395, y - 0.106, 0.072, 0.163)
       }
       break
-    case "stairs":
-      for (let j = 0; j < 9; j++) {
-        const y = i.f ? 1.18 - j * 0.12 : 0.078 + (8 - j) * 0.246
-        b(j % 2 ? oak : maple, 0, y / 2, j * 0.315 - 1.27, 1.55, y, 0.32)
-        b(cream, 0.71, y + 0.37, j * 0.315 - 1.27, 0.082, 0.76, 0.088)
+    case "stairs": {
+      // Both interaction IDs point to the same full-height flight.
+      const pitch = rise / treads,
+        depth = run / treads
+      for (let j = 0; j < treads; j++) {
+        const y = (j + 0.5) * pitch,
+          z = 2 - (j + 0.5) * depth
+        b(soft ? "#754128" : oak, 0, y / 2, z, 1.53, y, depth + 0.002)
+        b("#bd8050", 0, y, z + 0.01, 1.58, 0.064, depth + 0.044)
+        b("#e2aa66", 0, y + 0.02, z + 0.156, 1.57, 0.034, 0.027)
+        const end = j === 0 || j === treads - 1
+        b(dark, -0.736, y + 0.444, z, end ? 0.14 : 0.069, 0.9, end ? 0.14 : 0.069)
+        b("#ab7048", -0.736, y + 0.147, z, 0.098, 0.23, 0.097)
+        if (end) a.orb(gold, -0.736, y + 1.03, z, 0.203)
       }
+      const angle = Math.atan2(rise, run)
+      b("#70422e", -0.736, rise / 2 + 0.91, 0, 0.139, 0.11, Math.hypot(run, rise), angle)
+      b("#ce9454", -0.736, rise / 2 + 0.965, 0, 0.133, 0.044, Math.hypot(run, rise), angle)
       break
+    }
     case "window":
       a.window(0, 0, i.hp === 0, i.hp < 50)
       break
@@ -585,32 +813,8 @@ export function model(i: Item, style: Style, day: number) {
       a.disc(dark, 0, 0.163, 0, 0.73, 0.33)
       a.disc(maple, 0, 0.34, 0, 0.61, 0.018)
       if (!size) break
-      a.add(cone, w, 0, 1.29 * size, 0, 0.67 * size, 2.58 * size, 0.67 * size)
-      const c = treeColor(i.id)
-      for (let j = 0; j < 3; j++) {
-        if (soft)
-          a.add(
-            twig,
-            c,
-            0,
-            (j * 0.94 + 2.65) * size,
-            0,
-            (3.9 - j * 0.61) * size,
-            2.92 * size,
-            (3.88 - j * 0.61) * size,
-          )
-        else
-          a.leaf(
-            c,
-            j === 0 ? -0.63 * size : j === 1 ? 0.72 * size : 0,
-            (2.68 + j * 0.711) * size,
-            0,
-            2.97 * size,
-            2.7 * size,
-            3.14 * size,
-          )
-      }
-      break
+      crown(a, treeColor(i.id), size)
+      return a.mesh()
     }
     case "board": {
       // A low board game between the cushions.

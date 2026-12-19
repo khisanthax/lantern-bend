@@ -126,7 +126,9 @@ async function controls() {
   const old = await exported()
   if (tablet) {
     await p.waitForTimeout(650)
-    await p.touchscreen.tap(310, 455)
+    // At span 13.056 this targets open boards at (-3.25, -4.5).
+    // The previous pixel now lands on the bedroom partition.
+    await p.touchscreen.tap(675, 455)
     await p.waitForTimeout(1700)
     console.log("Walk status", await p.locator("#toast").textContent())
   } else {

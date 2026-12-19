@@ -6,6 +6,14 @@ You can also use the [Windows launcher](../README.md). The launcher and website 
 
 The [player sign-in guide](../infrastructure/login/README.md#player-guide) describes Google sign-in and three private words for managed players. If the browser offers to copy earlier worlds, accept only for the intended player. Only one player can copy them. Sign out from **Menu → Player account** before handing over a shared device.
 
+## Illustrated development preview
+
+This branch starts new players in Storybook. A saved Blocky preference still wins. Try **+**, **−**, the wheel or a two-finger pinch. **Follow player** restores your playing distance after a floor or block view. Dressing up has its own close-up.
+
+Tap the stairs or choose a floor from the map. During the climb, choose **Up**, **Stop** or **Down**. You can also tap the screen above or below your character. With a keyboard, walk into the open end of the flight. Hold **W + D** to go up or **S + A** to go down. Release to stop. Turning around keeps your furniture in hand. Finish stepping off before placing anything. In practice, take the bookcase down and choose **Barricade** to fit it behind the kitchen window.
+
+This is a local review build. Use the [launch and rollback notes](../docs/playtesting/illustrated-stairs.md) to keep it separate from other versions.
+
 ## A first defense
 
 1. Tap **Try Night 3**. This starts or resumes a separate practice world. To repeat the first attack choose **Menu → Restart Night 3** and confirm. Your Day 1 world stays separate.
