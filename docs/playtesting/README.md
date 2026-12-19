@@ -18,3 +18,5 @@ See [the illustrated preview and stairs](illustrated-stairs.md) for the local su
 - Check keyboard, tablet landscape and phone touch layouts. Record frame rate and time to first outfit, decoration and defense. Distinguish measured times from design targets.
 
 For milestone B use separate signed-in clients and disposable accounts. Retest account controls and check concurrent final-seat joins, owner absence, one contested item, reconnects and durable recovery after restart. See the [full acceptance checks](../reference/handoff.md#acceptance-checks).
+
+The [crafting v2 player guide and acceptance matrix](crafting-v2.md) covers the expansion branch and its release checks.

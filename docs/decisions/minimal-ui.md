@@ -16,3 +16,7 @@ Run node game/qa/interface.mjs full and node game/qa/interface.mjs webkit full o
 "If there were only one place where this button, notification, instruction or action could appear, would this be the place where the player would most naturally understand it?"
 
 Use one primary location. Put costs, owned and missing quantities, locked reasons and immediate success or failure feedback beside the relevant action. Check child comprehension, illustrated cues, large targets, contrast and unobstructed gameplay on tablets, desktops and smaller screens. Avoid duplicate menus and conflicting prompts.
+
+### Equipment shortcuts
+
+Keep ten inventory links in one row on tablets and PCs. On narrow screens use two rows of five as approved to retain 48px targets. Use one station-local Upgrade button, never a second upgrade menu.

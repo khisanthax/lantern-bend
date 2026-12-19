@@ -44,3 +44,7 @@ Check badge readability and touch selection on physical Safari. Retain independe
 ## Consolidation review
 
 Preserve all Milestone A features and [private build inputs](docs/private-build.md). The Menu fix is a local candidate. Stable designation requires independent acceptance, fresh main verification and matching release evidence. No Milestone B work.
+
+### Crafting v2 expansion · review
+
+[Track C01–C20](docs/playtesting/crafting-v2.md). Verify the 185-action tree, six stations, inventory, world resources, roaming groups, scheduled defenses and no-loss recovery. Keep private activation gated on exact review, reproducibility and protected continuity checks. Milestone B remains deferred.
