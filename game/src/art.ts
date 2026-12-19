@@ -338,7 +338,7 @@ export class Art {
     return m
   }
 }
-export function avatar(style: Style, l: Look, sit = false, monster = false) {
+export function avatar(style: Style, l: Look, sit = false, monster = false,gear:Record<string,string>={}) {
   const a = new Art(style),
     b = a.round,
     head = a.soft ? a.orb : b
@@ -498,6 +498,18 @@ export function avatar(style: Style, l: Look, sit = false, monster = false) {
     }
     a.orb("#884225", 0, 1.668, 0, 0.83, 0.28, 0.73)
     b("#679452", 0, 1.88, 0, 0.105, 0.2, 0.11)
+  }
+  const metal="#92adbd"
+  if(gear.body)b(gear.body==="camouflage_coat"?"#688159":gear.body==="cloth_vest"?teal:metal,0,.85,0,.63,.46,.46)
+  if(gear.head)b(gear.head==="hat"?oak:metal,0,1.67,0,.88,.24,.79)
+  if(gear.neck)b("#d84444",0,1.1,0,.69,.14,.54)
+  if(gear.pack)b("#92552f",0,.88,-.28,.53,gear.pack==="large_pack"?.68:.45,.26)
+  if(gear.belt)b(dark,0,.68,0,.66,.12,.49)
+  if(gear.arms)b(gear.arms==="wood_shield"?oak:metal,-.49,.8,.25,.49,.64,.12)
+  for(const sign of [-1,1]){
+   if(gear.hands)b(metal,sign*.42,.61,.07,.22,.2,.22)
+   if(gear.legs)b(gear.legs==="cloth_pants"?teal:oak,sign*.16,.51,0,.29,.25,.32)
+   if(gear.feet&&!sit)b(gear.feet==="runner_boots"?gold:oak,sign*.16,.11,.08,.29,.17,.4)
   }
   const body = a.mesh(true)
   body.add(...joints)

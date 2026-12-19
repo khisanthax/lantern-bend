@@ -29,3 +29,11 @@ aside .plans{max-height:27dvh;overflow:auto}
  #hud .slot,#hud .travel{bottom:289px}
  #hud .bar button{padding:1px}
 }
+
+#deck #tools .pic svg.art{fill:none;fill-opacity:1;stroke:#382a26;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+@media(max-width:522px){
+ #hud .stats{top:6px;left:6px}
+ #hud .time{top:103px}
+ #hud .side{grid-template-columns:repeat(2,48px);top:145px}
+}
+@media(max-height:540px) and (min-width:620px){#deck #stick{bottom:16px}#hud .slot{bottom:126px}}

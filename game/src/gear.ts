@@ -17,7 +17,8 @@ export function deployable(id:string){
 export function active(s:State,k:string){return (kit(s).buffs[k]||0)>s.tick}
 export function protection(s:State){
  const worn=Object.values(kit(s).wear)
- return Math.min(5,Math.floor(worn.reduce((n,k)=>n+(/vest|shield|pants|hood|cap|guard_gloves/.test(k)?(recipeFor(k)?.level||1):0),0)/2)+(active(s,"guard")?2:0))
+ const points=worn.reduce((n,k)=>n+(/vest|shield|pants|hood|cap|guard_gloves/.test(k)?(k==="steel_shield"?4:k==="iron_shield"?3:k==="banded_shield"?2:recipeFor(k)?.level||1):0),0)
+ return Math.min(5,Math.ceil(points/1.6)+(active(s,"guard")?2:0))
 }
 export function useGear(s:State,id:string){
  const p=s.p,a=kit(s),r=recipeFor(id)
@@ -25,6 +26,7 @@ export function useGear(s:State,id:string){
  if(Object.hasOwn(packs,id))return changePack(s,id)
  if(weapon(id)){
  a.weapon=id
+ if(a.wear.belt)p.cool=Math.min(p.cool,5)
  p.held=id.endsWith("axe")?"axe":id==="bucket"?"cup":"bat"
  return r.name+" equipped"
  }

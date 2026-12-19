@@ -168,3 +168,17 @@ test("repair kits cannot close an occupied entrance",()=>{
  g.command({type:"gear",key:"repair_kit"})
  assert.equal(door.hp,100);assert.equal(s.p.bag.repair_kit,0)
 })
+
+test("refunded placement cannot be duplicated by decoration undo",()=>{
+ for(const slot of ["normal","practice"] as const){
+ const s=fresh(slot),g=new Game(s)
+ s.p.bag.forge=1
+ g.command({type:"furnish",id:"forge"})
+ g.command({type:"pause"})
+ g.command({type:"toggle",id:"lamp"})
+ const restored=new Game(readWorld(packWorld(s),slot))
+ for(const type of ["cancel","undo","cancel"] as const)restored.command({type})
+ assert.equal(restored.s.p.bag.forge,1)
+ assert.ok(!restored.s.items.some(i=>i.kind==="forge"))
+ }
+})

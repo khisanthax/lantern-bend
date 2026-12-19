@@ -28,7 +28,16 @@ try{
   const original=fresh(slot)
   original.p.gold=32
   await old.save(original)
-  const s=await now.load(slot)
+  let s=await now.load(slot)
+  const {prop}=await import("/src/content.ts")
+  const chair=prop("made_chair","armchair",1,-5,-1,1,1)
+  chair.owner=s.p.id;s.p.seat=chair.id;s.items.push(chair)
+  await now.save(s);await now.save(s)
+  for(const prev of [true,false]){
+   if((await old.load(slot,prev)).p.seat)throw Error("legacy seat")
+   if((await now.load(slot,prev)).p.seat!==chair.id)throw Error("chair lost")
+  }
+  new Game(s).stand()
   seedSites(s)
   Object.assign(s.p.bag,{forge:1,large_pack:1,iron_shield:1})
   Object.assign(kit(s),{pack:"large_pack",wear:{arms:"iron_shield"}})

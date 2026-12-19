@@ -33,6 +33,9 @@ export function snapshot(s:State,stamp:number){
 }
 type WorkshopCopy=ReturnType<typeof snapshot>
 function refundPlacement(copy:State){
+ const chair=copy.items.find(i=>i.id===copy.p.seat&&i.kind==="armchair")
+ if(chair){chair.owner="";copy.p.seat=""}
+ if(copy.undo?.items.some(i=>i.id.startsWith("made_")&&!i.on))copy.undo=null
  const i=copy.items.find(q=>q.id===copy.carry&&!q.on&&q.id.startsWith("made_"))
  if(!i)return
  const key=i.kind==="seat"?"chair":i.kind
@@ -48,13 +51,19 @@ export function packWorld(s: State) {
   refundPlacement(lane)
   const placed=townV1.items.find(q=>q.id===townV1.carry&&!q.on&&q.id.startsWith("made_"))
   refundPlacement(townV1)
-  return {...lane,townV1,placing:placed, pending:s.work?.job?{order:s.order,craft:s.craft}:undefined}
+  return {...lane,townV1,seated:townV1.p.seat!==s.p.seat?s.p.seat:undefined,edit:s.undo&&!townV1.undo?s.undo:undefined,placing:placed, pending:s.work?.job?{order:s.order,craft:s.craft}:undefined}
 }
 export function readWorld(data: unknown, slot: Slot, continuity?: unknown, primary?:WorkshopCopy,alternate?:WorkshopCopy) {
-  const raw=data as {townV1?:State,placing?:State["items"][number],pending?:{order:string,craft:number}}
+  const raw=data as {townV1?:State,seated?:string,edit?:State["undo"],placing?:State["items"][number],pending?:{order:string,craft:number}}
   if(raw?.townV1!==undefined){
     const copy=structuredClone(raw.townV1)
     const side=[primary,alternate].find(x=>x&&x.stamp===copy.p.xp.workshop_stamp)
+    if(raw.seated){
+     const chair=copy.items.find(i=>i.id===raw.seated&&i.kind==="armchair")
+     if(!chair||chair.owner||copy.p.seat)throw Error("Invalid chair projection")
+     chair.owner=copy.p.id;copy.p.seat=chair.id
+    }
+    if(raw.edit)copy.undo=raw.edit
     if(raw.placing){
      const i=raw.placing,k=i.kind==="seat"?"chair":i.kind
      if(!i.id.startsWith("made_")||i.on||!copy.p.bag[k]||copy.carry)throw Error("Invalid pending placement")

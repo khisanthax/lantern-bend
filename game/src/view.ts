@@ -382,12 +382,12 @@ export class View {
     this.sun.castShadow =
       !this.house.visible && !this.software && (this.mode === 3 || (this.mode === 0 && !this.economical))
     const look = this.preview || p.look,
-      key = JSON.stringify(look) + !!seat
+      key = JSON.stringify(look) + !!seat+(this.preview?"":JSON.stringify([s.work?.wear,s.work?.pack]))
     if (key !== this.key) {
       this.key = key
       dispose(this.hero)
       this.actionTool = null
-      this.hero = avatar(this.style, look, !!seat)
+      this.hero = avatar(this.style, look, !!seat,false,this.preview?{}:{...s.work?.wear,pack:s.work?.pack||""})
       this.hero.userData.id = "hero"
       this.scene.add(this.hero)
     }

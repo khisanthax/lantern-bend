@@ -592,9 +592,9 @@ function renderPanel() {
       s.items
         .filter(
           (i) =>
-            ["seat", "lamp", "rug", "bookcase", "chest", "desk", "table", "sofa", "board", "coffee"].includes(
+            (deployable(i.kind)||["seat", "lamp", "rug", "bookcase", "chest", "desk", "table", "sofa", "board", "coffee"].includes(
               i.kind,
-            ) &&
+            )) &&
             i.f === p.f &&
             i.on,
         )
@@ -603,7 +603,7 @@ function renderPanel() {
             ? ["Plum beanbag", "Honey beanbag", "Blue beanbag", "Rose beanbag"][Number(i.id.at(-1))]
             : i.kind === "seat"
               ? "Cushion"
-              : label[i.kind]
+              : label[i.kind]||friendly(i.kind)
           return row(
             picture(i.kind, ico(i.kind === "lamp" ? "Lamp" : i.kind === "chest" ? "Package" : "Armchair")) +
               title,
@@ -613,7 +613,7 @@ function renderPanel() {
         .join("")
   if (panel === "bag") {
     const id = chosen,
-      equipped = p.held ?? "bat"
+      equipped = kit(s).weapon||p.held||"bat"
     const items = Object.entries(p.bag).filter(([, n]) => n > 0)
     const facts: Record<string, string> = {
       bat: "Attack",
