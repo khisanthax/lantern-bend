@@ -178,7 +178,15 @@ try {
   await snap("pounding")
   await p.evaluate(() => {
     const { g } = lb
-    for (let i = 0; i < 3600 && g.s.wave && g.s.items.find((i) => i.id === "back").hp; i++) g.tick()
+    // Preserve the real observed damage above. Set a heavily worn panel for
+    // this destruction-animation fixture so the stronger door need not fail
+    // during every ordinary wave or competing encounter.
+    const door=g.s.items.find(i=>i.id==="back")
+    door.hp=Math.min(door.hp,8)
+    const attacker=g.s.units.find(u=>u.wave&&u.lane==="back"&&Number(u.id.split("-")[1])%3!==0)
+    if(!attacker)throw Error("Expected a rear-door attacker")
+    Object.assign(attacker,{x:0,z:8.3,path:[],hitAt:0,focus:""})
+    for (let i = 0; i < 200 && g.s.wave && door.hp; i++) g.tick()
   })
   await wait(() => !lb.view.items.get("back")?.getObjectByName("leaf"))
   assert.equal(await p.evaluate(() => lb.g.s.items.find((i) => i.id === "back").hp), 0)
