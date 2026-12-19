@@ -362,3 +362,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Freshly cloned 41a7210 from GitHub and verified exact tree equality with the independently approved b515ea3. Prepared 279 inputs with a clean status. npm ci, zero audit findings, 37 and 43 tests passed with no skips in 1.25 s and 8.32 s. Vite 4.31 s with size advisory. All 287 files matched the candidate. Local login and save regression tests passed.
 - Confirmed #1 merged and exact tips of #2–7 ancestors of main. Closed #2–7 as superseded without deleting branches or reapplying old code. #9 and #10 merged. #8 retains only later log entries relative to the integration base. No defect found. Next, synchronize the remaining records and recheck inheritance.
 - No activation. Development last verified at 72213006 with rollback a80d0cd2. No real accounts accessed. Stable tag withheld pending serving parity and remaining live and physical acceptance.
+
+## 2026-12-19 12:53:36 -05:00 · Confirm unchanged Cloudflare development after the GitHub integration
+
+- Read-only profile, live status, rollback and access checks passed after #10. Development 72213006 is still active and newest. It matches the original paired package, not the Menu correction in main. Prior a80d0cd2 still available. Directory, runtime, player bindings, Worker-first protection and preview restrictions verified. No activation.
+- Chrome, Edge and simulated WebKit showed managed setup, approved login modules and Google challenge. Unsigned name changes, retired credentials and sampled asset paths denied. No real login, hosted session or family save opened. Local disposable compatibility passed earlier. No hosted FPS sample or new issue.
+- Stable designation remains blocked. Require separately authorized correction deployment, matching assets, signed-in continuity, physical iPad and outstanding human acceptance before reconsideration. Preserve newer data during recovery. No Milestone B.
