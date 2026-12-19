@@ -80,7 +80,7 @@ const email = "test" + String.fromCharCode(64) + "example.invalid"
 const permit = await mac(key, "permit", email)
 const { privateKey, publicKey } = await generateKeyPair("RS256")
 const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "RS256", use: "sig" }
-const mf = new Miniflare(
+const settings = (stage) =>
   convertV4MiniflareOptions({
     modules: true,
     script: outputFiles[0].text,
@@ -89,7 +89,7 @@ const mf = new Miniflare(
     bindings: {
       LB_PREVIEW_HOST: host,
       LB_ENVIRONMENT: "development",
-      LB_MODE: dual ? "verify" : "players",
+      LB_MODE: stage,
       LB_GATE_KEY: gateKey.toString("hex"),
       LB_CODE_MAC: createHmac("sha256", gateKey)
         .update("family/" + oldCode)
@@ -118,28 +118,38 @@ const mf = new Miniflare(
         return new LocalResponse(readFileSync(join("game/dist", file)), { headers: { "Content-Type": type } })
       },
     },
-  }),
-)
+  })
+// Model an upgrade of the existing manager in a disposable directory.
+const mf = new Miniflare(settings("verify"))
 const errors = []
 let browser
 const sdk =
   "window.google={accounts:{id:{initialize(c){this.c=c},renderButton(el){const btn=document.createElement('button');btn.textContent='Fixture Google';btn.onclick=async()=>this.c.callback({credential:await window.fixture(this.c.nonce)});el.append(btn)}}}}"
-async function newPlayer() {
+const identities = new WeakMap()
+async function newPlayer(identity = "fixture") {
   const c = await browser.newContext({
     ignoreHTTPSErrors: true,
     viewport: { width: 1024, height: 768 },
     hasTouch: true,
     isMobile: mode === "webkit",
   })
-  await c.exposeFunction("fixture", async (nonce) =>
-    new SignJWT({ sub: "fixture", email, hd: "example.invalid", email_verified: true, nonce })
+  identities.set(c, identity)
+  await c.exposeFunction("fixture", async (nonce) => {
+    const sub = identities.get(c)
+    return new SignJWT({
+      sub,
+      email: sub === "fixture" ? email : "another-" + email,
+      ...(sub === "fixture" ? { hd: "example.invalid" } : {}),
+      email_verified: true,
+      nonce,
+    })
       .setProtectedHeader({ alg: "RS256", kid: jwk.kid })
       .setAudience(client)
       .setIssuer("https://accounts.google.com")
       .setIssuedAt()
       .setExpirationTime("5m")
-      .sign(privateKey),
-  )
+      .sign(privateKey)
+  })
   await c.route("**/*", async (route) => {
     const r = route.request(),
       url = new URL(r.url())
@@ -185,18 +195,21 @@ try {
   await a.getByText("Managed Player Login", { exact: true }).waitFor()
   mkdirSync("evidence", { recursive: true })
   await a.screenshot({ path: "evidence/player-login-" + mode + ".png" })
+  async function earlierWorld(p) {
+    await p.goto(origin + "/")
+    await p.locator("#code").fill(oldCode)
+    await p.getByRole("button", { name: "Play Lantern Bend" }).click()
+    await signed(p)
+    await button(p, "look").click()
+    await button(p, "cycle-top").click()
+    await button(p, "wear").click()
+    await button(p, "menu").click()
+    await button(p, "save").click()
+    await p.locator(".menu small").filter({ hasText: "Saved" }).waitFor()
+    await p.goto(origin + "/players")
+  }
   if (dual) {
-    await a.goto(origin + "/")
-    await a.locator("#code").fill(oldCode)
-    await a.getByRole("button", { name: "Play Lantern Bend" }).click()
-    await signed(a)
-    await button(a, "look").click()
-    await button(a, "cycle-top").click()
-    await button(a, "wear").click()
-    await button(a, "menu").click()
-    await button(a, "save").click()
-    await a.locator(".menu small").filter({ hasText: "Saved" }).waitFor()
-    await a.goto(origin + "/players")
+    await earlierWorld(a)
     a.once("dialog", async (dialog) => {
       assert.match(dialog.message(), /earlier family preview/)
       await dialog.accept()
@@ -206,6 +219,57 @@ try {
   await click(a, "Fixture Google")
   await signed(a)
   console.log(mode, "signed Google fixture reached game via local Worker")
+  if (!dual) {
+    const playerId = async (p) => p.locator('meta[name="lb-player"]').getAttribute("content")
+    const managerId = await playerId(a)
+    const guest = await newPlayer("new-player")
+    await earlierWorld(guest)
+    const unexpected = []
+    guest.on("dialog", async (d) => {
+      unexpected.push(d.type())
+      await d.dismiss()
+    })
+    await mf.setOptions(settings("players"))
+    await a.reload()
+    await signed(a)
+    assert.equal(await playerId(a), managerId)
+    await guest.reload()
+    await click(guest, "Continue with Google")
+    await click(guest, "Fixture Google")
+    await signed(guest)
+    const newId = await playerId(guest)
+    assert(newId && managerId && newId !== managerId)
+    assert.equal(await guest.locator('meta[name="lb-preview-import"]').count(), 0)
+    await button(guest, "look").click()
+    assert.doesNotMatch(await button(guest, "cycle-top").innerText(), /star/i)
+    await button(guest, "cycle-top").click()
+    await button(guest, "wear").click()
+    await account(guest)
+    assert.equal(await guest.getByText("Managed players", { exact: true }).count(), 0)
+    await click(guest, "Sign out")
+    // A second signed subject on the same browser must see an empty personal profile.
+    identities.set(guest.context(), "other-player")
+    await click(guest, "Continue with Google")
+    await click(guest, "Fixture Google")
+    await signed(guest)
+    const otherId = await playerId(guest)
+    assert(otherId && otherId !== newId && otherId !== managerId)
+    await button(guest, "look").click()
+    assert.doesNotMatch(await button(guest, "cycle-top").innerText(), /star/i)
+    await button(guest, "close").click()
+    await account(guest)
+    await click(guest, "Sign out")
+    identities.set(guest.context(), "new-player")
+    await click(guest, "Continue with Google")
+    await click(guest, "Fixture Google")
+    await signed(guest)
+    assert.equal(await playerId(guest), newId)
+    await button(guest, "look").click()
+    assert.match(await button(guest, "cycle-top").innerText(), /star/i)
+    assert.deepEqual(unexpected, [])
+    await guest.context().close()
+    console.log(mode, "independent player signed in twice, without management or legacy import")
+  }
   await button(a, "look").click()
   if (dual) {
     assert.match(await button(a, "cycle-top").innerText(), /star/i)

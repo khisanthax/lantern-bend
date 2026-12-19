@@ -87,7 +87,9 @@ export function browser() {
             : r.status === 401
               ? "Please sign in again."
               : r.status === 403
-                ? "We couldn’t confirm access. Check your details or ask your manager."
+                ? task === "google" || task === "start"
+                  ? "Google sign-in didn’t finish. Restart verification and try again."
+                  : "We couldn’t confirm access. Check your details or ask your manager."
                 : "Service unavailable. Try again shortly."
       throw { publicMessage: msg }
     }
@@ -131,7 +133,7 @@ export function browser() {
     el(
       "p",
       purpose === "login"
-        ? "Use your approved Google account. Your worlds stay on this device."
+        ? "Sign in with your Google account. Your worlds stay on this device."
         : (purpose === "remove"
             ? "Revoke your backup key. "
             : "Create a backup key and replace any previous key. ") +

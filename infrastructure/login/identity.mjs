@@ -63,11 +63,7 @@ export async function googleClaims(credential, client, nonce, source = keys) {
       p.nonce === nonce &&
       (!p.azp || p.azp === client),
   )
-  requireTrue(
-    p.email_verified === true &&
-      typeof p.email === "string" &&
-      (/@gmail\.com$/i.test(p.email) || (typeof p.hd === "string" && !!p.hd)),
-  )
+  requireTrue(p.email_verified === true && typeof p.email === "string" && !!p.email.trim())
   return p
 }
 const schema = [
@@ -93,7 +89,13 @@ export async function act(db, env, input, source = keys) {
   const hash = (purpose, value) => mac(env.LB_LOGIN_KEY, purpose, value)
   const sid = await hash("session", readCookie(cookies, "session"))
   const approved = JSON.parse(env.LB_APPROVALS)
-  const role = (p) => (p?.permit && Object.hasOwn(approved, p.permit) ? approved[p.permit] : null)
+  // Only the development player site accepts independent Google players.
+  // Bound permits still use the existing revocation and manager checks.
+  const openPlayers = env.LB_ENVIRONMENT === "development" && env.LB_MODE === "players"
+  const role = (p) => {
+    if (openPlayers && p?.subject && p.permit === null && !p.manager) return "player"
+    return p?.permit && Object.hasOwn(approved, p.permit) ? approved[p.permit] : null
+  }
   const active = (p) => {
     if (!p || p.paused) return false
     if (p.subject) return ["manager", "player"].includes(role(p))
@@ -116,7 +118,7 @@ export async function act(db, env, input, source = keys) {
   const out = (body = {}, set = []) => ({ body, set })
   if (task === "check") {
     const p = current()
-    return out({ id: p?.id || null })
+    return out({ id: p?.id || null, previewImport: !!(p?.permit || p?.manager) })
   }
   if (task === "profile") {
     const p = current()
@@ -214,7 +216,12 @@ export async function act(db, env, input, source = keys) {
       throw new Refused()
     }
     const subject = await hash("subject", claims.sub)
-    const permit = await hash("permit", claims.email.toLowerCase())
+    // A Google subject identifies a player even for a non-Gmail address.
+    // Only the original, Google-authoritative identities can use legacy grants.
+    const authoritative = /@gmail\.com$/i.test(claims.email) || (typeof claims.hd === "string" && !!claims.hd)
+    const permit = authoritative ? await hash("permit", claims.email.toLowerCase()) : null
+    const matches = (person) =>
+      person.subject === subject && (person.permit === null ? openPlayers : person.permit === permit)
     const backup = purpose === "replace" ? random(32) : null
     const verifier = backup ? await hash("backup", backup) : null
     const clear = cookie("challenge", "", 0)
@@ -222,20 +229,24 @@ export async function act(db, env, input, source = keys) {
       requireTrue(ok.expires > now())
       if (recovery) {
         const actor = signed()
-        requireTrue(actor.subject === subject && actor.permit === permit)
+        requireTrue(matches(actor))
         sql("UPDATE people SET backup=? WHERE id=?", verifier, actor.id)
         sql("DELETE FROM sessions WHERE person=? AND kind='backup'", actor.id)
         return out({ key: backup }, [clear])
       }
-      requireTrue(["player", "manager"].includes(role({ permit })))
       let person = one("SELECT * FROM people WHERE subject=?", subject)
       if (!person) {
-        requireTrue(!one("SELECT 1 FROM people WHERE permit=?", permit))
+        // Never attach an existing permit by email during open enrollment.
+        // The retired transition mode keeps its original rules for replay tests.
+        if (!openPlayers) {
+          requireTrue(permit && ["player", "manager"].includes(role({ permit })))
+          requireTrue(!one("SELECT 1 FROM people WHERE permit=?", permit))
+        }
         const id = random(26)
-        sql("INSERT INTO people(id,subject,permit) VALUES(?,?,?)", id, subject, permit)
+        sql("INSERT INTO people(id,subject,permit) VALUES(?,?,?)", id, subject, openPlayers ? null : permit)
         person = one("SELECT * FROM people WHERE id=?", id)
       }
-      requireTrue(person.permit === permit)
+      requireTrue(matches(person))
       return addSession(person, "google", null, [clear])
     })
   }

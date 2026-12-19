@@ -135,11 +135,13 @@ async function serve(request, env) {
   if (path === "/players.js" || path === "/google.js")
     return reply(200, "(" + browser.toString() + ")()", "text/javascript; charset=utf-8")
   const hasCookie = request.headers.get("Cookie")?.includes("__Host-lb-session=")
-  let player
+  let player, previewImport
   if (hasCookie) {
     const checked = await access(request, env, "check", {})
     if (!checked.ok) return reply(503)
-    player = (await checked.json()).id
+    const profile = await checked.json()
+    player = profile.id
+    previewImport = profile.previewImport === true
   }
   if (!player) {
     if (transitional) {
@@ -162,7 +164,9 @@ async function serve(request, env) {
   if (file === "/index.html" && request.method === "GET") {
     const html = await asset.text()
     if (!html.includes("<head>")) return reply(503)
-    return reply(200, html.replace("<head>", '<head><meta name="lb-player" content="' + player + '">'), type)
+    const importer = previewImport ? '<meta name="lb-preview-import" content="allowed">' : ""
+    const head = '<head><meta name="lb-player" content="' + player + '">' + importer
+    return reply(200, html.replace("<head>", head), type)
   }
   return reply(200, asset.body, type)
 }
