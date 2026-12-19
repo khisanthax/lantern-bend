@@ -231,3 +231,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Live Chrome, Edge and simulated tablet WebKit showed the managed login, setup controls and Google challenge frame. Verified login module hashes. Sampled old and current protected paths denied anonymous GET, HEAD and range requests with the retired cookie. The retired endpoint stayed closed and unsigned name updates returned 401. Expected unauthorized responses appeared in Chromium. No new defect required a fix.
 - Current streaming, map, discovery travel, grove, music, overhead names and interface package is unchanged. No authenticated game or save was opened in this pass. Local compatibility tests are recorded above. No live gameplay timing collected.
 - Remaining acceptance requires physical iPad measurements, listening review and authorized signed-in play. Keep the current release in place. Recheck the target and matched rollback before any future activation.
+
+## 2026-12-19 11:29:41 -05:00 · Audit governance inheritance and establish the QA baseline
+
+- Reviewed project safeguards, existing tests, branch history and four clean worktrees. Created a 31-item governance checklist. Main lacks later reporting and interface instructions. Preparing a dedicated main-based proposal and active branch copies.
+- Baseline node --test passed 12/12 on main in 181 ms. Playable branch reference tests passed 5/5. Fixed an indentation assumption in the private checklist generator and verified 31 rows. No runtime metrics apply.
+- No Cloudflare operation. Last recorded development 72213006, rollback a80d0cd2. No login or save change or live retest. No blocking defect. Next, add policy, templates, tests and independent review. Main inheritance requires an authorized merge.
