@@ -53,6 +53,10 @@ try {
     copy.items = copy.items.filter((i) => !i.id.startsWith("grove_"))
     delete copy.discovered
     if (validate(copy, s.slot).items.length !== s.items.length) throw Error("migration")
+    // Exercise all four harvest types with room for the new starting sling.
+    // The ten-slot full-bag behavior is covered by the inventory regression suite.
+    const { kit } = await import("/src/workshop.ts")
+    kit(s).minimum = 16
     const ids = []
     for (const kind of ["tree", "fiber", "stone", "berry"]) {
       const it = s.items

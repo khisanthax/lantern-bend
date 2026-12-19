@@ -42,4 +42,5 @@ try{
  assert.equal(await p.evaluate(()=>lb.g.s.p.xp.survivor),190)
  assert.deepEqual(errors,[])
  console.log(engine,"first twelve quests through normal player controls and reload passed")
+ if(process.argv.includes("complete")){const {expedition}=await import("./journal-expedition.mjs");await expedition(p,tap,completed,flush,nearby,engine);assert.deepEqual(errors,[])}
 }finally{await b.close()}

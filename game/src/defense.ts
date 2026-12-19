@@ -128,21 +128,25 @@ export function repairable(s: State) {
     .filter((i) => i.f === s.p.f && i.id !== s.carry && maximum(i.kind) > i.hp && dist(i, s.p) < 3)
     .sort((a, b) => dist(a, s.p) - dist(b, s.p))
 }
-export function repairDefense(s: State, i: Item) {
+export function repairDefense(s: State, i: Item, prepaid = false) {
   const { max, material, cost, owned } = repairInfo(s, i)
   if (!max || !cost || !repairable(s).includes(i)) return "Move closer to a damaged defense"
-  const box = defenseBox(i)
-  if (!i.hp && [s.p, ...s.units.filter(() => i.f === 0)].some((p) => near(p, box)))
-    return "Wait until the opening is clear"
-  if (!owned) return "Need " + cost + " " + material
-  if(!i.hp&&exteriorKinds.has(i.kind)&&s.items.some(other=>other.id!==i.id&&other.f===i.f&&other.hp>0&&exteriorKinds.has(other.kind)&&dist(other,i)<.85))return "Move the replacement defense first"
-  if (!i.hp && i.f === 0 && (heavyKinds.has(i.kind) || exteriorKinds.has(i.kind))) {
-    const boxes = escapeBoxes(s,[...obstacles(s, 0), box],{...i,hp:max})
-    if (!route(0, landing[0], pos(0, 8), boxes) && !route(0, landing[0], pos(0, -8), boxes))
-      return "Keep one house exit clear"
+  if (!i.hp) {
+    const box = defenseBox(i)
+    if ([s.p, ...s.units.filter(() => i.f === 0)].some((p) => near(p, box)))
+      return "Wait until the opening is clear"
+    const boxes = obstacles({ ...s, items: s.items.filter(other => other.id !== i.id) }, i.f, true)
+    if (boxes.some(other => Math.abs(box.x - other.x) < (box.w + other.w) / 2 - .001 && Math.abs(box.z - other.z) < (box.d + other.d) / 2 - .001))
+      return "Move the replacement furniture or defense first"
+    if (i.f === 0 && (heavyKinds.has(i.kind) || exteriorKinds.has(i.kind))) {
+      const exits = escapeBoxes(s, [...obstacles({ ...s, items: s.items.filter(other => other.id !== i.id) }, i.f), box], {...i, hp: max})
+      if (!route(0, landing[0], pos(0, 8), exits) && !route(0, landing[0], pos(0, -8), exits))
+        return "Keep one house exit clear"
+    }
   }
-  const spent = Math.min(owned, cost)
-  s.p.bag[material] -= spent
+  if (!prepaid && !owned) return "Need " + cost + " " + material
+  const spent = prepaid ? cost : Math.min(owned, cost)
+  if (!prepaid) s.p.bag[material] -= spent
   i.hp = Math.min(max, i.hp + spent * 100)
   i.on = true
   i.gone = -1

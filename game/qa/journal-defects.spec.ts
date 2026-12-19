@@ -29,6 +29,22 @@ test("vertical and horizontal restored collision never overlaps a zombie",()=>{
  Object.assign(s.p,id==="window"?{x:-12,z:3.5}:{x:0,z:9});s.p.bag.repair_kit=1;g.command({type:"gear",key:"repair_kit"});assert.equal(i.hp,0);assert.equal(s.p.bag.repair_kit,1)
  }
 })
+test("both repair paths refuse restoration into a replacement and keep both belongings",()=>{
+ const s=fresh("normal"),g=new Game(s),opening=get(s,"window"),shelf=get(s,"shelf")
+ Object.assign(shelf,alignment(shelf,opening),{f:0,on:false,hp:0})
+ const replacement=prop("replacement_bookcase","bookcase",0,0,0,1.6,.58,0,1000)
+ s.items.push(replacement);s.carry=replacement.id
+ Object.assign(s.p,{f:0,x:-7.7,z:3.5})
+ const q=alignment(replacement,opening);assert.ok(g.previewPlacement(q,q.rot));g.place(q,q.rot)
+ s.p.bag.wood=10;s.p.bag.repair_kit=1
+ assert.match(repairDefense(s,shelf),/Move the replacement/)
+ assert.equal(s.p.bag.wood,10);assert.equal(shelf.hp,0);assert.equal(shelf.on,false)
+ g.command({type:"gear",key:"repair_kit"});assert.equal(s.p.bag.repair_kit,1);assert.equal(shelf.hp,0)
+ // Move the replacement safely away, then restore the original with the kit.
+ Object.assign(replacement,{x:-7,z:5,rot:0})
+ g.command({type:"gear",key:"repair_kit"});assert.equal(s.p.bag.repair_kit,0);assert.equal(shelf.hp,1000)
+ assert.equal(replacement.hp,1000);assert.equal(shelf.on,true)
+})
 test("direct projectile through barred breach supplies evidence without hitting through collision",()=>{
  const s=fresh("normal"),g=new Game(s),window=get(s,"window")
  window.hp=0

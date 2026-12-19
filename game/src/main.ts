@@ -1673,7 +1673,9 @@ function update() {
       ? '<span class="making">⌂ ' + clock(p.dead) + "</span>"
       : p.stair || s.carry || s.craft || p.seat
         ? hint
-        : s.wave && p.f
+        : damaged
+          ? hint
+          : s.wave && p.f
           ? ""
           : s.wave && !p.f
             ? damaged

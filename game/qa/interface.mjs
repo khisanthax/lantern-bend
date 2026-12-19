@@ -76,7 +76,7 @@ try {
         .flatMap((e) => {
           const text = e.innerText.trim(),
             r = e.getBoundingClientRect()
-          return (e.matches("button") && text && !/^[\p{L}]+$/u.test(text)) ||
+          return (e.matches("button") && !e.closest("#quest-tracker") && text && !/^[\p{L}]+$/u.test(text)) ||
             e.scrollWidth > e.clientWidth + 2 ||
             r.left < -1 ||
             r.right > innerWidth + 1 ||

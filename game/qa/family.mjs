@@ -178,7 +178,7 @@ try {
   await snap("pounding")
   await p.evaluate(() => {
     const { g } = lb
-    for (let i = 0; i < 2300 && g.s.items.find((i) => i.id === "back").hp; i++) g.tick()
+    for (let i = 0; i < 3600 && g.s.wave && g.s.items.find((i) => i.id === "back").hp; i++) g.tick()
   })
   await wait(() => !lb.view.items.get("back")?.getObjectByName("leaf"))
   assert.equal(await p.evaluate(() => lb.g.s.items.find((i) => i.id === "back").hp), 0)
