@@ -92,7 +92,7 @@ export const store: SaveStore = {
             /* keep the last known-good backup */
           }
         }
-        if(value.townV1.work)table.put(snapshot(value.townV1,stamp),key+":workshop")
+        if(value.townV1.work)table.put(snapshot(value.townV1,stamp,value.crowd),key+":workshop")
         table.put(value.townV1, key + ":town")
         table.put(value, key)
       }

@@ -1,7 +1,7 @@
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
 import {stream,roam,retire,forget,capped,waveSize} from "./population"
 import {gather,seedSites} from "./forage"
-import {occupied,useGear,active,protection,tier,deployable} from "./gear"
+import {occupied,useGear,active,takeHit,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
 import { workshop,newKit,kit,capacity,stations,bind,changePack,recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
 import { z } from "zod"
@@ -247,6 +247,23 @@ export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State 
   })
 export function validate(data: unknown, slot: Slot) {
   const s = schema.parse(data)
+  // Preserve explicit historical entitlements without inferring one from a full bag.
+  if(!s.work){
+   const raw=data as {p:Record<string,unknown>,capacity?:unknown,hotbar?:unknown}
+   const sizes=[raw.p.packSlots,raw.p.inventoryCapacity,raw.p.capacity,raw.capacity]
+     .filter((n):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=B.player.basePackSlots)
+   const links=raw.p.hotbar??raw.hotbar
+   if(sizes.length||Array.isArray(links)){
+    const a=s.work=newKit(Math.max(B.player.basePackSlots,...sizes))
+    if(Array.isArray(links))for(const [j,k] of links.slice(0,10).entries()){
+     if(typeof k==="string"&&/^[a-z_]{0,32}$/.test(k)){
+      const was=a.quick.indexOf(k)
+      if(was>=0)a.quick[was]=""
+      a.quick[j]=k
+     }
+    }
+   }
+  }
   if (
     s.slot !== slot ||
     new Set(s.items.map((i) => i.id)).size !== s.items.length ||
@@ -260,7 +277,7 @@ export function validate(data: unknown, slot: Slot) {
     !order || (!!s.work?.job && (!s.craft || s.order!==s.work.job.output)) || (s.craft&&!s.work?.job&&!["slow_mat","meal","clean_water","jam","cloth","bat","axe","cup","chair","table"].includes(s.order)) ||
     s.craft > order.seconds * T ||
     s.wave > B.clock.waveLimit * T ||
-    s.units.length > 30 ||
+    s.units.length > 38 || (s.units.length>30&&(!s.wave||s.units.filter(u=>!u.wave).length>30||s.units.filter(u=>u.wave).length>8)) ||
     s.p.energy < 0 ||
     s.p.energy > 100
   )
@@ -812,12 +829,6 @@ export class Game {
     kit(s).nextBurst=0
     s.reserve=Math.round(waveSize(s.day)*(1+w.additionalFractionPerExtraPlayer*(members-1)))
     s.waveHP = Math.round(30 * (1 + 0.1 * s.bosses) * (1 + boost(deployed(s))))
-    // Return the most distant roaming members to their persistent groups to reserve wave slots.
-    for(const u of s.units.filter(u=>u.id.startsWith("mob_")).sort((a,b)=>dist(s.p,b)-dist(s.p,a))){
-      if(s.units.length<=24)break
-      const [,i,j]=u.id.split("_"),group=s.work?.groups?.[Number(i)]
-      if(group){group.injuries[j]=u.hp;s.units.splice(s.units.indexOf(u),1)}
-    }
     this.fill()
     this.changed = true
     this.note("Knock knock! Watch the kitchen window and back door.")
@@ -826,7 +837,7 @@ export class Game {
     const s = this.s
     if(!s.reserve||kit(s).nextBurst>s.tick)return
     let count=0
-    while (s.reserve && s.units.filter((u) => u.wave).length < 6&&s.units.length<30&&count++<6) {
+    while (s.reserve && s.units.filter((u) => u.wave).length < 6&&s.units.length<36&&count++<6) {
       kit(s).nextBurst=s.tick+3*T
       const n = s.units.filter((u) => u.wave && u.lane === "window").length,
         lane = n < 3 ? "window" : "back"
@@ -867,7 +878,7 @@ export class Game {
     const reach=ranged?10:weapon.includes("spear")?3.6:2
     if (weapon === "cup" || weapon==="bucket"||!p.bag[weapon]) return this.note("Equip the bat or axe to attack")
     if(weapon==="sling"){if(!p.bag.stone)return this.note("Gather stones for your sling");p.bag.stone--}
-    p.cool = weapon==="sling"?B.weapons.sling.interval*T:14
+    p.cool = weapon==="sling"?B.weapons.sling.interval*T:weapon.endsWith("sword")&&weapon!=="greatsword"?10:14
     // Respawn protection lasts the entire recovery window.
     this.sound(8, p)
     const terrain=obstacles(s,0,true)
@@ -1032,8 +1043,8 @@ export class Game {
       if (u.hurt) u.hurt--
       if (u.slow) u.slow--
 
-      if((u.immobilized??0)>s.tick){u.hitAt=0;continue}
       if((u.pushed??0)>s.tick&&u.path.length){u.hitAt=0;follow(u,u.path,capped(3.3));continue}
+      if((u.immobilized??0)>s.tick){u.hitAt=0;continue}
       const win = u.lane === "window",
         idx = !u.wave?0:win ? wi++ : bi++
       const obstacle = !u.wave
@@ -1102,7 +1113,7 @@ export class Game {
       u.hitAt = s.tick + 40
       this.changed = true
       if (sees && !p.shield && !p.dead) {
-        const loss=6-protection(s);p.hp=Math.max(0,p.hp-loss);this.note("Ouch! −"+loss+" HP")
+        const loss=takeHit(s);this.note("Ouch! −"+loss+" HP")
         if (!p.hp) {
           this.stand()
           delete p.stair

@@ -10,7 +10,7 @@ import { movement, controls, initialYaw, initialPitch } from "./controls"
 import { restriction, canReachGlass } from "./sim"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
-import {deployable,weapon,gearSlot} from "./gear"
+import {extraHealth,deployable,weapon,gearSlot} from "./gear"
 import {kit,capacity,stations,level,upgrades,reason,stationFor,packs} from "./workshop"
 import materialGuide from "./workshop.private.json"
 import { available, friendly, slots, recipeFor } from "./kitchen"
@@ -1549,7 +1549,7 @@ function update() {
     '<i><u style="width:' +
     p.hp +
     '%"></u></i>' +
-    p.hp +
+    p.hp + (extraHealth(s)?' +'+extraHealth(s):'') +
     '</div><div class="meter">' +
     ico("Zap") +
     '<i><u style="width:' +

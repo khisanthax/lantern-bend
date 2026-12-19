@@ -797,9 +797,37 @@ export function model(i: Item, style: Style, day: number) {
  for(const x of [-.42,0,.42])a.disc("#d79f42",x,.99,0,.32,.16)
  }
  if(i.charges>0){
- b(dark,0,1.85,-.36,i.w,.11,.25)
- for(let j=0;j<4;j++)r(colors[j],j*.26-.4,2,-.34,.17,.24,.18)
- if(i.charges>1){b(dark,.45,1.45,.24,.14,1.05,.12);r("#dfab58",.34,1.86,.24,.53,.15,.18)}
+ const metal="#495361",copper="#c87d39"
+ const rack=()=>{for(const x of [-.56,.56])b(oak,x,1.36,-.46,.085,.97,.1);b(maple,0,1.75,-.46,1.27,.085,.18)}
+ if(i.kind==="workbench"){
+ rack()
+ for(let j=0;j<4;j++){
+ const x=j*.27-.42
+ b(maple,x,1.53,-.36,.06,.48,.06);r(metal,x,1.64,-.32,.19,.11,.08)
+ }
+ if(i.charges>1){
+ for(const z of [.45,.68])r(metal,.27,1.01,z,.47,.23,.09)
+ b(gold,.27,.93,.71,.07,.08,.49);b(cream,.27,.94,.91,.43,.048,.045)
+ }
+ }else if(i.kind==="stove"){
+ rack()
+ for(let j=0;j<5;j++){const x=j*.22-.45;r(colors[j],x,1.89,-.46,.15,.21,.14);b(oak,x,2,-.46,.15,.06,.14)}
+ if(i.charges>1)for(const x of [-.33,.33]){
+ b(metal,x,1.55,-.34,.05,.39,.09);a.orb(copper,x,1.3,-.34,.38)
+ }
+ }else if(i.kind==="forge"){
+ r(metal,-.26,1.12,.47,.32,.34,.21);b("#8292a2",-.26,1.31,.47,.65,.1,.25)
+ if(i.charges>1){for(let j=0;j<5;j++)r(j%2?dark:copper,.57,1.63+j*.08,.02,.39,.09,.52);b(oak,.57,2.04,.32,.09,.08,.39)}
+ }else if(i.kind==="sewing_table"){
+ a.orb(oak,-.37,1.42,.29,.54);a.orb(cream,-.37,1.42,.37,.42);a.orb(dark,-.37,1.42,.5,.1)
+ if(i.charges>1){rack();for(let j=0;j<5;j++)r(colors[j],j*.23-.46,1.4,-.36,.2,.67,.14)}
+ }else if(i.kind==="engineering_table"){
+ for(let j=0;j<3;j++){const x=j*.4-.4;a.orb(copper,x,1.27,-.25,.38);a.orb(metal,x,1.27,-.13,.17)}
+ if(i.charges>1){for(const x of [-.3,.3])b(metal,x,1.42,.33,.09,.99,.1);b(gold,0,1.82,.33,.85,.13,.31);r(metal,0,1.59,.33,.38,.43,.22)}
+ }else if(i.kind==="apothecary_table"){
+ a.disc("#b4abad",-.37,1.04,.35,.43,.25);b(cream,-.36,1.28,.35,.1,.41,.09)
+ if(i.charges>1){a.orb(copper,.41,1.25,.25,.49);b(copper,.41,1.57,.25,.12,.48,.1);b(gold,.21,1.81,.25,.51,.07,.08);b(gold,0,1.61,.25,.07,.41,.08)}
+ }
  }
       if (i.kind === "desk") {
         for (let j = 0; j < 3; j++)
