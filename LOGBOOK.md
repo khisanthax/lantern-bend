@@ -594,3 +594,8 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 
 - 5898721 · version 88fe5ff6 staged without traffic. Provider accepted exactly three changed files and the guarded upload receipt. Compared staged runtime, inherited authentication bindings, namespace, route and pinned version 5c0b75c0. No storage or login changes. Main passed repeat Chromium and WebKit login fixtures in both modes. No new performance data.
 - 185/185 menu and order tests, 12/12 upgrades, 18/18 materials. Inventory and population local gates passed. Performance simulated, physical iPad open. Save round trips passed. Independent APPROVED. Integrated through PR 12. Staging verified. Activation requested separately. Pending active version confirmation, anonymous and sign-in surface tests and rollback inspection. Physical iPad and hosted signed-in acceptance remain manual.
+
+## 2026-12-19 15:58:29 -05:00 · Confirm development deployment at full traffic
+
+- Guarded development activation completed for 5898721. Verified one active version 88fe5ff6 at 100 percent through the deployment API, matching receipt, player namespace, routing, authentication and runtime safeguards. Existing URL and QR destination retained. No production operations, database writes or family save testing.
+- 185/185 menu and order tests, 12/12 upgrades, 18/18 materials. Inventory and population local gates passed. Performance simulated, physical iPad open. Save round trips passed. Independent APPROVED. Integrated through PR 12. Development 88fe5ff6 at 100%, rollback 5c0b75c0. Live signed-in owner checks open. No new performance numbers. Rechecking rollback and live access before finalizing status.
