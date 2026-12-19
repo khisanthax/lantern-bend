@@ -224,3 +224,10 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - npm test passed 32 infrastructure checks in 678 ms and 43 game checks in 4.90 s with no failures or skips. This included Google enrollment, managed access, recovery, per-world travel rollback and grove regrowth. No real accounts or saves used.
 - TypeScript and production build passed. Vite took 3.45 s. All 287 files matched the release package by directory diff. No new defect. The existing chunk size advisory remains. No new frame sample.
 - Cloudflare development last verified at 72213006 with a80d0cd2 retained. Identical assets require no redeployment. Next, repeat signed-out hosted checks. Physical performance and interactive sign-in remain unverified.
+
+## 2026-12-19 11:26:23 -05:00 · Confirm active development assets, rollback and signed-out login protection
+
+- Rechecked the development profile, status and rollback. Cloudflare 72213006 remains active and newest with the matching package, expected player directory, credential bindings, Worker-first protection and alternate previews disabled. Previous a80d0cd2 retained. No activation, rollback or production operation.
+- Live Chrome, Edge and simulated tablet WebKit showed the managed login, setup controls and Google challenge frame. Verified login module hashes. Sampled old and current protected paths denied anonymous GET, HEAD and range requests with the retired cookie. The retired endpoint stayed closed and unsigned name updates returned 401. Expected unauthorized responses appeared in Chromium. No new defect required a fix.
+- Current streaming, map, discovery travel, grove, music, overhead names and interface package is unchanged. No authenticated game or save was opened in this pass. Local compatibility tests are recorded above. No live gameplay timing collected.
+- Remaining acceptance requires physical iPad measurements, listening review and authorized signed-in play. Keep the current release in place. Recheck the target and matched rollback before any future activation.
