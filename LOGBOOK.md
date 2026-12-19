@@ -416,3 +416,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Separate governance review APPROVED 8d4a8bf. Verified five permitted files, clean merge and secret scan. Main 457508d tree identical to reviewed candidate. Fast-forwarded codex/crafting-185-v2 and reran governance 3/3 passing. C02 inheritance verified, C06 guidance in force. Runtime gates remain open.
 - No new defects, FPS, login or save changes. Next test crafting transactions and recovery against the prior reader.
 - Dashboard · 0/185 recipes, 0/12 upgrades, 0/18 materials verified. Inventory, zombie behavior, expansion performance, saves, independent review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
+
+## 2026-12-19 14:45:30 -05:00 · Exercise all crafting transactions with disposable state
+
+- C04–05, C08 and C15 partial on codex/crafting-185-v2 at 3b87ca1. Pinned private build inputs, compared all original records, validated costs and gates at completion, attached upgrades by station and fixed unreachable new furniture carry code. Added ten link and capacity logic plus versioned rollback projection. Previous builds receive uncharged unfinished jobs as idle.
+- TypeScript passed. Initially 187/188 tests passed, corrected tenth-link fixture from ninth item to tenth. Retest 188/188 including all order transactions, twelve upgrade transitions, cancellation, reload and synthetic continuity. No new FPS sample. Still need effects, menus, world, prior-client and full browser verification.
+- Dashboard · 185/185 order tests and 12/12 upgrade transactions passed. Final functional acceptance still 0/185, 0/12 UI upgrades, 0/18 materials. Inventory and saves partial. Zombie, performance, candidate review and main integration pending. Development unchanged at 5c0b75c0, prior 72213006. No authentication changes or live save writes.
