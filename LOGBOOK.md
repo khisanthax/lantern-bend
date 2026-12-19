@@ -167,3 +167,53 @@ Append entries in chronological order. Record observed outcomes separately from 
 - Development profile, live status and rollback checks passed. Cloudflare reported 72213006 active and newest with the expected assets and alternate previews off. Retained a80d0cd2 for rollback. No deployment performed.
 - Player directory and binding checks passed. No login or save exercise in this read-only check. No frame measurements taken. Physical tablet and signed-in live acceptance remain open.
 - Next, publish the historical checkpoints from recorded evidence and rerun independent checks.
+
+## 2026-12-19 11:24:37 -05:00 · Historical backfill for December 19
+
+Times below are original development commit times (UTC−05:00), not inferred activation times. Evidence comes from implementation diffs, browser reports, compatibility runs and release records. Versions are abbreviated. All hosted operations were development only. Browser timings were local Windows samples. WebKit tablet results were simulated. No physical iPad or signed-in family acceptance is implied.
+
+### 2026-12-19 07:55:06–07 -05:00 · Streaming prototype
+
+- Isolated the trial and its saves. Kept the existing district boundaries. Fixed overlapping preferences, compass placement, stalled tile requests and trial metadata in release output. Corrected empty tile readiness, request counts and patrol accounting in tests.
+- Build, 72 tests, synthetic sign-in and recovery, browser save continuity, retry and disposal checks passed. Four Chrome sweeps each averaged 119 FPS with 9 ms p95 and ended at 83 geometries and seven textures. Two simulated WebKit sweeps averaged 12 FPS with 113 ms p95. Physical performance unresolved.
+- Cloudflare remained on 09fe1f23. No activation or rollback change. Next, integrate streaming in normal play and retest both save slots.
+
+### 2026-12-19 08:48:01–08:53:27 -05:00 · Ronkonkoma map, fast travel, forest and music
+
+- Enabled bounded road streaming during authenticated gameplay without a special URL. Cancelled obsolete loads and disposed of outgoing geometry. The town map shows the player, destinations, distance and tracking. Home starts available. Visiting the grove and landmarks unlocks travel per world. Waves, nearby zombies and incompatible player actions prevent travel.
+- Removed the invisible grove barrier. Wood, resin, berries, fiber and stone can be gathered with persistent depletion and regrowth. Added default-on exploration and defense music with separate preferences. Landmarks remain destinations without new interiors.
+- Build, clean install, audit (zero findings) and 74 tests passed. Browser tests covered failed request recovery, discovery, danger restrictions, gathering, audio, controls and one defense reward. Synthetic login passed. Edge and WebKit exercised both disposable slots across upgrade, rollback and re-upgrade. Older readers can return out-of-bounds players Home. Discoveries and depletion survived the round trip.
+- Chrome walking and defense stayed at 120 FPS. Simulated WebKit walking changed from 28.2 to 28 FPS and defense from 27.9 to 26 FPS. Grove measured 31.3 FPS. Four Chrome sweeps ended at 101 geometries and seven textures. Tablet pacing and listening balance remain open.
+- Candidate tested locally. Cloudflare baseline 09fe1f23 retained for rollback. Next, confirm activation and protection.
+
+### 2026-12-19 08:57:57 -05:00 · Town release verification
+
+- Cloudflare history pagination interrupted postflight. Expanded the history request while preserving completeness checks and matched the activation receipt without a second activation. Verified f25aec3d at full traffic with matching rollback 09fe1f23.
+- Profile, status, rollback, protected asset and retired credential checks passed. Chrome, Edge and WebKit showed both login paths. Directory unchanged. Save compatibility was tested locally above. No hosted FPS measurement or signed-in test. Next, verify account labels without changing save ownership.
+
+### 2026-12-19 09:06:29–09:19:52 -05:00 · Usernames and overhead labels
+
+- Added server-validated player names tied to existing identities. Managed names remain read-only. The overhead label tracks the character and hides during wardrobe use, death and distant zoom. No credential, permission or save key changes.
+- Chromium and WebKit checked tracking, visibility, practice, reload and managed restrictions. A timeout under load and competing mock handlers disrupted rename testing. Consolidated the injected failure into one handler. Normal and isolated verification runs passed in both engines, including retry, separation and recovery.
+- Chrome walking changed from 116 to 120 FPS and defense held 120. Three simulated WebKit comparisons disagreed, with candidate walking at 5.6, 21.8 and 30.1 FPS. Host contention prevents a reliable speed claim. Development remained on f25aec3d pending release checks. Next, verify the staged package and rollback.
+
+### 2026-12-19 09:23:39 -05:00 · Player name release
+
+- Clean install, audit (zero findings), 75 tests, build, package comparison and gameplay regressions passed. Bundle size advisory remains. Verified Cloudflare a80d0cd2 at full traffic, prior f25aec3d available, directory unchanged and alternate previews off.
+- Anonymous name and game asset requests were denied. Both login options appeared in three browsers. Local player separation and save reload passed. No new live defect or hosted frame sample. Next, repeat the combined town and name checks. Live signed-in acceptance pending.
+
+### 2026-12-19 10:13:00 -05:00 · Integrated release recheck
+
+- Verified all 287 rebuilt assets matched. Cloudflare a80d0cd2 and rollback f25aec3d confirmed. No redeployment. All 75 tests passed, audit clean. Passed 2,700 m traversal, tile retry, grove, map, danger, stairs, music, names and mid-wave reload with one reward.
+- Simulated WebKit timed out under concurrent load and passed alone unchanged. Both local login modes and disposable Edge and WebKit save round trips passed. Chrome walking and defense held 120 FPS. Simulated WebKit measured 27.1 and 29.8 FPS respectively. Four Chrome sweeps measured 11.05 to 11.39 MB heap. Sustained tablet performance remains open. Next, check the interface changes against this baseline.
+
+### 2026-12-19 10:31:28–10:38:18 -05:00 · Interface implementation and corrections
+
+- Applied one-word actions, descriptive accessible names, illustrated inventory, explicit selection and contextual warnings across game and account screens. Fixed a stair caption and a missed WebKit tap by updating the crafting timer without replacing its button. Updated compatibility fixtures for both town and earlier saves.
+- Seven viewport checks, 75 automated tests, build and local login suites passed. Edge and WebKit verified upgrade, rollback and re-upgrade with both slots. A 180.7 second defense survived reload and paid once. Chrome mean FPS changed from 118.0 to 117.1 and simulated WebKit from 20.7 to 20.6. Menu response changed from 95 to 91 ms and 29 to 33 ms respectively.
+- Cloudflare baseline a80d0cd2 retained. No tablet speed improvement established. Next, verify the active version and fallback.
+
+### 2026-12-19 10:47:14 -05:00 · Interface release verification
+
+- The initial operator check stopped before writing. Fresh checks passed unchanged. Verified two builds, activated Cloudflare 72213006 and confirmed matching assets, routing, bindings and rollback a80d0cd2. No production change.
+- Chrome, Edge and simulated WebKit passed signed-out setup, Google frame, login module and asset denial checks. Save verification used disposable local copies only. No hosted FPS sample. Next, repeat independent release checks and retain physical tablet and signed-in acceptance as open items.
