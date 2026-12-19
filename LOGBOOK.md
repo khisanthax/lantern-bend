@@ -301,8 +301,13 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Local Chromium and simulated WebKit passed normal and isolated verification login journeys on the corrected build, including the Menu identity assertion across saving, Google fixtures, managed setup, return, revocation, recovery and account separation. Chrome family walkthrough passed. At dispatch, the third pointer produced cooldown 14, rotation and movement with no path. Cancellation stopped motion. Input to next frame samples 1.3–3.6 ms. Vite 4.79 s.
 - No new defect in these runs. Software rendering replay and both-slot rollback checks still pending. No live account tests. No deployment. Development 72213006 with fallback a80d0cd2 remains separate from this candidate. Next, complete private regression and publication review.
 
-##  · Replay both software browser regressions and verify private town save rollback
+## 2026-12-19 12:34:39 -05:00 · Replay both software browser regressions and verify private town save rollback
 
 - Focused software Chromium passed synthetic Google entry, map, save and repeated Menu clicks. Three concurrent touches at 1024 × 768 and 2× moved and rotated, sampled cooldown 14 with no path and passed cancellation. These focused runs supplement complete Chrome and simulated WebKit login fixtures. No physical hardware claim.
 - Edge and WebKit disposable worlds passed the current release to candidate and back, including stair carry, both slots, discoveries, depletion, appearance and balances. Chrome interface, travel and grove checks passed. Candidate npm test passed 35 plus 43, zero failures or skips in 1.38 s and 10.93 s during browser testing. No new defect here.
 - Development 72213006 and fallback a80d0cd2 unchanged. No activation or live identity test. Awaiting independent findings and the original acceptance matrix. Next, finish expanded browser checks and reconcile safe release records.
+
+## 2026-12-19 12:37:36 -05:00 · Verify controls and stairs and restore a missing checkpoint time
+
+- Corrected the date for ac15f06 using its recorded commit time after a delayed clock read returned empty. Also checked music settings and reload, name tracking and managed restrictions, touch controls, stairs, reversal, bookcase carry and barricading. All passed. Chrome stair samples 94.4 and 78.2 FPS with 16.7 and 16.9 ms p95. Concurrent software rendering affected host responsiveness. Repeat interface timing separately.
+- Independent login fixture and local automated checks passed. No change to authentication or save formats. Development last checked 72213006, fallback a80d0cd2. No deployment. Next, finish browser comparisons and independent release scope review. Original matrix remains missing.
