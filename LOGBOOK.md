@@ -356,3 +356,9 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 - Fresh independent reviewer approved b515ea3 for GitHub integration only and independently repeated the tests and both 287-file comparisons. Verified 279 private input paths and both outgoing commits. Revised travel replay covered 2,700 m and 22 columns. Four streaming sweeps held 100 geometries and seven textures at 120 FPS. Retry and reload passed.
 - Merged #10 at 41a7210 with exactly the reviewed tree. #1 reported merged by GitHub. #2–7 are ancestors and #8 has later log entries. Check a fresh clone before resolving them. No unrelated work merged. No new defect.
 - Login, session and storage code unchanged from serving baseline. Disposable tests passed. No real account use. Development 72213006 and fallback a80d0cd2 untouched. Stable tag blocked by serving difference, outstanding acceptance and current no-deployment instruction. Next, verify fresh main and synchronize remaining records.
+
+## 2026-12-19 12:53:13 -05:00 · Verify a fresh GitHub clone and retire superseded reviews
+
+- Freshly cloned 41a7210 from GitHub and verified exact tree equality with the independently approved b515ea3. Prepared 279 inputs with a clean status. npm ci, zero audit findings, 37 and 43 tests passed with no skips in 1.25 s and 8.32 s. Vite 4.31 s with size advisory. All 287 files matched the candidate. Local login and save regression tests passed.
+- Confirmed #1 merged and exact tips of #2–7 ancestors of main. Closed #2–7 as superseded without deleting branches or reapplying old code. #9 and #10 merged. #8 retains only later log entries relative to the integration base. No defect found. Next, synchronize the remaining records and recheck inheritance.
+- No activation. Development last verified at 72213006 with rollback a80d0cd2. No real accounts accessed. Stable tag withheld pending serving parity and remaining live and physical acceptance.
