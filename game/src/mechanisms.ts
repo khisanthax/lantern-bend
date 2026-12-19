@@ -121,7 +121,7 @@ function fire(g: Game, i: Item, manual = false) {
     part.hp = Math.min(part.kind === "door" ? 100 : 60, part.hp + 20)
     g.note("Repaired " + part.kind)
   } else if (lure) {
-    g.sound(9 + 5 * l, i)
+    g.sound(9 + 5 * l, i, true)
   } else if (!targets.length) return
   else if (alarm) g.note("Walkers · " + (targets[0].x < i.x ? "west" : "east") + " · " + targets.length)
   else if (k === "pressure_switch") trigger(g, i)

@@ -1,3 +1,4 @@
+import {heavyKinds} from "./defense"
 import { streaming } from "./district"
 import { rise, treads } from "./content"
 import { lighting } from "./paint"
@@ -17,7 +18,7 @@ import {
   type Style,
 } from "./art"
 import { label, pos, dist, day, type Point, type Look } from "./content"
-import { get, home, type State } from "./sim"
+import { get, home, type State, type Game } from "./sim"
 import { interior, exterior, landscape } from "./environment"
 export const gameplaySpan = 13.056
 
@@ -37,6 +38,18 @@ export class View {
   private economical = false
   private impacts = new Map<string, { hp: number; at: number }>()
   scene = new THREE.Scene()
+  private shotLine?: THREE.Line
+  showShot(s:State,shot:Game["shot"]){
+    const visible=shot&&shot.world===s&&s.tick-shot.tick<5&&!this.reduced
+    if(!visible){if(this.shotLine)this.shotLine.visible=false;return}
+    if(!this.shotLine){const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(6),3));this.shotLine=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xffe19c,transparent:true,opacity:.8}));this.shotLine.frustumCulled=false;this.scene.add(this.shotLine)}
+    const position=this.shotLine.geometry.getAttribute("position")
+    const y=shot.f*3.2+1.1
+    const t=Math.min(1,(s.tick-shot.tick+1)/5)
+    position.setXYZ(0,shot.from.x+(shot.to.x-shot.from.x)*Math.max(0,t-.35),y,shot.from.z+(shot.to.z-shot.from.z)*Math.max(0,t-.35))
+    position.setXYZ(1,shot.from.x+(shot.to.x-shot.from.x)*t,y,shot.from.z+(shot.to.z-shot.from.z)*t)
+    position.needsUpdate=true;this.shotLine.visible=true
+  }
   streets = streaming ? new StreetStream(this.scene) : undefined
   light = new THREE.PointLight(0xffae45, 8, 5)
   actionTool: THREE.Mesh | null = null
@@ -501,7 +514,7 @@ export class View {
         dz = i.z - this.at.z
       const visible =
         (outside || ((i.f === f || (p.stair && i.kind !== "stairs")) && !this.house.visible)) &&
-        i.on &&
+        (i.on || (heavyKinds.has(i.kind)&&!i.hp)) &&
         (i.gone < 0 || i.kind === "tree") &&
         i.id !== s.carry &&
         Math.abs(dx * sz - dz * sx) < v * asp + 3 &&

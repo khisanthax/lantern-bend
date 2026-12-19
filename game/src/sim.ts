@@ -1,3 +1,6 @@
+import {maximum,heavyKinds,strengthen,alignment,openings,layers,behind,repairInfo,repairable,repairDefense,attackBoxes} from "./defense"
+import {record,award} from "./journal"
+import { combatRules } from "./combat"
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
 import {stream,roam,retire,forget,capped,waveSize} from "./population"
 import {gather,seedSites} from "./forage"
@@ -185,8 +188,8 @@ export const action = z.discriminatedUnion("type", [
 export type Action = z.infer<typeof action>
 export const get = (s: State, id: string) => s.items.find((i) => i.id === id)!
 export const home = (p: Point) => Math.abs(p.x) < 10 && Math.abs(p.z) < 7
-export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State =>
-  schema.parse({
+export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State => {
+  const state = schema.parse({
     work:newKit(),
     version: 1,
     id,
@@ -207,6 +210,7 @@ export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State 
       water: 100,
       bag: {
         ...B.starterPlayer,
+        sling: 1,
         wood: 0,
         fiber: slot === "practice" ? 1 : 0,
         slow_mat: 0,
@@ -214,7 +218,7 @@ export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State 
         berry: 0,
         raw_water: 0,
       },
-      xp: {},
+      xp: { starter_sling: 1 },
       gold: 0,
       seat: "",
       shield: 0,
@@ -245,6 +249,9 @@ export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State 
     heard: 0,
     radius: 0,
   })
+  strengthen(state)
+  return state
+}
 export function validate(data: unknown, slot: Slot) {
   const s = schema.parse(data)
   // Preserve explicit historical entitlements without inferring one from a full bag.
@@ -308,6 +315,19 @@ export function validate(data: unknown, slot: Slot) {
     if (s.p.seat || s.paused || dist(s.p, flight(s.p.stair.progress)) > 0.001)
       throw Error("Invalid stair position")
   } else if (!s.p.f && s.p.x === 1.5 && s.p.z === 0) Object.assign(s.p, landing[0])
+  strengthen(s)
+  if (!s.p.xp.starter_sling) {
+    // The receipt also survives older clients because XP keys are retained.
+    if (!s.p.bag.sling && !s.storage.sling) {
+      const target = fits(s.p.bag, "sling", 1, capacity(s)) ? s.p.bag : s.storage
+      target.sling = 1
+      if (target === s.p.bag && !kit(s).quick.includes("sling")) {
+        const slot = kit(s).quick.indexOf("")
+        if (slot >= 0) kit(s).quick[slot] = "sling"
+      }
+    }
+    s.p.xp.starter_sling = 1
+  }
   return s
 }
 export const deployed = (s: State) =>
@@ -332,13 +352,15 @@ export function travelReason(s: State, name: string) {
 }
 export class Game {
   entryVisible:(point:Point)=>boolean=()=>false
+  shot?:{world:State;from:Point;to:Point;f:Floor;tick:number}
  station=""
-  constructor(public s: State) {}
+  constructor(public s: State) {strengthen(s)}
   events: { text: string; panel?: string }[] = []
   changed = false
   note(text: string, panel?: string) {
     this.events.push({ text, panel })
   }
+  learn(key:string,amount=1){record(this.s,key,amount);award(this.s,message=>this.note(message));this.changed=true}
   random() {
     return (this.s.seed = (Math.imul(this.s.seed, 1664525) + 1013904223) >>> 0) / 4294967296
   }
@@ -347,8 +369,20 @@ export class Game {
     const held=get(s,s.carry)
     s.undo = { items: structuredClone(s.items), look: { ...s.p.look },...(held&&!held.on&&held.gone<0&&held.id.startsWith("made_")?{pending:held.id}:{}) }
   }
-  sound(r: number, p: Point) {
-    Object.assign(this.s, { heard: this.s.tick + T, radius: r, noise: pos(p.x, p.z) })
+  sound(r: number, point: Point & { f?: Floor }, deliberate = false) {
+    const floor = point.f ?? 0
+    if (floor) return
+    const indoor = home(point)
+    const s = this.s
+    // Process genuine local evidence immediately so simultaneous independent
+    // sounds cannot overwrite each other before the next AI step.
+    for (const unit of s.units) {
+      if (dist(unit, point) > r) continue
+      if (indoor !== home(unit) && (!deliberate || indoor)) continue
+      unit.noise = pos(point.x, point.z)
+      unit.investigate = s.tick + combatRules.pursuitSeconds * T
+    }
+    Object.assign(s, { heard: 0, radius: r, noise: pos(point.x, point.z) })
   }
   go(to: Point, id = "", radius = 0.36) {
     const s = this.s,
@@ -404,7 +438,9 @@ export class Game {
     )
     Object.assign(p, flight(stair.progress))
     if (stair.progress > 0 && stair.progress < 1) return
+    const previousFloor=p.f
     p.f = stair.progress === 1 ? 1 : 0
+    if(previousFloor!==p.f)this.learn("stairs")
     delete p.stair
     p.path = []
     this.changed = true
@@ -446,15 +482,16 @@ export class Game {
     } else if (i.kind === "wardrobe") {
       this.command({ type: "pause" })
       this.note("", "look")
-    } else if (i.kind === "bed") this.command({ type: "sleep" })
+    } else if (i.kind === "bed") {this.learn("bed");this.command({ type: "sleep" })}
     else if (i.kind === "bookcase") this.command({ type: "carry", id })
     else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") this.note("", "storage")
-    else if(stations.has(i.kind)){this.station=i.id;this.note("",i.kind)}
+    else if(stations.has(i.kind)){this.learn("station");this.station=i.id;this.note("",i.kind)}
     else if(deployable(i.kind)) activate(this,i)
     else if (i.kind === "well" || i.kind === "sink") {
       const qty=kit(s).weapon==="bucket"&&p.bag.bucket?3:1
       if (!s.craft && (p.bag.cup||p.bag.bucket) && fits(p.bag, "raw_water", qty,capacity(s))) {
         p.bag.raw_water+=qty
+        this.learn("water",qty)
         this.note("Cup filled · Boil at the stove")
       } else this.note("You need your cup and space in your bag")
     } else if (["tree", "fiber", "stone", "berry"].includes(i.kind)) {
@@ -475,17 +512,21 @@ export class Game {
         if (slots(trial) > capacity(s)) return this.note("Your bag is full · Visit a cupboard")
       }
       p.cool = Math.ceil(9/(kit(s).weapon.endsWith("axe")?tier(kit(s).weapon):1)/(kit(s).wear.hands?1.25:1))
-      this.sound(i.kind === "tree" ? 14 : 3, p)
+      this.sound(i.kind === "tree" ? combatRules.hearing.chop : combatRules.hearing.walk, p)
       if (--i.hp > 0) return this.note("Chop! " + i.hp + " more")
       i.gone = s.day
       p.xp.gathering = (p.xp.gathering || 0) + 1
       if (i.kind === "tree") {
         p.bag.wood += 4
         p.bag.resin = (p.bag.resin || 0) + 1
+        this.learn("tree")
         this.note("+4 wood  ·  +1 resin")
       } else {
         const n = i.kind === "stone" ? 3 : 2 + Math.floor(this.random() * 3)
         p.bag[i.kind] += n
+        if(i.kind==="fiber")this.learn("fiber_hand",n)
+        if(i.kind==="stone")this.learn("stone",n)
+        if(i.kind==="berry")this.learn("berries",n)
         this.note("+" + n + " " + i.kind)
       }
     } else if (i.kind === "slow_mat") {
@@ -495,13 +536,18 @@ export class Game {
         i.charges = 10
         this.note("Slow mat recharged!")
       } else this.note("Bring 1 wood to recharge")
+    } else if ((i.kind==="door"||i.kind==="window")&&s.carry&&heavyKinds.has(get(s,s.carry)?.kind)){
+      const held=get(s,s.carry),q=alignment(held,i)
+      this.place(q,q.rot)
     } else if (i.kind === "door" || i.kind === "gate") {
+      this.learn("defense")
+      if(s.p.xp.quest_prepared)this.learn("repair")
       const dir = i.z > 0 ? 1 : -1
       const out = i.kind === "gate" ? p.z < i.z : home(p)
       this.go(pos(0, i.z + dir * (out ? 1.5 : -1.5)))
     } else if (i.id === "window" && get(s,s.carry)?.kind==="bookcase") {
       this.command({ type: "place", to: socket, rot: 1 })
-    } else if (i.id === "window") this.note("Glass " + i.hp + "/60 · Carry the bookcase here to block it")
+    } else if (i.kind === "window") {this.learn("defense");if(s.p.xp.quest_prepared)this.learn("repair");this.note("Glass " + i.hp + "/60 · Carry heavy furniture here to block it")}
     else if (i.kind === "locked") this.note("This house is locked")
     else this.note(label[i.kind] || "Home")
   }
@@ -560,6 +606,7 @@ export class Game {
           this.remember()
           p.look = look.parse(a.look)
           p.dressed = true
+          this.learn("dress")
         }
         break
       case "toggle":
@@ -597,9 +644,10 @@ export class Game {
           !i ||
           i.f !== p.f ||
           i.gone >= 0 ||
+          (maximum(i.kind)>0&&!i.hp) ||
           s.carry ||
           i.owner ||
-          !deployable(i.kind)&&!["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
+          !heavyKinds.has(i.kind)&&!deployable(i.kind)&&!["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
             i.kind,
           ) ||
           (!s.paused && dist(p, i) > range(i))
@@ -609,6 +657,7 @@ export class Game {
         p.path = []
         p.intent = ""
         s.carry = i.id
+        if(["bookcase","sofa","wardrobe","dresser","cabinet","table","chest","crate","large_crate"].includes(i.kind))this.learn("carry")
         this.note("Carrying " + (label[i.kind]||i.kind.replaceAll("_"," ")) + " · Tap a spot or use stairs")
         break
       }
@@ -638,7 +687,7 @@ export class Game {
  break
  case "upgrade":this.note(startOrder(s,a.id,a.station,true));break
  case "bind":this.note(bind(s,a.slot,a.key));break
- case "gear":this.note(useGear(s,a.key));break
+ case "gear":this.note(useGear(s,a.key));if(kit(s).weapon==="sling")this.learn("sling");break
  case "pack":this.note(changePack(s,a.key))
         break
       case "furnish": {
@@ -655,7 +704,7 @@ export class Game {
         )
         if(device(i.kind))i.charges=Object.entries(B.tools).find(([key])=>key===i.kind)?.[1].charges??10
         if(barriers.includes(i.kind))i.hp=40*(recipeFor(i.kind)?.level||1)
-        if(i.kind==="bookcase")i.hp=120
+        if(maximum(i.kind)){i.hp=maximum(i.kind);(kit(s).defenseItems??=[]).push(i.id)}
         i.on = false
         s.items.push(i)
         p.bag[a.id]--
@@ -690,12 +739,14 @@ export class Game {
           i.charges = 10
           s.items.push(i)
           p.bag.slow_mat--
+          this.learn("trap_place")
           this.note("Mat placed outside the kitchen window")
         } else this.note("Stand by the kitchen window with a new mat")
         break
       case "eat":
         if (p.bag.meal) {
           p.bag.meal--
+          this.learn("eat")
           p.hp = Math.min(100, p.hp + 25)
           p.food = Math.min(100, p.food + 45)
           this.note("Yum! +25 health")
@@ -704,29 +755,23 @@ export class Game {
       case "drink":
         if (p.bag.clean_water) {
           p.bag.clean_water--
+          this.learn("drink")
           p.water = Math.min(100, p.water + 50)
           this.note("Refreshing! +50 water")
         } else this.note("Fill your cup and boil water at the stove")
         break
       case "repair": {
-        const max: Record<string, number> = { window: 60, shelf: 120, back: 100, front: 100 }
-        const i = Object.keys(max)
-          .map((k) => get(s, k))
-          .find((i) => !p.f && i.f === 0 && dist(p, i) < 2.7 && i.hp < max[i.id] && i.id !== s.carry)
-        if (!i || !p.bag.wood) return this.note("Bring 1 wood near damaged glass, door or shelf")
-        if(occupied(s,i))
-          return this.note("Wait for the opening to clear")
-        i.hp = Math.min(max[i.id], i.hp + 30)
-        i.gone = -1
-        i.on = true
-        p.bag.wood--
-        this.note(label[i.kind] + " repaired · " + i.hp + " HP")
+        const i=repairable(s)[0]
+        if(!i)return this.note("Approach a damaged defense")
+        const result=repairDefense(s,i)
+        if(result==="Repaired"){this.learn("repair");this.note((label[i.kind]||i.kind)+" · "+i.hp+" HP")}else this.note(result)
         break
       }
       case "hold":
         kit(s).weapon=""
         if (!p.bag[a.tool]) return this.note("Check your bag for this tool")
         p.held = a.tool
+        if(a.tool==="bat")this.learn("bat")
         break
       case "smash": {
         if (!canReachGlass(s)) return this.note("Stand beside intact kitchen glass with the opening clear")
@@ -736,7 +781,7 @@ export class Game {
         const glass = get(s, "window")
         p.angle = Math.atan2(glass.x - p.x, glass.z - p.z)
         p.cool = 14
-        this.sound(8, p)
+        this.sound(combatRules.hearing.windowHit, p)
         glass.hp = Math.max(0, glass.hp - 12)
         this.note(glass.hp ? "Crack! Glass " + glass.hp + "/60" : "Glass shattered · Repair with wood")
         break
@@ -753,12 +798,8 @@ export class Game {
     if (!i) return "Missing"
     let x = Math.round(q.x * 4) / 4,
       z = Math.round(q.z * 4) / 4
-    const snap = i.kind === "bookcase" && !p.f && dist({ x, z }, socket) < 1.2
-    if (snap) {
-      x = socket.x
-      z = socket.z
-      rot = 1
-    }
+    const snap = !p.f && heavyKinds.has(i.kind) ? openings(s).find(open=>dist({x,z},alignment(i,open))<1.2) : undefined
+    if(snap)({x,z,rot}=alignment(i,snap))
     const b = bounds({ ...i, x, z, rot }),
       boxes = obstacles(s, p.f)
     if (
@@ -772,7 +813,7 @@ export class Game {
           near(p, b) ||
           near(landing[p.f], b) ||
           near(spawn, b) ||
-          Math.abs(x) < 1 + b.w / 2))
+          (!snap && Math.abs(x) < 1 + b.w / 2)))
     )
       return "Leave a clear path and stand nearby"
     if (i.w) {
@@ -782,7 +823,7 @@ export class Game {
         (p.f &&
           (!route(1, spawn, landing[1], test) ||
             s.items.some((bed) => bed.kind === "bed" && !route(1, landing[1], bed, test, range(bed))))) ||
-        (!p.f && (!route(0, landing[0], pos(0, 6), test) || s.units.some((u) => near(u, b))))
+        (!p.f && ((!route(0, landing[0], pos(0, 8), test) && !route(0, landing[0], pos(0, -8), test)) || s.units.some((u) => near(u, b))))
       )
         return "Keep the stairs and exits clear"
     }
@@ -799,8 +840,11 @@ export class Game {
     if(["pennant","bouquet"].includes(i.kind))i.charges=Number(s.items.some(a=>a.kind==="folding_ladder"&&a.f===p.f&&a.on&&dist(a,{x,z})<3))
     Object.assign(i, { x, z, rot, f: p.f, on: true })
     s.carry = ""
-    this.sound(12,p)
-    this.note(snap ? "Window barricaded · " + i.hp + " shelf HP" : "Placed " + (label[i.kind]||i.kind.replaceAll("_"," ")))
+    this.learn("place")
+    if(snap)this.learn(snap.kind==="window"?"window":"door")
+    if(device(i.kind)||i.kind==="slow_mat")this.learn("trap_place")
+    this.sound(combatRules.hearing.construction,p)
+    this.note(snap ? (label[snap.kind]||snap.kind)+" barricaded · " + i.hp + " HP" : "Placed " + (label[i.kind]||i.kind.replaceAll("_"," ")))
   }
   dawn(slept = false) {
     const s = this.s
@@ -813,7 +857,7 @@ export class Game {
         i.gone >= 0 &&
         (i.kind.startsWith("supply_")?s.day>=(kit(s).depleted[i.id]??i.gone+5):s.day - i.gone >= (i.kind === "tree" ? 10 : i.kind === "stone" ? 5 : 2)) &&
         !near(s.p, bounds(i)) &&
-        i.kind !== "bookcase"
+        !maximum(i.kind)
       ) {
         i.gone = -1
         i.hp = i.kind === "tree" ? 3 : 1
@@ -827,6 +871,7 @@ export class Game {
     if (s.wave || s.paid.includes(s.id + "-" + s.day)) return
     s.wave = B.clock.waveLimit * T
     s.held = 0
+    s.p.xp.quest_wave_damage=0
     kit(s).nextBurst=0
     s.reserve=Math.round(waveSize(s.day)*(1+w.additionalFractionPerExtraPlayer*(members-1)))
     s.waveHP = Math.round(30 * (1 + 0.1 * s.bosses) * (1 + boost(deployed(s))))
@@ -888,15 +933,23 @@ export class Game {
     const ranged=weapon.includes("bow")||weapon==="sling"
     const reach=ranged?10:weapon.includes("spear")?3.6:2
     if (weapon === "cup" || weapon==="bucket"||!p.bag[weapon]) return this.note("Equip the bat or axe to attack")
-    if(weapon==="sling"){if(!p.bag.stone)return this.note("Gather stones for your sling");p.bag.stone--}
     p.cool = weapon==="sling"?B.weapons.sling.interval*T:weapon.endsWith("sword")&&weapon!=="greatsword"?10:14
+    if(ranged){
+      this.learn("shot")
+      const terrain=p.f?obstacles(s,1):attackBoxes(s)
+      let to=pos(p.x,p.z)
+      for(let length=.25;length<=reach;length+=.25){const q=pos(p.x+Math.sin(p.angle)*length,p.z+Math.cos(p.angle)*length);if(!clear(p,q,terrain,.05))break;to=q}
+      this.shot={world:s,from:pos(p.x,p.z),to,f:p.f,tick:s.tick}
+      if(p.f)return this.note("Practice shot · Unlimited ammunition")
+    }
     // Respawn protection lasts the entire recovery window.
-    this.sound(8, p)
-    const terrain=obstacles(s,0,true)
+    this.sound(combatRules.hearing.melee, p)
+    const terrain=ranged||weapon.includes("spear")?attackBoxes(s):obstacles(s,0,true)
     const choices=s.units.filter(u=>!p.f&&dist(p,u)<=reach&&clear(p,u,terrain,.05))
     const u = choices.filter(q=>!ranged||active(s,"focus_drops")||dist(q,p)<=2||Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.25)
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
-    if (!u) return this.note(ranged?"Face a walker within 10 m":"Swing! Get within "+reach+" m")
+    if (!u) return this.note(ranged?"Aim within 10 m · Unlimited shots":"Swing! Get within "+reach+" m")
+    if(ranged){this.shot={world:s,from:pos(p.x,p.z),to:pos(u.x,u.z),f:p.f,tick:s.tick};if(home(p)&&!home(u))this.learn("cover")}
     p.angle = Math.atan2(u.x - p.x, u.z - p.z)
     if(/bat|maul|mace/.test(weapon)&&weapon!=="bat")u.slow=10*tier(weapon)
     if(weapon==="greatsword")for(const q of choices)if(q!==u&&Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.05)this.damage(q,20,p.id)
@@ -910,6 +963,7 @@ export class Game {
     u.hurt = 5
     this.changed = true
     if (u.hp > 0) return this.note("Bonk! −" + n)
+    if(actor===s.p.id)this.learn("kill")
     retire(s,u)
     s.units.splice(s.units.indexOf(u), 1)
     const credit = u.credit.length ? 7 : 0
@@ -926,6 +980,7 @@ export class Game {
       key = s.id + "-" + s.day
     if (s.paid.includes(key)) return
     s.paid.push(key)
+    if(!s.p.dead){this.learn("wave");if(!s.p.xp.quest_wave_damage)s.p.xp.quest_prepared=1}
     s.house += B.economy.waveBonusToHouse
     s.wave = 0
     s.reserve = 0
@@ -937,6 +992,7 @@ export class Game {
   tick(input: Input = { x: 0, z: 0 }) {
     const s = this.s,
       p = s.p
+    award(s,message=>{this.note(message);this.changed=true})
     if (s.paused) return
     s.tick++
     s.time++
@@ -969,15 +1025,15 @@ export class Game {
       p.water = Math.max(0, p.water - 1.5 / 1200)
       const n = Math.hypot(input.x, input.z),
         run = (n || p.path.length) && input.sprint && !s.carry && p.energy >= 0.5
-      if (!run && (n || p.path.length) && s.tick % 6 === 0) this.sound(kit(s).wear.feet==="cloth_shoes"?1:3, p)
+      if (!run && (n || p.path.length) && s.tick % 6 === 0) this.sound(kit(s).wear.feet==="cloth_shoes" || (n && (input.pressure ?? 1)<.5) ? combatRules.hearing.sneak : combatRules.hearing.walk, p)
       if (run) {
         p.tired = 30
         p.energy -= active(s,"endurance")?.3:kit(s).wear.feet==="runner_boots"?.35:kit(s).wear.feet==="hiking_boots"?.42:.5
-        this.sound(16, p)
+        this.sound(combatRules.hearing.sprint, p)
       } else if (p.tired) p.tired--
       else p.energy = Math.min(100, p.energy + (active(s,"energy")?1:0.6)*(active(s,"upset")?.5:1) * (p.food < 10 || p.water < 10 ? 0.75 : 1))
       const speed =
-        ((s.carry ? kit(s).wear.strap||p.hp<50&&active(s,"splint")?2.2:1.8 : run ? 4.2 : active(s,"chilled")&&!active(s,"warming_balm")?1.8:2.4) / T) * (n ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
+        ((s.carry ? kit(s).wear.strap||p.hp<50&&active(s,"splint")?2.2:1.8 : run ? combatRules.sprint : active(s,"chilled")&&!active(s,"warming_balm")?1.8:2.4) / T) * (n && !run ? Math.min(1, Math.max(0, input.pressure ?? 1)) : 1)
       if (p.stair) this.stepStairs(input, speed)
       else if (n) {
         this.stand()
@@ -1011,6 +1067,10 @@ export class Game {
         if (!p.path.length && p.intent) this.arrive()
       } else if (p.intent && !p.cool) this.arrive()
     }
+    if(!p.dead&&!p.stair&&s.tick%T===0){
+      if(p.f){if(p.x< -2)record(s,"room");else record(s,"hall")}
+      else if(forestContains(p.x,p.z))record(s,"forest")
+    }
     if (streaming && !p.dead && !p.f && !p.stair)
       for (const d of stops) {
         if (known(s, d.name)) continue
@@ -1042,8 +1102,8 @@ export class Game {
       p = s.p,
       boxes = obstacles(s, 0, true),
       glass = get(s, "window"),
-      shelf = s.items.find(i=>i.kind==="bookcase"&&i.on&&i.f===0&&dist(i,socket)<.1)??get(s,"shelf")
-    const blocked = shelf.f === 0 && dist(shelf, socket) < 0.1 && s.carry !== shelf.id && shelf.hp > 0
+      shelf = behind(s,glass)??get(s,"shelf")
+    const blocked = !!behind(s,glass)
     if (blocked && !glass.hp && s.units.some((u) => u.lane === "window" && dist(u, target) < 1.8)) s.held++
     let wi = 0,
       bi = 0
@@ -1058,27 +1118,14 @@ export class Game {
       if((u.immobilized??0)>s.tick){u.hitAt=0;continue}
       const win = u.lane === "window",
         idx = !u.wave?0:win ? wi++ : bi++
-      const obstacle = !u.wave
-        ? null
-        : win
-          ? glass.hp
-            ? glass
-            : blocked
-              ? shelf
-              : null
-          : get(s, "back").hp
-            ? get(s, "back")
-            : null
+      const opening=win?glass:get(s,"back")
+      const obstacle = u.wave?layers(s,opening)[0]:null
       const aim = win ? pos(-11, 3 + (idx % 3) * 0.5) : pos(((idx % 3) - 1) * 0.5, 8)
-      if ((s.heard === s.tick+T || s.heard===s.tick+T-1)&&dist(u,s.noise)<=s.radius&&(!p.f||s.noise.x!==p.x||s.noise.z!==p.z)&&(!home(s.noise)||!u.wave)) {
-        u.investigate = s.tick + 12*T
-        u.noise = { ...s.noise }
-      }
       const sees =
         (p.stair ? p.stair.progress < 0.28 : !p.f) && !p.dead && dist(p, u) < (active(s,"hidden")?4:kit(s).wear.body==="camouflage_coat"?8:12) && !(screened&&u.x<glass.x&&p.x>glass.x&&Math.abs(u.z+(p.z-u.z)*(glass.x-u.x)/(p.x-u.x)-glass.z)<1.2) && clear(u, p, boxes, 0.1)
       if(sees){
        if(u.focus!=="player"||s.tick%T===0)for(const ally of s.units)if(!ally.wave&&ally!==u&&dist(u,ally)<8&&ally.focus!=="player"){
-        ally.noise=pos(p.x,p.z);ally.investigate=s.tick+12*T
+        ally.noise=pos(p.x,p.z);ally.investigate=s.tick+combatRules.pursuitSeconds*T
        }
        u.noise=pos(p.x,p.z);u.investigate=s.tick+12*T
       }
@@ -1144,12 +1191,10 @@ export class Game {
           this.note("Home in 5 seconds")
         }
       } else if (!sees && obstacle && obstacle.hp) {
-        const shield=protectionFor(s,obstacle)
-        if(shield){shield.hp=Math.max(0,shield.hp-2);this.note(shield.kind+" · "+shield.hp+" HP");continue}
+        s.p.xp.quest_wave_damage=1
         obstacle.hp = Math.max(0, obstacle.hp - 2)
-        if (!obstacle.hp && obstacle === shelf) {
-          shelf.gone = s.day
-          shelf.on = false
+        if (!obstacle.hp && heavyKinds.has(obstacle.kind)) {
+          obstacle.on = false
         }
         this.note(
           obstacle.hp

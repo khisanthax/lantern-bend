@@ -9,6 +9,9 @@ test("grove depletion, missing tools, pack limit and 2/5/10 day regrowth", () =>
     s = g.s
   const nodes = s.items.filter((i) => i.id.startsWith("grove_"))
   assert.equal(nodes.length, 148)
+  // Leave the new ranged starter in storage during this resource-capacity fixture.
+  s.storage.sling=s.p.bag.sling
+  s.p.bag.sling=0
   const harvest = (id: string) => {
     s.p.cool = 0
     s.p.intent = id

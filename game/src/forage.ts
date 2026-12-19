@@ -1,3 +1,4 @@
+import {record} from "./journal"
 import data from "./workshop.private.json"
 import { initial, prop, dist, label, type Item, T } from "./content"
 import { stops } from "./district"
@@ -72,6 +73,9 @@ export function gather(s: State, i: Item) {
       : 2
   if (!fits(b, k, amount, capacity(s))) return "Store items to free bag space"
   b[k] = (b[k] || 0) + amount
+  if(!tool && (k==="wood"||k==="fiber"))record(s,k+"_hand",amount)
+  if(k==="stone"||k==="berries")record(s,k,amount)
+  if(k==="raw_water")record(s,"water",amount)
   p.xp.gathering = (p.xp.gathering || 0) + 1
   const recovery = /cars|kitchens|salvage|grounds/.test(i.id) ? 3 : tool === "pick" ? 5 : 2
   i.gone = s.day

@@ -52,7 +52,7 @@ for(const r of available)test("output interaction "+r.output,()=>{
  if(weapon(k))assert.equal(kit(s).weapon,k)
  else if(gearSlot(k))assert.equal(kit(s).wear[gearSlot(k)],k)
  else if(packs[k])assert.equal(capacity(s),packs[k])
- else if(k==="repair_kit"||k==="mallet")assert.equal(get(s,"back").hp,100)
+ else if(k==="repair_kit"||k==="mallet")assert.equal(get(s,"back").hp,250)
  else{
  assert.equal(p.bag[k],0)
  assert.ok(p.hp>25||p.energy>10||p.food>10||p.water>10||Object.keys(kit(s).buffs).length||k==="antidote"&&!kit(s).buffs.upset)

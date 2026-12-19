@@ -57,7 +57,7 @@ for (const slot of ["normal", "practice"] as const) {
     until(g, () => !g.s.carry)
     assert.equal(g.s.items.filter((i) => i.id === "shelf").length, 1)
     assert.equal(dist(get(g.s, "shelf"), socket), 0)
-    assert.equal(get(g.s, "shelf").hp, 120)
+    assert.equal(get(g.s, "shelf").hp, 1000)
   })
 }
 test("earlier stair approach re-routes to an actual landing, blocked exit cancels safely", () => {

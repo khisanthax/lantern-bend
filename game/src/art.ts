@@ -1,3 +1,4 @@
+import {heavyKinds} from "./defense"
 import { crown } from "./canopy"
 import { painted, finish } from "./paint"
 import { rise, treads, run } from "./content"
@@ -681,6 +682,10 @@ export function model(i: Item, style: Style, day: number) {
     w = soft ? "#a7644b" : oak
   const leg = (x: number, z: number, h: number) => {
     for (const t of [-1, 1]) for (const j of [-1, 1]) b(dark, x * t, h / 2, z * j, 0.117, h, 0.117)
+  }
+  if(heavyKinds.has(i.kind)&&!i.hp){
+    for(let j=0;j<7;j++)r(j%2?oak:dark,Math.sin(j*2.4)*i.w*.28,.1+(.03*j),Math.cos(j*2.4)*i.d*.26,Math.max(.3,i.w*.44),.14,.18,0,j*.65)
+    return a.mesh(true)
   }
   switch (i.kind) {
     case "bed":

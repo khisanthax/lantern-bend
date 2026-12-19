@@ -10,6 +10,10 @@ import { movement, controls, initialYaw, initialPitch } from "./controls"
 import { restriction, canReachGlass } from "./sim"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
+import {maximum,repairInfo,repairable,heavyKinds,alignment,openings} from "./defense"
+import {quests,recommended,progress,completed,unlocked,toggleTrack} from "./journal"
+import "./journal.css"
+import {combatRules} from "./combat"
 import {extraHealth,deployable,weapon,gearSlot} from "./gear"
 import {kit,capacity,stations,level,upgrades,reason,stationFor,packs} from "./workshop"
 import materialGuide from "./workshop.private.json"
@@ -397,6 +401,8 @@ const fields: Record<string, string[]> = {
 }
 let pick = 1,
   track = -1
+let journalSelected=""
+let journalTab="Active"
 function open(name: string) {
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
@@ -424,6 +430,8 @@ function open(name: string) {
   }
   pad.reset()
   panel = name
+  journalTracker.hidden=true
+  if(name==="bag")g.learn("bag")
   aside.hidden = false
   keys.clear()
   renderPanel()
@@ -507,6 +515,13 @@ function renderPanel() {
   const heading = (title: string) =>
     "<header><h1>" + title + "</h1>" + square("close", "Close", "X") + "</header>"
   let html = ""
+  if(panel==="journal"){
+    const group=quests.filter(q=>journalTab==="Completed"?completed(s,q):journalTab==="Upcoming"?!completed(s,q)&&!unlocked(s,q):!completed(s,q)&&unlocked(s,q))
+    const selected=quests.find(q=>q.id===journalSelected)
+    html=heading("Survivor’s Journal")+`<p>${quests.filter(q=>completed(s,q)).length}/30 · ${s.p.xp.survivor||0}/775 XP</p><div class="journal-tabs">${["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")}</div>`
+    if(selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location==="Forest"||selected.location==="Yard"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
+    html+=group.map(q=>{const n=progress(s,q);return `<div class="quest-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<span>${q.title}<small>${q.location} · ${n.done}/${n.total} · ${q.reward} XP</small></span>${btn("jdetail-"+q.id,"Details")}</div>`}).join("")
+  }
   const itemIcon = (k: string) => picture(k, ico(supplyIcon(k)))
   const setting = (id: string, word: string, value: string, i?: Icon) =>
     row(value, btn(id, word + " · " + value, i, "", word))
@@ -733,10 +748,7 @@ function renderPanel() {
       (!id || tool(id) || ["meal", "clean_water", "chair", "table", "slow_mat"].includes(id)
         ? btn("craftMenu", "Craft", "Hammer")
         : "") +
-      ico("TreePine") +
-      (p.bag.wood || 0) +
-      "/1" +
-      btn("repair", "Repair", "Hammer") +
+      "" +
       "</div>"
   }
   if (panel === "storage") {
@@ -873,7 +885,15 @@ function doAction(key: string) {
     l = view.preview,
     parts = key.split("-"),
     field = parts[1] as keyof Look
+  if(key==="barricade"){const i=get(s,s.carry);if(i){const target=openings(s).sort((a,b)=>dist(a,p)-dist(b,p))[0];if(target){const q=alignment(i,target);ghost=q;rot=q.rot;say("Barricade · "+maximum(i.kind)+" HP · Tap Place")}}return}
+  if(key==="journal"){journalSelected="";open("journal");return}
+  if(key==="jcollapse"){s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true;return}
+  if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";renderPanel();return}
+  if(parts[0]==="jdetail"){journalSelected=parts[1];open("journal");return}
+  if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){toggleTrack(s,q);g.changed=true;renderPanel()}return}
+  if(parts[0]==="jlocate"){open("map");return}
   if (parts[0] === "item") {
+    if(panel==="bag"&&s.p.bag[parts[1]])g.learn("inspect")
     chosen = parts[1]
     renderPanel()
     return
@@ -1088,7 +1108,7 @@ function doAction(key: string) {
       break
     case "run":
       running = !running
-      say(running ? "Tap to run!" : "Back to walking")
+      say(running ? "Running · 4.8 m/s while stamina lasts" : "Back to walking")
       break
     case "reduced":
       view.reduced = !view.reduced
@@ -1260,6 +1280,11 @@ deck.innerHTML =
   '<div id="stick" aria-label="Movement joystick"><i></i></div><div id="tools"></div>' +
   btn("swing", "Attack", "Swords", "attack")
 document.body.append(deck)
+const journalTracker=document.createElement("section")
+journalTracker.id="quest-tracker"
+journalTracker.setAttribute("aria-label","Quest tracker")
+document.body.append(journalTracker)
+let journalMarkup=""
 // Mobile browsers suppress compatibility clicks during multi-touch.
 $(".attack").onpointerdown = (e) => {
   if (e.button === 0 && !panel && !recovery) cmd({ type: "swing" })
@@ -1415,6 +1440,12 @@ let barKey = "",
   balances: [State, number, number] | undefined
 const hudTemplates: string[] = []
 function update() {
+  journalTracker.hidden=!!panel||!!recovery
+  if(!journalTracker.hidden){
+    const list=s.p.xp.quest_collapsed?[]:recommended(s)
+    const markup=`<div class="quest-head">${btn("journal","Journal","Star")}${btn("jcollapse",s.p.xp.quest_collapsed?"Expand":"Collapse",s.p.xp.quest_collapsed?"Plus":"Minus")}</div>`+list.map(q=>{const n=progress(s,q);return `<div class="quest-track-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<div>${btn("jdetail-"+q.id,q.title,undefined,"",q.title)}<small>${n.done}/${n.total}</small><progress max="${n.total}" value="${n.done}"></progress></div></div>`}).join("")
+    if(markup!==journalMarkup){journalTracker.innerHTML=markup;journalMarkup=markup}
+  }
   const bag = s.p.bag,
     held = s.p.held ?? "bat"
   const smash = canReachGlass(s)
@@ -1426,7 +1457,7 @@ function update() {
    $("#tools").innerHTML=bar.map((k,i)=>{
     const n=bag[k]||0,digit=(i+1)%10
     const code=n&&["bat","axe","cup"].includes(k)?k:"quick-"+i
-    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n:"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(supplyIcon(k)))+'<b data-count="'+n+'"></b>':'<i data-count="＋"></i>'))
+    return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n+(/sling|bow/.test(k)?" · ∞ shots":""):"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(supplyIcon(k)))+'<b data-count="'+n+'"></b>':'<i data-count="＋"></i>'))
    }).join("")+(smash?btn("smash","Strike glass","Hammer"):"")
   }
   if (balances?.[0] === s) {
@@ -1446,17 +1477,8 @@ function update() {
   const p = s.p,
     night = s.time >= day,
     next = s.day + ((3 - (s.day % 3)) % 3) + (night && s.day % 3 === 0 ? 3 : 0)
-  const damaged =
-    !p.f &&
-    ["window", "shelf", "front", "back"].find((id) => {
-      const i = get(s, id)
-      return (
-        !i.f &&
-        i.id !== s.carry &&
-        i.hp < (id === "window" ? 60 : id === "shelf" ? 120 : 100) &&
-        dist(p, i) < 2.7
-      )
-    })
+  const damaged = repairable(s)[0]
+  const repair = damaged ? repairInfo(s,damaged) : undefined
   const near = nearest(),
     hint = p.stair
       ? btn("ascend", "Up", "House") + btn("halt", "Stop", "X") + btn("descend", "Down", "Footprints")
@@ -1473,10 +1495,8 @@ function update() {
               btn("cancel", "Cancel")
             : damaged
               ? '<span class="making">' +
-                ico("TreePine") +
-                (bag.wood || 0) +
-                "/1</span>" +
-                btn("repair", "Repair", "Hammer")
+                (label[damaged.kind]||friendly(damaged.kind))+" "+damaged.hp+"/"+repair!.max+" HP · "+repair!.material+" "+repair!.owned+"/"+repair!.cost+"</span>" +
+                btn("repair", "Repair", "Hammer",repair!.owned<repair!.cost?"disabled":"")
               : tips && !p.dressed && !restriction(s)
                 ? ""
                 : near && dist(p, near) < range(near)
@@ -1611,7 +1631,7 @@ function update() {
     square("plus", "Zoom in", "Plus") +
     square("minus", "Zoom out", "Minus") +
     square("swap", "Switch art style", "Palette") +
-    square("run", running ? "Walk" : "Run", "Footprints") +
+    square("run", running ? "Walk" : "Run", "Footprints") + (running ? `<span class="run-status">${p.energy<.5?"Rest · No energy":"Running"}</span>` : "") +
     "</div>" +
     '<div class="slot">' +
     (slot !== "practice"
@@ -1644,8 +1664,8 @@ function update() {
       ? ""
       : s.carry && s.paused
         ? btn("carryOut", "Carry with me", "Footprints")
-        : get(s,s.carry)?.kind==="bookcase" && !p.f
-          ? btn("window", "Barricade", "Shield", "primary", "Barricade")
+        : heavyKinds.has(get(s,s.carry)?.kind) && !p.f
+          ? btn("barricade", "Barricade", "Shield", "primary", "Barricade")
           : streaming && !p.f && dist(p, pos(0, 0)) > 32
             ? ""
             : btn("stairs", p.f ? "Downstairs" : "Upstairs", "House", s.carry ? "primary" : "")) +
@@ -1742,12 +1762,12 @@ function update() {
       )
       for (const id of ["front", "back"]) {
         const door = get(s, id)
-        if (s.wave || door.hp < 100)
+        if (s.wave || door.hp < maximum(door.kind))
           tag(
             door,
             2.5,
             (door.hp ? "Door " + door.hp : "Broken") +
-              '<progress max="100" value="' +
+              '<progress max="'+maximum(door.kind)+'" value="' +
               door.hp +
               '"></progress>',
           )
@@ -1829,6 +1849,7 @@ function frame(t: number) {
   if (s.p.stair) ghost = null
   view.ghost = ghost
   view.rot = rot
+  view.showShot(s,g.shot)
   view.draw(s, dt, t)
   placeName(view, !!s.p.dead)
   if (!readout.hidden) {

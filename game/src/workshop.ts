@@ -1,3 +1,4 @@
+import {record,stationCredit} from "./journal"
 import {group} from "./population"
 import { z } from "zod";
 import data from "./workshop.private.json";
@@ -41,7 +42,7 @@ const links = () => [
   "meal",
   "clean_water",
   "slow_mat",
-  "",
+  "sling",
   "",
   "",
   "",
@@ -60,6 +61,7 @@ export const workshop = z
     depleted: z.record(z.string(), z.int().nonnegative()),
     groups:group.array().max(100).optional(),
     nextBurst: z.int().nonnegative().default(0),
+    defenseItems: z.array(z.string()).optional(),
   })
   .passthrough();
 export function newKit(minimum = 10): z.infer<typeof workshop> {
@@ -214,6 +216,13 @@ export function settle(s: State, cancel = false) {
   }
   if (cancel) return "Supplies returned";
   s.p.xp[r.skill] = (s.p.xp[r.skill] || 0) + B.skills.recipeXp;
+  if (r.station === "hands") record(s,"hand")
+  else if(!r.opens)stationCredit(s,r.station)
+  if (r.opens) record(s,"upgrade")
+  if (r.output === "clean_water") record(s,"boil")
+  if (r.output === "meal") record(s,"cook")
+  if (["bat","wood_sword","sling","axe"].includes(r.output)) record(s,"weapon")
+  if (["slow_mat","spike_board","spike_strip","snare_mat","dart_trap"].includes(r.output)) record(s,"trap_craft")
   return r.output === "slow_mat"
     ? "Mat ready! Place it by the kitchen window"
     : r.name + " ready!";

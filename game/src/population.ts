@@ -1,3 +1,4 @@
+import { combatRules } from "./combat"
 import { z } from "zod"
 import { initial, pos, dist, T, B, type Point, type Box } from "./content"
 import { valid, clear, obstacles, route, follow } from "./nav"
@@ -55,7 +56,7 @@ export function seedGroups(boxes = obstacles({ items: initial(), carry: "" }, 0,
 }
 export const waveSize = (day: number) =>
   Object.values(data.Population.soloWavesByNight)[Math.min(5, Math.max(0, Math.floor(day / 3) - 1))]
-export const capped = (speed: number) => Math.min(3.3, B.player.sprint - 0.01, Math.max(0, speed)) / T
+export const capped = (speed: number) => Math.min(combatRules.maximumZombieSpeed, combatRules.sprint - 0.01, Math.max(0, speed)) / T
 export function retire(s: State, u: Enemy) {
   if (!u.id.startsWith("mob_")) return
   const [, i, j] = u.id.split("_"),

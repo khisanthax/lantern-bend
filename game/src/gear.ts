@@ -1,3 +1,5 @@
+import { maximum, repairable } from "./defense"
+import {record} from "./journal"
 import { B, near, bounds, type Item, dist, T } from "./content"
 import type { State } from "./sim"
 import { kit, recipeFor, changePack, packs, friendly, stations } from "./workshop"
@@ -167,20 +169,15 @@ export function useGear(s: State, id: string) {
       a.buffs.hearty_hp = 15
     }
   } else if (id === "repair_kit" || id === "mallet") {
-    const fixture = s.items.find(
-      (i) =>
-        i.f === p.f &&
-        dist(i, p) < 3 &&
-        ["door", "window", "bookcase"].includes(i.kind) &&
-        i.hp < ({ door: 100, window: 60, bookcase: 120 } as Record<string, number>)[i.kind],
-    )
+    const fixture=repairable(s)[0]
     if (!fixture) return "Stand by a damaged door, window or shelf"
     if (occupied(s, fixture)) return "Wait for the opening to clear"
     if (id === "mallet") {
       if (!p.bag.wood) return "Bring wood for repairs"
       p.bag.wood--
     }
-    fixture.hp = fixture.kind === "door" ? 100 : fixture.kind === "window" ? 60 : 120
+    fixture.hp = maximum(fixture.kind)
+    record(s,"repair")
     fixture.on = true
     fixture.gone = -1
   } else if (id === "bandage" || r.station === "apothecary_table") {

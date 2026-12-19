@@ -131,10 +131,10 @@ test("rollback keeps intervening gains, cancels unspent orders and checks owners
   assert.equal(next.p.bag.wood, 3);
   assert.equal(next.work?.minimum, 10);
   assert.equal(next.work?.job, undefined);
-  assert.equal(
-    readWorld(value, "normal", undefined, { ...side, player: "other" }).work,
-    undefined,
-  );
+  const unrelated=readWorld(value, "normal", undefined, { ...side, player: "other" })
+  assert.equal(unrelated.work?.minimum,16)
+  assert.equal(unrelated.work?.job,undefined)
+  assert.deepEqual(unrelated.work?.wear,{})
 });
 
 test("undo restores pending placement, cancellation refunds one real item",()=>{
@@ -166,7 +166,7 @@ test("repair kits cannot close an occupied entrance",()=>{
  assert.equal(door.hp,0);assert.equal(s.p.bag.repair_kit,1)
  s.p.z-=1.8
  g.command({type:"gear",key:"repair_kit"})
- assert.equal(door.hp,100);assert.equal(s.p.bag.repair_kit,0)
+ assert.equal(door.hp,250);assert.equal(s.p.bag.repair_kit,0)
 })
 
 test("refunded placement cannot be duplicated by decoration undo",()=>{
