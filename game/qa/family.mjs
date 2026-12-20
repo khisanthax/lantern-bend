@@ -45,8 +45,13 @@ try {
     )
     await settle()
   }
-  await p.goto("http://127.0.0.1:5177/")
+  const origin=process.env.LB_QA_ORIGIN||'http://127.0.0.1:5177/'
+  assert.match(origin,/^http:\/\/127\.0\.0\.1:\d{4,5}\/?$/)
+  await p.goto(origin)
   await wait(() => window.lb?.view.items.size)
+  // The family course uses the original home and opening geometry. Exercise
+  // that supported legacy save explicitly alongside the separate Moonlight UI suites.
+  await p.evaluate(async()=>{const {freshLegacy}=await import('/src/sim.ts');const {store}=await import('/src/store.ts');Object.assign(lb.g.s,freshLegacy('normal'));delete lb.g.s.layout;lb.view.init=true;await lb.save();if(await store.load('practice'))throw Error('Expected empty practice fixture');await store.save(freshLegacy('practice'))})
   await snap("home")
   await tap("look")
   for (let j = 0; j < 6; j++) await tap("detail-" + j)
@@ -168,6 +173,7 @@ try {
   await wait(() => window.lb?.view.mode === 1 && lb.view.daylight)
   await tap("practice")
   await wait(() => lb.g.s.slot === "practice")
+  assert.equal(await p.evaluate(()=>lb.g.s.layout),undefined,'Loaded the separate legacy practice fixture')
   await tap("dusk")
   await tap("look")
   await wait(() => document.querySelector("#toast").getAttribute("aria-label")?.startsWith("ZOMBIE WAVE"))

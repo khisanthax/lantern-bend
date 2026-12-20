@@ -20,8 +20,13 @@ try {
       .tap()
   const here = async (p) => page.evaluate((p) => lb.view.screen(p, 0), p)
   const shoot = async (name) => page.screenshot({ path: "evidence/" + name + ".jpg", quality: 94 })
-  await page.goto("http://127.0.0.1:5177/")
+  const origin=process.env.LB_QA_ORIGIN||'http://127.0.0.1:5177/'
+  assert.match(origin,/^http:\/\/127\.0\.0\.1:\d{4,5}\/?$/)
+  await page.goto(origin)
   await wait(() => window.lb?.view.items.size > 0)
+  // This historical course verifies an existing pre-Moonlight save. Keep
+  // its exact placement and navigation assertions; the new layout has its own QA.
+  await page.evaluate(async()=>{const {freshLegacy}=await import('/src/sim.ts');Object.assign(lb.g.s,freshLegacy('normal'));delete lb.g.s.layout;lb.view.init=true;await lb.save()})
   await page.keyboard.down("ArrowLeft")
   await wait(() => lb.g.s.p.x < -4.15)
   await page.keyboard.up("ArrowLeft")
