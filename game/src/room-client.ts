@@ -13,6 +13,7 @@ export class RoomClient {
   private stopped=false
   private connected=false
   private delay=500
+  private attempts=0
   private timer?:ReturnType<typeof setTimeout>
   private seq=0
   private number=0
@@ -24,7 +25,7 @@ export class RoomClient {
   constructor(readonly id:string,readonly player:string,private update:(message:RoomView)=>void,private status:(message:string,fatal?:boolean)=>void){}
   connect(){
     if(this.stopped||this.socket||document.hidden)return
-    this.status("Connecting to shared world…")
+    this.status(this.attempts?"Reconnecting…":"Connecting…")
     const socket=this.socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+this.id+"?wire="+sharedWire)
     socket.onmessage=event=>{
       if(this.socket!==socket)return
@@ -38,6 +39,7 @@ export class RoomClient {
           this.players=m.players
           this.connected=true
           this.delay=500
+          this.attempts=0
           this.seq=Math.max(this.seq,m.ack)
           this.pending=this.pending.filter(c=>c.seq>m.ack)
           for(const c of this.pending)this.send(c)
@@ -66,6 +68,12 @@ export class RoomClient {
         this.status(event.code===4009?"Your world is open on another device.":"Your shared world access changed.",true)
         return
       }
+      this.attempts++
+      if(!this.state&&this.attempts>=6&&navigator.onLine){
+        this.stopped=true
+        this.status("World unavailable.",true)
+        return
+      }
       if(event.code===1008){this.delay=Math.max(this.delay,2000);this.status("Too many actions · Reconnecting…")}
       else this.status("Connection interrupted · Reconnecting…")
       this.reconnect()
@@ -88,6 +96,12 @@ export class RoomClient {
     if(!this.send(message)){this.seq--;return false}
     this.pending.push(message)
     return true
+  }
+  async finishActions(){
+    const deadline=performance.now()+4000
+    while(this.pending.length&&this.connected&&performance.now()<deadline)
+      await new Promise(resolve=>setTimeout(resolve,50))
+    return this.pending.length===0
   }
   input(input:Input){
     if(!this.connected||!this.state)return

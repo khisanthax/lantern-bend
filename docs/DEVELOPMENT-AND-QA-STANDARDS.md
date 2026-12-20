@@ -1,5 +1,7 @@
 # Development and QA standards
 
+See section 17 for permanent development-efficiency and AI-usage requirements.
+
 Permanent owner direction for Lantern Bend, 2026-12-19. Apply to development, debugging, design implementation, testing, optimization and deployment. The request defines the outcome. Criteria describe proof, tests supply evidence and independent review challenges it. Deployment needs authorization. Completion needs proof. Developers and reviewers must find omissions before the player does.
 
 ## 1. Definition of done
@@ -96,3 +98,18 @@ Within approved scope choose order and techniques, branch, resolve compatible co
 Continue without routine permission or progress acknowledgments. Investigate failed approaches, try reasonable alternatives and complete independent objectives while blocked. Maintain durable checkpoints with exact revisions, evidence, outstanding IDs and safe resumption instructions across sessions. Never bypass safeguards, weaken tests, hide failures or silently narrow scope.
 
 Stop only for unavailable access, required human or physical acceptance, unresolved material account or save risk, irreversible operations beyond authority, material design decisions outside scope or technical blockers after exhausting reasonable alternatives and independent work. Report the exact blocker, attempts, completed and remaining work and smallest required owner action.
+
+## 17. Development efficiency and AI usage conservation
+
+Optimize for verified completion per unit of AI usage. These practices apply alongside every existing safety, quality and release obligation.
+
+1. Keep CURRENT-STATE.md concise and current. Record approved scope, main commit, active deployment, current assignment, remaining requirements, relevant files, latest verification and blockers. Confirm repository and deployment identity before relying on it. Resume from the checkpoint after interruptions.
+2. Inspect relevant source and dependencies first. Prefer focused implementation and the simplest reliable approach. Avoid speculative refactors or unrelated investigation.
+3. Run focused tests while changing a component, broader regression at meaningful integration checkpoints, and the complete applicable suite before authorized deployment. Identify what each change invalidates. Preserve valid prior evidence where runtime, dependencies, configuration, test assertions and scenario remain equivalent. Record that basis rather than rerunning expensive unrelated checks for minor corrections.
+4. Prefer reusable scripts, parameterized cases and automated assertions over repetitive manual or AI-driven checks. Every approved requirement still needs individual evidence. Sampled or untested behavior remains explicitly outstanding.
+5. Consolidate independent reviews into coherent implementation batches and correct findings together where practical. Preserve fresh independent approval of the exact final candidate, and renew review and affected tests after material changes.
+6. Keep LOGBOOK.md entries concise, chronological and evidence-based. Link matrices, reports and artifacts instead of reproducing them. Automate routine sanitized checkpoint and report generation where practical, keeping the required remote publication and verification.
+7. Use compact summaries, targeted file reads and bounded command output. Consult detailed history, large artifacts, screenshots and logs only when relevant to the current decision.
+8. Bundle related authorized work into coherent releases. Avoid unnecessary intermediate deployments. Preserve rollback, release authorization and infrastructure identity checks.
+9. Use proportionate reasoning and the simplest reliable implementation. Prefer lower-cost models or lower reasoning effort for routine work where available. Escalate for complexity, repeated failures or material risk.
+10. Continue autonomously. Never restart completed work, invalidate valid evidence, weaken authentication or save integrity, omit required acceptance tests, or bypass independent approval and deployment safeguards to reduce usage.

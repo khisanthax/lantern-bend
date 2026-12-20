@@ -5,7 +5,7 @@ export function browser(shared=false) {
   const el = (tag, label, parent = body, attrs = {}) => {
     const item = document.createElement(tag)
     const captions = {
-      "Continue with Google":"Google","Play Lantern Bend":"Play","Back to player access":"Back",
+      "Continue with Google":"Google","Play Lantern Bend":"Play","Back to player access":"Back","Join a friend":"Join",
       "Restart verification":"Retry","Recover with Google":"Recover","Use backup key":"Restore",
       "I’ve saved it":"Done","New setup pass":"Pass","Replace words":"Replace",
       "Forget all browsers":"Forget","Resume access":"Resume","Pause access":"Pause",
@@ -120,6 +120,7 @@ export function browser(shared=false) {
   }
   function go(path) {
     resetOtherTabs()
+    if(path==="/")sessionStorage.setItem("lb-fresh-login","1")
     location.replace(path==="/"&&sessionStorage.getItem("lb-pending-invite")?"/invite":path)
   }
   function showOnce(result, done=load) {
@@ -224,6 +225,7 @@ export function browser(shared=false) {
       await request("words", { words: words.value, pass: pass.value, remember: remember.checked })
       go("/")
     })
+    if(shared)link("Join a friend","/invite",body)
     if (info.google) {
       const recover = section("Google backup key")
       const restore = el("form", "", recover)

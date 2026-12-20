@@ -4,6 +4,8 @@ All milestones follow the [development and QA standards](docs/DEVELOPMENT-AND-QA
 
 The owner controls sequencing and scope. The targets below describe acceptance criteria. The owner authorized local play, a private hosted development preview and draft review. Later work requires a separate decision.
 
+The multiplayer simplification and iPad installation follow-up is in local verification, tracked by [MI01–MI42](docs/playtesting/multiplayer-install.md). Existing post-reset development remains active until release gates pass.
+
 | Stage | Status | Exit check |
 | --- | --- | --- |
 | Foundation | Established | Public development record, reviewed reference data, independent free infrastructure, separate targets and tested safeguards |

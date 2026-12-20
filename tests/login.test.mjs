@@ -31,7 +31,7 @@ async function fixture() {
       }
     },
   }
-  initialize(db.sql)
+  initialize(db.sql,db.atomic)
   const key = secret()
   const approved = {}
   for (const who of ["manager", "second", "player"])
@@ -152,6 +152,42 @@ test("Google checks trust, approved membership, one-use browser challenge and st
   assert.equal(sql("SELECT count(*) n FROM people")[0].n, 1)
 })
 
+test("installation manifest and three icon sizes are public, protected game assets are not",async()=>{
+ const {env,device}=await fixture()
+ env.LB_MODE="players"
+ const anonymous=device()
+ const root=await anonymous.request("/")
+ assert.equal(root.status,401)
+ const html=await root.text()
+ assert.match(html,/apple-mobile-web-app-capable/)
+ assert.match(html,/\/manifest\.webmanifest/)
+ assert.match(html,/\/app-icon-180\.png/)
+ assert.match(root.headers.get("Content-Security-Policy"),/manifest-src 'self'/)
+ for(const path of ["/manifest.webmanifest","/app-icon-180.png","/app-icon-192.png","/app-icon-512.png"]){
+  const response=await anonymous.request(path)
+  assert.equal(response.status,200)
+  assert.match(response.headers.get("Content-Type"),path.endsWith(".png")?/image\/png/:/application\/manifest\+json/)
+  assert.match(response.headers.get("Cache-Control"),/no-store/)
+ }
+ assert.equal((await anonymous.request("/assets/index-game.js")).status,401)
+ assert.equal((await anonymous.request("/app-icon-999.png")).status,401)
+})
+test("device world copy is signed for the immutable authenticated player, not shared with another account",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const owner=device(),other=device(),anonymous=device()
+ const digest="a".repeat(64)
+ await anonymous.call("transfer-sign",{digest},401)
+ await owner.google("copy-owner");await other.google("copy-other")
+ const id=(await owner.call("profile")).id
+ const signed=await owner.call("transfer-sign",{digest})
+ assert.equal(signed.player,id)
+ assert.match(signed.signature,/^[a-f0-9]{64}$/)
+ assert.equal((await owner.call("transfer-verify",{digest,signature:signed.signature})).player,id)
+ await other.call("transfer-verify",{digest,signature:signed.signature},403)
+ await owner.call("transfer-verify",{digest:"b".repeat(64),signature:signed.signature},403)
+ await owner.call("transfer-verify",{digest,signature:"b".repeat(64)},403)
+ assert.equal(sql("SELECT count(*) AS n FROM people")[0].n,2)
+})
 test("one-time hosted reset retains authenticated identities, memberships and resumes interrupted room reset",async()=>{
  const {env,device,sql}=await fixture()
  env.LB_MODE="players"
@@ -587,6 +623,67 @@ test("private invitation atomically enrolls once, returns existing receipt on in
  await friend.world("redeem",{token:newInvite.token,claim:"C".repeat(52),confirm:true,existing:true})
  assert.equal((await friend.world("authorize",{world:newWorld.id})).id,profile.id)
  await friend.world("authorize",{world:created.id},403)
+})
+
+test("concurrent different creation requests retain each independent reservation",async()=>{
+ const {env,device}=await fixture();env.LB_MODE="players"
+ const host=device();await host.google("concurrent-world-host")
+ const a={name:"First concurrent home",seed:"a".repeat(64),confirm:true,request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"}
+ const b={name:"Second concurrent home",seed:"b".repeat(64),confirm:true,request:"bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"}
+ const [first,second]=await Promise.all([host.world("create",a),host.world("create",b)])
+ assert.notEqual(first.id,second.id)
+ assert.equal((await host.world("create",a)).id,first.id)
+ assert.equal((await host.world("create",b)).id,second.id)
+ await Promise.all([host.world("ready",{world:first.id,seed:first.seed}),host.world("ready",{world:second.id,seed:second.seed})])
+ assert.equal((await host.world("list")).worlds.filter(w=>w.ready).length,2)
+})
+
+test("multiple owned and joined worlds persist independently; three-word code and QR share one redemption",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const host=device(),friend=device(),newFriend=device()
+ await host.google("multi-host");await friend.google("multi-friend")
+ const hostId=(await host.call("profile")).id,friendId=(await friend.call("profile")).id
+ await host.call("nickname",{player:hostId,name:"Pine Host",previous:null})
+ const first=await host.world("create",{name:"First Home",confirm:true,seed:"a".repeat(64),request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"})
+ await host.world("ready",{world:first.id,seed:first.seed})
+ assert.equal((await host.world("create",{name:"First Home",confirm:true,seed:first.seed,request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"})).id,first.id)
+ assert.equal((await host.world("create",{name:"First Home",confirm:true,seed:"b".repeat(64),request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"})).id,first.id)
+ const second=await host.world("create",{name:"Second Home",confirm:true,seed:"a".repeat(64),request:"bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"})
+ assert.notEqual(first.id,second.id)
+ await host.world("ready",{world:second.id,seed:second.seed})
+ assert.equal((await host.world("list")).worlds.length,2)
+ const one=await host.world("invite",{world:first.id}),two=await host.world("invite",{world:second.id})
+ assert.match(one.code,/^[a-z]+ [a-z]+ [a-z]+$/)
+ const claim="C".repeat(52)
+ const joined=await friend.world("redeem",{code:one.code.toUpperCase().replaceAll(" ","-"),claim,existing:true,confirm:true})
+ assert.equal(joined.world,first.id)
+ assert.equal((await friend.world("redeem",{token:one.token,claim,existing:true,confirm:true})).world,first.id)
+ await newFriend.world("preview",{token:one.token},410)
+ await friend.world("redeem",{token:two.token,claim:"D".repeat(52),existing:true,confirm:true})
+ assert.equal((await friend.world("authorize",{world:first.id})).role,"helper")
+ await host.world("role",{world:second.id,id:friendId,role:"builder"})
+ assert.equal((await friend.world("authorize",{world:second.id})).role,"builder")
+ assert.equal((await friend.world("authorize",{world:first.id})).role,"helper")
+ await friend.world("played",{world:second.id})
+ const listing=await friend.world("list")
+ assert.equal(listing.lastWorld,second.id)
+ assert.equal(listing.worlds.length,2)
+ assert(listing.worlds.every(w=>w.ownerName==="Pine Host"))
+ assert.equal(sql("SELECT count(*) AS n FROM lb_members WHERE person=?",friendId)[0].n,2)
+ await host.world("remove",{world:first.id,id:friendId})
+ await friend.world("authorize",{world:first.id},403)
+ assert.equal((await friend.world("authorize",{world:second.id})).role,"builder")
+ const former=(await friend.world("list")).worlds.find(w=>w.id===first.id)
+ assert.equal(former.allowed,false);assert.equal(former.role,"former")
+ const three=await host.world("invite",{world:first.id})
+ await host.world("revoke",{world:first.id,id:three.id})
+ await newFriend.world("preview",{code:three.code},410)
+ const four=await host.world("invite",{world:first.id})
+ const enrollment=await newFriend.world("redeem",{code:four.code,claim:"E".repeat(52),name:"Cedar Guest",manage:true,confirm:true})
+ assert.equal(enrollment.world,first.id)
+ assert.match(enrollment.words,/^[a-z]+ [a-z]+ [a-z]+$/)
+ assert.equal((await newFriend.world("authorize",{world:first.id})).role,"helper")
+ assert.notEqual(await mac(env.LB_LOGIN_KEY,"words",four.code),await mac(env.LB_LOGIN_KEY,"world-invite-code",four.code))
 })
 
 test("expired/revoked invites, existing account admission, competing final seat and username uniqueness",async()=>{

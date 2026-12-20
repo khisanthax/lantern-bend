@@ -34,7 +34,7 @@ export class PlayerDirectory {
       sql: (statement, ...values) => ctx.storage.sql.exec(statement, ...values).toArray(),
       atomic: (fn) => ctx.storage.transactionSync(fn),
     }
-    initialize(this.db.sql)
+    initialize(this.db.sql,this.db.atomic)
   }
   async fetch(request) {
     try {
@@ -63,6 +63,8 @@ const actions = new Set([
   "resume",
   "starting-words",
   "starting-ack",
+  "transfer-sign",
+  "transfer-verify",
 ])
 async function access(request, env, task, data) {
   const input = {
@@ -90,7 +92,7 @@ async function access(request, env, task, data) {
 function signInPage(google, status = 200) {
   const nonce = crypto.randomUUID().replaceAll("-", "")
   const csp =
-    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'nonce-" +
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'nonce-" +
     nonce +
     "'"
   const policy = google
@@ -149,7 +151,9 @@ async function worldRoute(request,env,url){
     const auth=await checked.json()
     if(url.searchParams.get("wire")!==String(sharedWire))return reply(426)
     if(auth.world!==socket[1]||!/^[A-Z2-9]{26}$/.test(auth.id)||!/^[a-f0-9]{64}$/.test(auth.verifier))return reply(503)
-    return roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":String(sharedWire)}}))
+    const connection=await roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":String(sharedWire)}}))
+    if(connection.status===101)await access(request,env,"world-played",{world:auth.world}).catch(()=>{})
+    return connection
   }
   const task=url.pathname.slice(7)
   if(!worldTasks.has(task))return reply(404)
@@ -160,7 +164,10 @@ async function worldRoute(request,env,url){
   try{data=await request.json()}catch{return reply(400)}
   if(!data||typeof data!=="object"||Array.isArray(data))return reply(400)
   if(task==="create"){
+    if(typeof data.request!=="string"||!/^[a-f0-9-]{36}$/.test(data.request))return reply(426)
     if(data.epoch!==worldResetEpoch)return reply(426)
+    const worldName=typeof data.name==="string"?data.name.trim():""
+    if(worldName.length<3||worldName.length>40||!/^[A-Za-z0-9 '’-]+$/.test(worldName))return reply(400)
     const check=await access(request,env,"world-list",{})
     if(!check.ok)return check
     const who=await check.json()
@@ -168,27 +175,29 @@ async function worldRoute(request,env,url){
     if(data.confirm!==true)return reply(400)
     try{createArchive("A".repeat(26),"B".repeat(26),data.copy)}catch{return reply(400)}
     const seed=await seedDigest(data.copy)
-    if(who.world?.role==="owner"&&!who.world.ready&&who.world.seed!==seed){
-      const pending=await roomFor(env,who.world.id).fetch("https://room.invalid/init-status")
-      if(!pending.ok)return reply(503)
-      const status=await pending.json()
-      if(status.ready){
-        if(status.id!==who.world.id||status.seed!==who.world.seed)return reply(503)
-        return access(request,env,"world-ready",{world:status.id,seed:status.seed})
-      }
-      const cancelled=await access(request,env,"world-cancel-pending",{world:who.world.id,seed:who.world.seed})
-      if(!cancelled.ok)return cancelled
-    }
-    const reservation=await access(request,env,"world-create",{name:data.name,seed,confirm:true})
+    const reservation=await access(request,env,"world-create",{name:worldName,seed,confirm:true,request:data.request})
     if(!reservation.ok)return reservation
     const info=await reservation.json(),profile=await access(request,env,"check",{}),p=await profile.json()
-    if(!worldId.safeParse(info.id).success||info.seed!==seed||!/^[A-Z2-9]{26}$/.test(p.id))return reply(503)
+    if(!worldId.safeParse(info.id).success||!/^[A-Z2-9]{26}$/.test(p.id))return reply(503)
+    if(info.ready)return access(request,env,"world-ready",{world:info.id,seed:info.seed})
+    if(info.seed!==seed)return reply(503)
     const r=await roomFor(env,info.id).fetch("https://room.invalid/init",{method:"POST",body:JSON.stringify({id:info.id,owner:p.id,copy:data.copy,seed})})
     if(!r.ok)return reply(r.status)
     return access(request,env,"world-ready",{world:info.id,seed})
   }
   const result=await access(request,env,"world-"+task,data)
   if(!result.ok)return result
+  if(task==="list"){
+    const listing=await result.json()
+    const worlds=await Promise.all(listing.worlds.map(async world=>{
+      if(!world.allowed||!worldId.safeParse(world.id).success)return {...world,online:null}
+      try{
+        const response=await roomFor(env,world.id).fetch("https://room.invalid/online")
+        return {...world,online:response.ok?(await response.json()).online.length:null}
+      }catch{return {...world,online:null}}
+    }))
+    return reply(200,JSON.stringify({...listing,worlds}),"application/json")
+  }
   if(task==="members"){
     const value=await result.json()
     if(!worldId.safeParse(data.world).success)return reply(400)
@@ -197,10 +206,12 @@ async function worldRoute(request,env,url){
     return reply(200,JSON.stringify({...value,online:presence}),"application/json")
   }
   if(["role","remove","leave","grant","accept-owner"].includes(task)){
-    const value=await result.clone().json(),id=value.world||data.world
-    if(id&&worldId.safeParse(id).success&&value.changed){
-      for(const changed of Array.isArray(value.changed)?value.changed:[value.changed]){
-        await roomFor(env,id).fetch("https://room.invalid/member-change",{method:"POST",body:JSON.stringify({id:changed})}).catch(()=>{})
+    const value=await result.clone().json(),ids=value.worlds??[value.world||data.world]
+    for(const id of ids){
+      if(id&&worldId.safeParse(id).success&&value.changed){
+        for(const changed of Array.isArray(value.changed)?value.changed:[value.changed]){
+          await roomFor(env,id).fetch("https://room.invalid/member-change",{method:"POST",body:JSON.stringify({id:changed})}).catch(()=>{})
+        }
       }
     }
   }
@@ -245,6 +256,13 @@ async function serve(request, env) {
   }
   if (transitional && path === "/enter") return family.fetch(request, env)
   if (!["GET", "HEAD"].includes(request.method)) return reply(405)
+  // These installation resources contain no gameplay, account or save data.
+  // iPad Safari must be able to retrieve them before establishing a session.
+  if(path==="/manifest.webmanifest"||/^\/app-icon-(180|192|512)\.png$/.test(path)){
+    const asset=await env.ASSETS.fetch(new Request(url.origin+path,{method:request.method}))
+    if(asset.status!==200)return reply(404)
+    return reply(200,asset.body,path.endsWith(".png")?"image/png":"application/manifest+json")
+  }
   if (path === "/players") return signInPage(false)
   if (["/google", "/google/replace", "/google/remove", "/google/connect"].includes(path) && env.LB_GOOGLE_CLIENT)
     return signInPage(true)

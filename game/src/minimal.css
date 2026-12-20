@@ -25,6 +25,34 @@ aside h2 {
   font-size: 17px;
   margin: 0.9em 0 0.35em;
 }
+.install-icon {
+  display: block;
+  border-radius: 20px;
+  margin: 12px auto;
+}
+.install-steps {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.install-steps svg {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  color: #185451;
+}
+.choosing-world #hud,.choosing-world #deck,.choosing-world #labels,.choosing-world #quest-tracker{visibility:hidden}
+aside[data-panel="start"]{width:min(380px,calc(100vw - 2 * var(--edge)));left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);text-align:center;padding:24px}
+aside[data-panel="start"] button{width:100%;min-height:58px;margin:8px 0}
+aside[data-panel="transfer"] label{display:block;margin-top:12px;font-weight:800}
+aside[data-panel="transfer"] select{display:block;width:100%;min-height:48px;margin:5px 0 12px;padding:8px 12px;border:1px solid #849692;border-radius:10px;background:#fffaf0;color:#183238;font:inherit}
 aside header {
   background: var(--paper);
   z-index: 3;

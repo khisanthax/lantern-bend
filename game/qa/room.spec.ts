@@ -35,6 +35,27 @@ test("four simultaneous authoritative players move, one clock, isolated snapshot
  }
  assert.throws(()=>g.connect(ids[4],"Fifth","helper"),/full/)
 })
+test("one member's equipment, storage, currency and progression stay isolated between two shared worlds",()=>{
+ const first=room(2),other="X".repeat(26)
+ const second=new SharedGame(createArchive(other,ids[0],fresh("normal",other,ids[0])))
+ second.connect(ids[0],"Player 0","owner")
+ second.connect(ids[1],"Player 1","builder")
+ const untouched=structuredClone(second.archive.people[ids[1]])
+ const shelf=get(first.game.s,"cupboard")
+ first.game.s.storage.berry=2
+ stage(first,1,shelf.x+1.4,shelf.z)
+ send(first,1,{type:"transfer",key:"berry",take:true})
+ send(first,1,{type:"hold",tool:"axe"})
+ assert.equal(first.archive.people[ids[1]].p.bag.berry,1)
+ assert.equal(first.archive.people[ids[1]].p.held,"axe")
+ assert.deepEqual(second.archive.people[ids[1]],untouched)
+ const reopened=new SharedGame(readArchive(first.snapshot()))
+ reopened.connect(ids[1],"Player 1","builder")
+ assert.equal(reopened.archive.people[ids[1]].p.bag.berry,1)
+ assert.equal(reopened.archive.people[ids[1]].p.held,"axe")
+ assert.deepEqual(second.archive.people[ids[1]],untouched)
+})
+
 test("atomic shared storage, depleted resources and player bag segregation",()=>{
  const g=room(3),s=g.game.s
  const cupboard=get(s,"cupboard")

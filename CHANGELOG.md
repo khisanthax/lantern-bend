@@ -1,5 +1,10 @@
 # Changelog
 
+### Multiplayer simplification and iPad installation (candidate)
+
+Added Single Player and Multiplayer startup, a unified multiplayer menu, multiple persistent memberships, previous worlds and three-word invitation join. Added standalone launch metadata, illustrated installation instructions and account-bound personal/practice device copy. Prior reset and all newer worlds are preserved. Candidate testing and release gates are tracked in the [acceptance matrix](docs/playtesting/multiplayer-install.md). Physical iPad acceptance remains outstanding.
+
+
 ## Unreleased
 
 ### One-time world reset · verified development deployment

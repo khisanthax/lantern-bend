@@ -67,6 +67,7 @@ export class SharedRoom {
      this.lastDurableKey="";this.lastCheckpoint=0
      return reply(200,{ready:true})
     }
+    if(path==="/online"&&request.method==="GET"&&!this.ctx.getWebSockets().length)return reply(200,{online:[]})
     await this.ensure()
     if(path==="/init-status"&&request.method==="GET"){
      const m=this.store.meta()
