@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-### One-time world reset · candidate
+### One-time world reset · verified development deployment
 
-Owner approved clearing all earlier personal, practice and shared gameplay worlds, keeping accounts, sessions, permissions, preferences and a private recovery export. Browser storage upgrades once on the hosted origin. Shared room reset is resumable and removes old gameplay checkpoints while retaining authorized memberships. Loading and stale-save failures now provide visible recovery guidance. See the [acceptance matrix](docs/playtesting/world-reset.md) for verification and release status.
+Owner approved clearing all earlier personal, practice and shared gameplay worlds, keeping accounts, sessions, permissions, preferences and a private recovery export. Browser storage upgrades once on the hosted origin. Shared room reset is resumable and removes old gameplay checkpoints while retaining authorized memberships. Loading and stale-save failures now provide visible recovery guidance. PR #25 merged and exact development version 22797cc6-bd2c-4e61-bb28-42286e30390c verified live. See the [acceptance matrix](docs/playtesting/world-reset.md) for verification and release status.
 
 ### Account management, invitations, movement and camera · verified development release
 
