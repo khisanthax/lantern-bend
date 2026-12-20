@@ -1214,3 +1214,7 @@ PR #32 2983498. Chrome, two fixture Google and two invited players, same IP, 30 
 ## 2026-12-20 12:23:44 -05:00 · P0 clean build correction
 
 PR #32 merged dede39a after exact independent approval. Fresh checkout caught TS7016 for the late room lifecycle test import. Added only the missing type declaration and log in c82a945. Strict TypeScript, production build and five focused storage/recovery tests passed. Prior runtime results apply. New review requested. No deployment or change to authentication, saves or runtime speed. Current development e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec. Repeat fresh checkout, compare fingerprints and complete release gates.
+
+## 2026-12-20 12:25:47 -05:00 · P0 merged main reproduced
+
+Independent approval of declaration-only fix c82a945, merged PR #33 at 5542750. Clean npm ci, zero vulnerabilities, pinned private inputs, TypeScript and production build passed, 1590/1590 checks. Paired application fingerprint reproduced. Authenticated disposable pre-release appearance, membership, generation and current free plan verified. Sustained performance evidence remains applicable to identical gameplay. Prior active e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61 matches prior source and assets, existing rollback 574a6048-567b-4750-aea8-b7959166dbec. Independent exact deployment review pending before staging, activation and live smoke tests.
