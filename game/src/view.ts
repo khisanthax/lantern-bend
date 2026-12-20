@@ -27,6 +27,7 @@ import { interior, exterior, landscape } from "./environment"
 import { moonInterior, moonExterior, moonGrounds, updateMoonWalls, floorAt, floorIndex } from "./house-art"
 import { layoutKey, elevation, findFlight, insideHouse, hasModule, layoutWalls, floorAreas } from "./house"
 import { cameraProfile, cameraCollision, overheadPitch } from "./camera"
+import { upstairsResidents } from "./upstairs"
 export const gameplaySpan = 13.056
 
 function dispose(m: THREE.Object3D) {
@@ -775,14 +776,34 @@ export class View {
         this.scenery.remove(m)
         this.items.delete(id)
       }
+    const residents=f===1?upstairsResidents(s):[]
     for (const [id, m] of this.actors)
-      if (!s.units.some((u) => u.id === id)) {
+      if (!s.units.some((u) => u.id === id)&&!residents.some(u=>u.id===id)) {
         m.removeFromParent()
         this.actors.delete(id)
       }
     const compactWalkers=this.mode===1||(this.mode===0&&this.quality.scale<.8)
     if(this.walkers&&this.walkers.compact!==compactWalkers){for(const actor of this.actors.values())actor.removeFromParent();this.actors.clear();this.releaseWalkers()}
-    if (!s.units.length && this.walkers) this.releaseWalkers()
+    if (!s.units.length && !residents.length && this.walkers) this.releaseWalkers()
+    for(const resident of residents){
+      let m=this.actors.get(resident.id)
+      if(!m){
+        this.walkers??=new WalkerModels(this.style,compactWalkers)
+        m=this.walkers.create(resident.id)
+        this.actors.set(resident.id,m)
+        this.scene.add(m)
+      }
+      m.position.set(resident.x,rise,resident.z)
+      m.rotation.y=resident.angle
+      m.visible=dist(resident,this.at)<(profile.blend>0?this.viewRange:this.span*(asp+.7))
+      if(!m.visible)continue
+      gait(m,t,false,0,false,true)
+      if(m.userData.low!==this.economical){
+        m.userData.low=this.economical
+        m.traverse(o=>{if(o instanceof THREE.LineSegments)o.visible=!this.economical})
+      }
+      this.shadows.add(resident.x,rise+.074,resident.z,1.17,1.22)
+    }
     for (const u of s.units) {
       let m = this.actors.get(u.id)
       if (!m) {

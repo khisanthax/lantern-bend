@@ -1,12 +1,11 @@
 import { z } from "zod"
-import { Game, action, fresh, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
-import { type Floor, type Box, type Item, pos, near, spawn, landing, dist, day, bounds } from "./content"
-import { obstacles, valid, route } from "./nav"
+import { Game, action, fresh, downstairsStart, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
+import { type Floor, type Box, type Item, pos, near, dist, day, bounds } from "./content"
 import { kit, newKit, workshop } from "./workshop"
 import { heavyKinds,repairable } from "./defense"
 import { storageKinds } from "./mechanisms"
 import { furnishing,ordinaryFurniture,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
-import { landingOn,validateLayoutItems,validateLayoutPlayer } from "./house"
+import { validateLayoutItems,validateLayoutPlayer } from "./house"
 import {housesEnabled} from "./house-release"
 
 export const roomRole = z.enum(["owner", "builder", "helper"])
@@ -239,9 +238,7 @@ export class SharedGame {
     if(this.online.size>=4&&!this.online.has(id))throw Error("Room is full")
     if(!this.archive.people[id]){
       const seed=fresh("normal",this.archive.id,id)
-      const boxes=obstacles(this.game.s,1)
-      const candidates=[spawn,pos(-3,-1.2),pos(-5,-1.2),pos(-4,-2),...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))]
-      const point=candidates.find(q=>valid(1,q,boxes)&&!Object.values(this.archive.people).some(({p})=>p.f&&dist(p,q)<.85)&&!!route(1,q,landingOn(this.game.s,1),boxes,.26))
+      const point=downstairsStart(this.game.s,Object.values(this.archive.people).map(({p})=>p))
       if(!point)throw Error("No safe spawn position")
       Object.assign(seed.p,point)
       this.archive.people[id]=takePersonal(seed)

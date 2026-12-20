@@ -163,9 +163,14 @@ test("shared wardrobe cannot change during a wave even if previously paused",()=
 })
 
 test("all four distinct safe spawns can navigate the established stair route",()=>{
- const g=room(4)
+ const g=new SharedGame(createArchive(world,ids[0]))
+ for(let i=0;i<4;i++)g.connect(ids[i],"Player "+i,i===0?"owner":"builder")
  const positions=ids.slice(0,4).map(id=>g.archive.people[id].p)
  for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++)assert(dist(positions[i],positions[j])>=.85)
+ for(const p of positions)assert.equal(p.f,0)
+ for(let i=0;i<4;i++)send(g,i,{type:"use",id:"stairs-down"})
+ steps(g,500)
+ for(const p of positions)assert.equal(p.f,1)
  for(let i=0;i<4;i++)send(g,i,{type:"use",id:"stairs-up"})
  steps(g,500)
  for(const p of positions)assert.equal(p.f,0)
