@@ -880,3 +880,7 @@ Implemented three harmless idle residents and safe new-player ground-floor spawn
 ## 2026-12-20 12:01 -05:00 · P0 room recovery
 
 Branch codex/room-recovery includes PR #31 and the [incident matrix](docs/playtesting/room-recovery.md). Prior builds reproduced combined input throttling and same-account replacement returning to selection. Independent review identified an unbound legacy connection path. Missing and mismatched identity now fail before replacement. Chrome, Edge and simulated WebKit recovery passed. All 1,590 automated checks and isolated authentication, storage, furniture, harvesting and wave tests passed. Four active players at ten minutes with zero closes and 19–20 peak movement updates/s. Exact sustained result and release gates pending. Prior active e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61 verified against receipt, rollback 574a6048-567b-4750-aea8-b7959166dbec. No live writes.
+
+## 2026-12-20 12:05 -05:00 · P0 touch and signed baseline
+
+Tested the existing hosted disposable player against the active receipt. Personal appearance, storage generation and memberships matched. The first CDP test ended its joystick contacts with each multi-touch release. Restarted those contacts for each repeated gesture and verified 191 movements in ten seconds, 20/s peak and 23/23 commands acknowledged without closes. [PR #32](https://github.com/khisanthax/lantern-bend/pull/32) includes PR #31. Long run, exact review and activation pending. Development e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec.

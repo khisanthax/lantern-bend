@@ -46,6 +46,43 @@ export async function runEndurance(clients,errors){
  assert.equal(new Set(ids.map(pair=>pair[0])).size,4)
  assert.equal(new Set(ids.map(pair=>pair[1])).size,1)
  await clients[1].setViewportSize({width:844,height:390})
+ if(process.argv.includes("touch-combat")){
+  const p=clients[1]
+  const session=await p.context().newCDPSession(p)
+  const center=async(selector,id)=>{
+   const box=await p.locator(selector).boundingBox()
+   assert(box)
+   return {x:box.x+box.width/2,y:box.y+box.height/2,id}
+  }
+  const stick=await center("#stick",1),camera={x:420,y:180,id:2}
+  const attack=await center(".attack",3),jump=await center(".jump-action",4)
+  const touch=(type,touchPoints)=>session.send("Input.dispatchTouchEvent",{type,touchPoints})
+  const before=await p.evaluate(()=>({...roomStats}))
+  await touch("touchStart",[stick,camera])
+  const t0=Date.now()
+  let nextHit=0
+  while(Date.now()-t0<10000){
+   const t=Date.now()-t0
+   const contacts=[{...stick,x:stick.x+80*Math.sin(t/350),y:stick.y+50*Math.cos(t/350)},{...camera,x:420+120*Math.sin(t/550)}]
+   await touch("touchMove",contacts)
+   if(t>=nextHit){
+    await touch("touchStart",[...contacts,attack,jump])
+    await touch("touchEnd",[])
+    await touch("touchStart",[stick,camera])
+    nextHit=t+900
+   }
+   await p.waitForTimeout(12)
+  }
+  await touch("touchEnd",[])
+  await p.waitForTimeout(1500)
+  const after=await p.evaluate(()=>roomStats)
+  console.log("Phone joystick plus camera, attack and jump",after.moves-before.moves,after.peak,after.actions-before.actions,after.acks-before.acks,after.closes)
+  assert(after.moves-before.moves>60&&after.peak<=20)
+  assert(after.actions-before.actions>=12&&after.acks===after.actions)
+  assert.equal(after.closes.length,0)
+  await session.detach()
+  return
+ }
  const start=Date.now()
  await all(async(p,i)=>{
   if(await p.locator("aside [data-do=close]:visible").count())await p.locator("aside [data-do=close]:visible").first().click()
