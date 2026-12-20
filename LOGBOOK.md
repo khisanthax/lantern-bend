@@ -1222,3 +1222,7 @@ Independent approval of declaration-only fix c82a945, merged PR #33 at 5542750. 
 ## 2026-12-20 12:28:12 -05:00 · P0 deployment approved and staged
 
 Independent deployment reviewer APPROVED exact main 5542750, verified paired fingerprints and operator. Verified development candidate 8ea1285d-1741-4085-b8cc-9b1919985267 staged. Enabled e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61 pinned as compatible rollback and last verified serving release. Prior 1590 checks, tested login, saves and 30-minute performance evidence apply. Activation and live simultaneous signed verification pending; refresh open tabs for new socket handshake.
+
+## 2026-12-20 12:30:02 -05:00 · P0 live simultaneous multiplayer verified
+
+Main 5542750 (PRs #32 and #33) independently approved and deployed to existing development version 8ea1285d-1741-4085-b8cc-9b1919985267. Provider receipt rechecked. Enabled rollback e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61 pinned with matching assets. Disposable returning identity, personal appearance, generation 3 storage, existing shared membership and reconnect passed. Two simultaneous live players verified invite, enrollment, remote movement and rejoin. Guest peak 20 movement updates/s, 20/20 commands acknowledged, p95 53 ms, no unexpected closes, duplicates or mode returns. Anonymous 288 protected paths denied, four installation assets exact. No family data reset. Refresh existing game tabs to negotiate the updated handshake. The 30-minute four-player test ran locally. Physical iPad and independent external Google acceptance remain open.
