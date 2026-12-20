@@ -56,6 +56,13 @@ test("the runtime catalog and icon are tracked and ship with approved data", () 
   assert.match(readFileSync(files[0], "utf8"), /<svg/)
   for (const table of tables) {
     const parse = (root) => JSON.parse(readFileSync(root + table, "utf8"))
-    assert.deepEqual(parse("game/content/"), parse("docs/reference/data/"), table)
+    const approved=parse("docs/reference/data/")
+    // The private handoff remains historical. Owner's approved addendum
+    // changes only night length; every other catalog field still must match.
+    if(table==="balance.json"){
+      assert.equal(approved.clock.night,1200)
+      approved.clock.night=600
+    }
+    assert.deepEqual(parse("game/content/"), approved, table)
   }
 })

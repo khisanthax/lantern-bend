@@ -81,6 +81,16 @@ try{
   await equipment.tap();await wheel.getByRole("button",{name:"Cancel radial menu"}).tap()
   assert.equal(await wheel.count(),0)
   await main.tap();await p.keyboard.press("Escape");assert.equal(await wheel.count(),0)
+  await main.tap()
+  const outside=await p.evaluate(()=>{
+    const r=document.querySelector(".touch-wheel").getBoundingClientRect()
+    for(let y=160;y<innerHeight-180;y+=30)for(let x=15;x<innerWidth-15;x+=30)
+      if((x<r.left||x>r.right||y<r.top||y>r.bottom)&&document.elementFromPoint(x,y)?.tagName==="CANVAS")return {x,y}
+  })
+  assert(outside,"a gameplay tap outside the wheel exists")
+  await p.touchscreen.tap(outside.x,outside.y)
+  assert.equal(await wheel.count(),0)
+  assert.equal(await p.locator("aside:not([hidden])").count(),0)
   await p.locator('#hud [data-do="menu"]').tap()
   await p.locator('aside [data-do="touchOpacity"]').tap()
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector("#touch-layer")).getPropertyValue("--idle-alpha").trim()),"0.25")
@@ -204,6 +214,13 @@ try{
     assert(await wheel.locator(".wheel-options button").evaluateAll(buttons=>buttons.every(b=>{
       const r=b.getBoundingClientRect();return r.width>=48&&r.height>=48&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight
     })))
+    assert(await wheel.evaluate(el=>{
+      const a=el.getBoundingClientRect()
+      return Array.from(document.querySelectorAll("#stick,#combat-controls button")).every(button=>{
+        const b=button.getBoundingClientRect()
+        return !b.width||a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom
+      })
+    }),"Open equipment wheel leaves movement and combat controls accessible")
     await p.screenshot({path:`evidence/radial-equipment-${mode}-${width}x${height}.png`})
     await wheel.getByRole("button",{name:"Cancel radial menu"}).tap()
   }

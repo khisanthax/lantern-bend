@@ -97,22 +97,25 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
     const buttons=actions(model[kind])
     options.replaceChildren(...buttons)
     const bounds=root.getBoundingClientRect(),rect=source.getBoundingClientRect()
-    const size=Math.min(model.carrying?240:bounds.width<400?250:280,bounds.width-12,bounds.height-12)
+    const size=Math.min(model.carrying||bounds.height<=460?240:bounds.width<400?250:280,bounds.width-12,bounds.height-12)
     const radius=size/2-29
     let cx=Math.max(size/2+6,Math.min(bounds.width-size/2-6,rect.left+rect.width/2-bounds.left))
     // Open away from the player and movement deck, anchored near the launcher.
     let cy=Math.max(size/2+6,Math.min(bounds.height-size/2-6,rect.top+rect.height/2-bounds.top-size/2))
-    if(model.protectedPoints.length){
-      const margin=size/2+6
-      const points=model.protectedPoints.filter(point=>point.x>=0&&point.y>=0)
-      if(points.length){
-        const distance=(x:number,y:number)=>Math.min(...points.map(point=>Math.hypot(x+bounds.left-point.x,y+bounds.top-point.y)))
-        if(distance(cx,cy)<margin+25){
-          const candidates=[[margin,margin],[bounds.width-margin,margin],[margin,bounds.height-margin],[bounds.width-margin,bounds.height-margin]]
-          const best=candidates.sort((a,b)=>distance(b[0],b[1])-distance(a[0],a[1]))[0]
-          if(distance(best[0],best[1])>distance(cx,cy))[cx,cy]=best
-        }
-      }
+    const margin=size/2+6
+    const points=model.protectedPoints.filter(point=>point.x>=0&&point.y>=0)
+    const controls=Array.from(document.querySelectorAll<HTMLElement>("#stick,#combat-controls button,.touch-primary button")).map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0)
+    const clearance=(x:number,y:number)=>{
+      const px=x+bounds.left,py=y+bounds.top
+      const playerDistances=points.map(point=>Math.hypot(px-point.x,py-point.y)-25)
+      const controlDistances=controls.map(r=>Math.hypot(Math.max(r.left-px,0,px-r.right),Math.max(r.top-py,0,py-r.bottom)))
+      return Math.min(...playerDistances,...controlDistances,Infinity)
+    }
+    if(clearance(cx,cy)<margin){
+      const candidates=[[cx,cy],[margin,margin],[bounds.width-margin,margin],[margin,bounds.height-margin],[bounds.width-margin,bounds.height-margin],[bounds.width/2,margin]]
+      const safe=candidates.filter(([x,y])=>clearance(x,y)>=margin)
+      const best=safe.length?safe.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy))[0]:candidates.sort((a,b)=>clearance(b[0],b[1])-clearance(a[0],a[1]))[0]
+      ;[cx,cy]=best
     }
     wheel.style.width=wheel.style.height=size+"px"
     wheel.style.left=cx-size/2+"px";wheel.style.top=cy-size/2+"px"

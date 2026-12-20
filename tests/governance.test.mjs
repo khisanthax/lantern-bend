@@ -13,7 +13,9 @@ test('session instructions require the standards and preserve reporting', () => 
   assert.match(read('AGENTS.md'), /must read and follow .*\(docs\/DEVELOPMENT-AND-QA-STANDARDS.md\)/)
   fields(read('AGENTS.md'), ['every checkpoint', 'verify the remote commit', 'No self-approval'])
   assert.deepEqual([...policy.matchAll(/^## (\d+)\./gm)].map(m => Number(m[1])),
-    Array.from({ length: 16 }, (_, i) => i + 1))
+    Array.from({ length: 17 }, (_, i) => i + 1))
+  fields(read('AGENTS.md'), ['CURRENT-STATE.md','Permanent development efficiency'])
+  fields(policy, ['complete applicable suite','individual evidence','fresh independent approval','CURRENT-STATE.md'])
   for (const name of ['Requirements', 'Acceptance-Criteria', 'Independent-Review', 'Release-Readiness', 'Completion'])
     fields(policy, ['(templates/' + name + '.md)'])
 })
