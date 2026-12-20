@@ -8,6 +8,6 @@ Owner follow-up to Milestone A. Implementation branch `codex/passive-upstairs`.
 | P2 | New normal personal worlds, new shared rooms and newly joining members start safely on floor 1. Four distinct ground-floor starts and both stair directions verified. | VERIFIED locally |
 | P3 | Existing save positions and shared member reconnects are preserved. Practice starts stay upstairs. Existing schema, storage, accounts, credentials and permissions unchanged. Representative legacy save and archive round trips passed. | VERIFIED locally |
 | P4 | Full regression passed 1,588/1,588, including focused 22/22. TypeScript and production-quality build passed. Independent focused source review APPROVED. | VERIFIED locally |
-| P5 | Owner authorized combined release in PR #32. See [room recovery](room-recovery.md). | IN PROGRESS |
+| P5 | Combined release deployed with PR #32. Signed hosted multiplayer passed. Upstairs visuals verified locally. See [room recovery](room-recovery.md). | VERIFIED release |
 
 The residents are ambient, stationary, non-colliding characters, so they cannot be attacked and do not consume any hostile population capacity. Fixed positions are clear in the default house layouts. Custom furniture can overlap these positions. The feature introduces no new persisted state. No performance benchmark or physical iPad test was conducted. Local browser screenshots remain private.
