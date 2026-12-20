@@ -13,7 +13,7 @@ The owner controls sequencing and scope. The targets below describe acceptance c
 | A · Illustrated house and stairs | Live on development, art review and physical iPad checks pending | [Review the four changes](docs/playtesting/illustrated-stairs.md), especially the camera cutaway, movement with the shelf, tree silhouettes and sustained frame time. |
 | A · Google player access | Deployed to development, real-account acceptance pending | Protected assets and sign-in pages passed live checks. Verify a previously unlisted Google player twice, the original manager, managed login and separate browser worlds. See [results](docs/playtesting/login.md#verified-google-player-enrollment). |
 | A · Performance | Deployed privately, signed-in hosted retest pending | [Performance comparison and checks](docs/playtesting/performance-deployment.md). Verify hosted login, progress and play with a disposable player. Sustained 30 FPS in physical iPad Safari remains open. |
-| A · Shared worlds and invitations | Local candidate, verification in progress | [Acceptance matrix](docs/playtesting/shared-worlds.md). Four authenticated clients, owner away, persistent authoritative gameplay, secure enrollment and reconnect without duplicate rewards. Independent final review, hosted evaluation and physical devices remain open. |
+| A · Shared worlds and invitations | Live on private development, acceptance in progress | [Acceptance matrix](docs/playtesting/shared-worlds.md). Four actual hosted players, persistent authoritative gameplay, secure enrollment and reconnect. Independent review, integration and hosted smoke tests passed. Physical devices, sustained provider metrics and individual remaining gameplay paths are open. |
 | C · Town and forest | Planned | Four blocks, eight shops, renewable resources, routes, professions and collections |
 | D · Neighborhood defense | Planned | Rebuild homes with stable floor plans, invite residents, manage upkeep and defend a street |
 | E · Campaign | Planned | Five sites and bosses, fair solo completion, continued play and compatible save upgrades |
@@ -48,6 +48,10 @@ Preserve all Milestone A features and [private build inputs](docs/private-build.
 ### Crafting v2 expansion · review
 
 [Track C01–C20](docs/playtesting/crafting-v2.md). Verify the 185-action tree, six stations, inventory, world resources, roaming groups, scheduled defenses and no-loss recovery. Keep private activation gated on exact review, reproducibility and protected continuity checks. Unrelated later milestone work remains deferred.
+
+### Shared worlds and invitations · live on development
+
+[Shared-world verification matrix](docs/playtesting/shared-worlds.md) records the approved multiplayer implementation and remaining acceptance. PR #15 merged and the matching Cloudflare development version is active. Four-player hosted gameplay, QR generation, direct invitation enrollment, reconnect, personal-world return and returning guest login passed. Physical iPad, phone and Chromebook acceptance, native share, and longer provider usage measurement remain open. Keep the existing compatible guest-aware rollback and independent login directory. This records the approved shared-world release and does not designate all of Milestone A stable.
 
 ### Survivor’s Journal and home defense · live on development
 
