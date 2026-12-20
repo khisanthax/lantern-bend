@@ -1647,6 +1647,7 @@ worldCopyFile.onchange=async()=>{
     if(!startPending&&!(await save()))throw Error("Save your current world before copying.")
     houseBusy=true
     locked=true
+    if(sharedClient&&!(await sharedClient.finishActions()))throw Error("Reconnect to finish your actions before opening this copy.")
     copyMessage("Checking your account and world copy…")
     await importDeviceWorldCopy(await source.text(),selected)
     sessionStorage.removeItem(startKey)

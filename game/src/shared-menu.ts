@@ -28,27 +28,31 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
    b.onclick=async()=>{b.disabled=true;status.textContent="";try{await work()}catch(error){status.textContent=error instanceof Error?error.message:"Try again."}finally{b.disabled=false}}
    return b
  }
- const reset=()=>box.replaceChildren(status)
+ let revision=0
+ const reset=()=>{revision++;box.replaceChildren(status)}
  let accountChoice=opts.current
  const load=async()=>{
+   const requested=++revision
    let list=await worldRequest<Listing>("list"),next=list.nextOffset
    const worlds=new Map(list.worlds.map(w=>[w.id,w]))
    while(typeof next==="number"){
      const page=await worldRequest<Listing>("list",{offset:next})
-     if(!box.isConnected)return
+     if(!box.isConnected||requested!==revision)return
      for(const w of page.worlds)worlds.set(w.id,w)
      next=page.nextOffset
    }
-   if(!box.isConnected)return
+   if(!box.isConnected||requested!==revision)return
    list={...list,worlds:[...worlds.values()]}
    await draw(list)
  }
  async function showInvite(world:World){
+   const requested=++revision
    const invitation=await worldRequest<Invitation>("invite",{world:world.id})
    const url=location.origin+"/invite#"+invitation.token
    const img=el("img");img.alt="Private invitation QR code";img.width=240;img.height=240
    const QRCode=await import("qrcode")
    img.src=await QRCode.toDataURL(url,{width:480,margin:4,errorCorrectionLevel:"M"})
+   if(!box.isConnected||requested!==revision)return
    reset()
    const code=el("code",invitation.code);code.className="world-code";code.setAttribute("aria-label","Three-word world invitation code")
    box.append(el("h2","Invite a friend"),el("p","One player can join "+world.name+" using this world code, link or QR code."),code,
@@ -86,6 +90,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
  }
  async function draw(list:Listing){
   reset()
+  const requested=revision
   const worlds=[...list.worlds].sort((a,b)=>Number(b.id===list.lastWorld)-Number(a.id===list.lastWorld))
   if(opts.mode==="worlds"){
     const create=button("Create New World",()=>creation(false));create.disabled=!list.host
@@ -129,7 +134,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
   if(manageable.length>1){
     const select=el("select");select.setAttribute("aria-label","World to manage")
     for(const w of manageable){const option=el("option",w.name);option.value=w.id;option.selected=w.id===world?.id;select.append(option)}
-    select.onchange=()=>{accountChoice=select.value;void draw(list)}
+    select.onchange=()=>{accountChoice=select.value;void draw(list).catch(error=>{status.textContent=error instanceof Error?error.message:"World unavailable."})}
     box.append(select)
   }
   if(list.host&&(!world||world.role==="owner")){
@@ -140,7 +145,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
   if(!world?.allowed){box.append(el("p","No active shared world."));return}
   box.append(el("h2",world.name))
   const listMembers=await worldRequest<Members>("members",{world:world.id})
-  if(!box.isConnected)return
+  if(!box.isConnected||requested!==revision)return
   box.append(el("h3","Members "+listMembers.members.length+"/4"))
   for(const m of listMembers.members){
    const row=el("div");row.className="shared-member"

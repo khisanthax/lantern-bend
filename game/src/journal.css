@@ -170,3 +170,7 @@
 /* Keep notifications within an open panel's header, clear of its content. */
 aside header:has(:is(#toast,#quest-reward):not([hidden])){flex-wrap:wrap}
 aside header :is(#toast,#quest-reward){position:static;transform:none;flex:0 0 100%;width:100%;max-width:none;margin:0;box-sizing:border-box;line-height:1.2;border-radius:8px}
+
+@media(max-width:522px) and (min-height:721px){
+  body:has(aside[hidden]) #toast:not(.reason){top:46dvh;max-width:calc(100vw - 24px)}
+}

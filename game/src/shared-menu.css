@@ -3,6 +3,7 @@
 .shared-world-settings input{box-sizing:border-box;width:100%;min-height:48px;padding:8px;border-radius:8px}
 .shared-member{padding:10px;border:1px solid #849692;border-radius:10px;display:grid;gap:5px}
 .shared-member small{display:block}
+.shared-world-settings small{color:#34514b;font-size:13px}
 .world-list-card{display:grid;gap:6px;padding:10px;border:1px solid #849692;border-radius:12px}
 .world-copy{display:flex;gap:10px;align-items:center;min-height:48px}
 .shared-world-settings .world-copy input{width:24px;height:24px;min-height:24px;flex-shrink:0;accent-color:#185451}
