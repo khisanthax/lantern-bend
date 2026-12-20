@@ -445,8 +445,8 @@ async function enterShared(id:string){
       const focused=aside.querySelector<HTMLElement>(":focus")?.dataset.do
       renderPanel()
       if(focused)Array.from(aside.querySelectorAll<HTMLElement>("[data-do]")).find(el=>el.dataset.do===focused)?.focus({preventScroll:true})
-    }
-    livePanelKey=key
+      livePanelKey=key
+    }else if(!panel||["username","account","worlds","look"].includes(panel))livePanelKey=key
   },(message,fatal)=>{
     sharedStatus.textContent=message
     sharedStatus.hidden=message==="Connected"
