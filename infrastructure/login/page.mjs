@@ -2,6 +2,12 @@
 export function page(google, nonce) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102f38">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lantern Bend">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/app-icon-180.png">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Lantern Bend · ${google ? "Google sign-in" : "Player access"}</title>
 <style>

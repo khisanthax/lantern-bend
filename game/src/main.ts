@@ -79,6 +79,8 @@ import { flightAt,endpoint,insideHouse,moduleIds,moduleNames,moduleDescriptions,
 import { previewHouse,type HouseChoice } from "./housing"
 import { housesEnabled } from "./house-release"
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!
+const standalone = matchMedia("(display-mode: standalone)").matches ||
+  (navigator as Navigator & {standalone?:boolean}).standalone === true
 const hud = $("#hud"),
   aside = $("aside"),
   canvas = document.querySelector("canvas")!,
@@ -638,6 +640,15 @@ function renderPanel() {
   if (panel === "username")
     html = heading("Username") + '<section id="username-settings"></section>' + btn(player?"account":"menu",player?"Account":"Menu")
   if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Worlds")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players"):"")+'<section class="shared-world-settings"></section>'+btn("menu","Menu")
+  if(panel==="install")
+    html=heading("Add to Home Screen")+
+      '<img class="install-icon" src="/app-icon-180.png" width="86" height="86" alt="Lantern Bend app icon">'+
+      '<p>On your iPad, open this game in Safari.</p><ol class="install-steps">'+
+      '<li>'+ico("ArrowUpFromLine")+'<span>Tap <strong>Share</strong>.</span></li>'+
+      '<li>'+ico("Plus")+'<span>Choose <strong>Add to Home Screen</strong>.</span></li>'+
+      '<li>'+ico("House")+'<span>Tap <strong>Add</strong>, then open the lantern icon.</span></li></ol>'+
+      '<p>Sign in with your usual account. Your shared worlds follow you. Personal worlds are stored on this device.</p>'+
+      btn("menu","Menu")
   if (panel === "menu") {
     const toggle = (on: boolean) => (on ? "On" : "Off")
     html =
@@ -659,6 +670,7 @@ function renderPanel() {
       setting("tips", "Hints", toggle(tips), "Star") +
       setting("fps", "Performance", toggle(!readout.hidden)) +
       setting("reduced", "Motion", view.reduced ? "Reduced" : "Full") +
+      (player&&!standalone?btn("install","Add to Home Screen","ArrowUpFromLine","","Add to Home Screen"):"")+
       (player ? btn("account", "Account", "House") : "") +
       (sharedClient?"<p>Shared progress saves automatically.</p>":'<div class="actions">' +
       btn("save", "Save", "Save") +
@@ -1198,6 +1210,7 @@ function doAction(key: string) {
     case "bag":
     case "room":
     case "username":
+    case "install":
     case "menu":
     case "look":
     case "nearby":

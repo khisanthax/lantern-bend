@@ -89,7 +89,7 @@ async function access(request, env, task, data) {
 function signInPage(google, status = 200) {
   const nonce = crypto.randomUUID().replaceAll("-", "")
   const csp =
-    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'nonce-" +
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'nonce-" +
     nonce +
     "'"
   const policy = google
@@ -211,6 +211,13 @@ async function serve(request, env) {
   }
   if (transitional && path === "/enter") return family.fetch(request, env)
   if (!["GET", "HEAD"].includes(request.method)) return reply(405)
+  // These installation resources contain no gameplay, account or save data.
+  // iPad Safari must be able to retrieve them before establishing a session.
+  if(path==="/manifest.webmanifest"||/^\/app-icon-(180|192|512)\.png$/.test(path)){
+    const asset=await env.ASSETS.fetch(new Request(url.origin+path,{method:request.method}))
+    if(asset.status!==200)return reply(404)
+    return reply(200,asset.body,path.endsWith(".png")?"image/png":"application/manifest+json")
+  }
   if (path === "/players") return signInPage(false)
   if (["/google", "/google/replace", "/google/remove", "/google/connect"].includes(path) && env.LB_GOOGLE_CLIENT)
     return signInPage(true)

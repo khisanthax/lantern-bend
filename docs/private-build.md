@@ -13,3 +13,5 @@ The package supplies 276 road tiles, the town index, the overview image and the 
 For recovery keep the previous verified version with corresponding assets, operator receipts and immutable input package. Recheck each target and rollback through the approved operator only. Protect current sessions, ownership and newer saves. Never use a historical shared gate. Do not mark a candidate stable until the exact revision, release, data protection and acceptance evidence agree.
 
 For the crafting branch, also run `node tools/prepare-crafting.mjs "<verified extracted v2 directory>"` before testing or building. The tool pins the four runtime inputs and verifies the original recipes. Keep the generated private JSON and the supplied archive outside Git.
+
+For the installable web app, run `node tools/prepare-app-icons.mjs "<verified private icon directory>"` before building. Three optimized PNG icon sizes are pinned and installed locally under game/public. The original generated illustration and the three runtime PNGs are owner-controlled private inputs and must remain outside public Git history.

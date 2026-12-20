@@ -25,6 +25,29 @@ aside h2 {
   font-size: 17px;
   margin: 0.9em 0 0.35em;
 }
+.install-icon {
+  display: block;
+  border-radius: 20px;
+  margin: 12px auto;
+}
+.install-steps {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.install-steps svg {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  color: #185451;
+}
 aside header {
   background: var(--paper);
   z-index: 3;

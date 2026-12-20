@@ -151,6 +151,27 @@ test("Google checks trust, approved membership, one-use browser challenge and st
   await b.call("google", await b.signed("other", "login", { email: email("manager") }), 403)
   assert.equal(sql("SELECT count(*) n FROM people")[0].n, 1)
 })
+
+test("installation manifest and three icon sizes are public, protected game assets are not",async()=>{
+ const {env,device}=await fixture()
+ env.LB_MODE="players"
+ const anonymous=device()
+ const root=await anonymous.request("/")
+ assert.equal(root.status,401)
+ const html=await root.text()
+ assert.match(html,/apple-mobile-web-app-capable/)
+ assert.match(html,/\/manifest\.webmanifest/)
+ assert.match(html,/\/app-icon-180\.png/)
+ assert.match(root.headers.get("Content-Security-Policy"),/manifest-src 'self'/)
+ for(const path of ["/manifest.webmanifest","/app-icon-180.png","/app-icon-192.png","/app-icon-512.png"]){
+  const response=await anonymous.request(path)
+  assert.equal(response.status,200)
+  assert.match(response.headers.get("Content-Type"),path.endsWith(".png")?/image\/png/:/application\/manifest\+json/)
+  assert.match(response.headers.get("Cache-Control"),/no-store/)
+ }
+ assert.equal((await anonymous.request("/assets/index-game.js")).status,401)
+ assert.equal((await anonymous.request("/app-icon-999.png")).status,401)
+})
 test("manager grant and actor ownership are independent of Google login", async () => {
   const { device, env } = await fixture(),
     parent = device(),
