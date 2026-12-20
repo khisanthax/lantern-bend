@@ -15,7 +15,7 @@ export class SharedRoom {
  constructor(ctx,env){
   this.ctx=ctx;this.env=env;this.store=new RoomStore(ctx.storage)
   this.tail=Promise.resolve();this.sockets=new Map();this.views=new Map();this.rates=new Map()
-  this.timer=null;this.busy=false;this.last=0;this.lastCheckpoint=0;this.failed=false
+  this.timer=null;this.busy=false;this.last=0;this.lastCheckpoint=0;this.lastDurableKey="";this.failed=false
  }
  queue(work){
   const result=this.tail.then(work)
@@ -123,6 +123,7 @@ export class SharedRoom {
   archive.revision=expected+1
   await this.store.commit(archive,expected,receipt)
   this.game.markSaved(archive.revision)
+  this.lastDurableKey=this.game.durableKey()
   if(!receipt)this.lastCheckpoint=Date.now()
  }
  async checkBatch(ids){
@@ -178,7 +179,10 @@ export class SharedRoom {
     let dirty=false
     for(let i=0;i<steps;i++)dirty=this.game.step(now)||dirty
     this.last+=steps*50
-    if(dirty||now-this.lastCheckpoint>=6000)await this.persist()
+    // Acknowledged commands already commit the full head. Inventory,
+    // rewards, progression and world phase changes commit before broadcast;
+    // ordinary continuous damage coalesces into at most one checkpoint/second.
+    if(this.game.durableKey()!==this.lastDurableKey||dirty&&now-this.lastCheckpoint>=1000||now-this.lastCheckpoint>=6000)await this.persist()
     if(steps&&this.game.game.s.tick%2===0)this.broadcast()
    }).catch(()=>this.fail()).finally(()=>{this.busy=false})
   },50)

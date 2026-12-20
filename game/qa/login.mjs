@@ -252,10 +252,14 @@ try {
   await signed(a)
   if(multiplayer){
     const clients=[a]
-    const actions=new Map()
+    const actions=new Map(),roundTrips=new Map(),actionSent=new Map()
     const frameSample=p=>p.evaluate(()=>new Promise(resolve=>{
       const samples=[];let previous=performance.now(),until=previous+3000
-      const frame=t=>{samples.push(t-previous);previous=t;if(t<until)requestAnimationFrame(frame);else{samples.sort((a,b)=>a-b);resolve({fps:1000*samples.length/samples.reduce((a,b)=>a+b,0),p50:samples[Math.floor(samples.length*.5)],p95:samples[Math.floor(samples.length*.95)],p99:samples[Math.floor(samples.length*.99)]})}}
+      const frame=t=>{samples.push(t-previous);previous=t;if(t<until)requestAnimationFrame(frame);else{
+        samples.sort((a,b)=>a-b)
+        const canvas=document.querySelector("canvas"),gl=canvas?.getContext("webgl2"),ext=gl?.getExtension("WEBGL_debug_renderer_info")
+        resolve({fps:1000*samples.length/samples.reduce((a,b)=>a+b,0),p50:samples[Math.floor(samples.length*.5)],p95:samples[Math.floor(samples.length*.95)],p99:samples[Math.floor(samples.length*.99)],dpr:devicePixelRatio,resolution:[canvas?.width,canvas?.height],heapMB:performance.memory?.usedJSHeapSize/1e6||null,renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):"unavailable"})
+      }}
       requestAnimationFrame(frame)
     }))
     console.log(mode,"solo frame sample",await frameSample(a))
@@ -271,8 +275,13 @@ try {
       }
       throw Error(description)
     }
-    const observe=p=>{p.on("websocket",ws=>{if(ws.url().includes("/world/socket/"))ws.on("framereceived",event=>{
-      try{const m=JSON.parse(event.payload);if(m.type==="snapshot"||m.type==="delta"){
+    const observe=p=>{p.on("websocket",ws=>{if(ws.url().includes("/world/socket/")){
+      ws.on("framesent",event=>{try{const m=JSON.parse(event.payload);if(m.type==="action")actionSent.set(p,new Map([...(actionSent.get(p)||[]),[m.seq,performance.now()]]))}catch{}})
+      ws.on("framereceived",event=>{
+      try{const m=JSON.parse(event.payload);if(m.type==="ack"){
+       const pending=actionSent.get(p),at=pending?.get(m.seq)
+       if(at!==undefined){roundTrips.set(p,[...(roundTrips.get(p)||[]),performance.now()-at]);pending.delete(m.seq)}
+      }if(m.type==="snapshot"||m.type==="delta"){
        const previous=actions.get(p)
        let state=m.state||previous?.state
        if(m.patch&&state){
@@ -281,7 +290,7 @@ try {
        }
        actions.set(p,{...m,state,players:m.players||previous?.players,frames:(previous?.frames||0)+1,bytes:(previous?.bytes||0)+event.payload.length})
       }}catch{}
-    })})}
+    })}})}
     observe(a)
     await a.waitForFunction(()=>document.querySelector("#player-tag")?.textContent!=="Player")
     a.on("dialog",d=>d.accept())
@@ -349,6 +358,7 @@ try {
       await click(p,"Play")
       await signed(p)
       await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+      if(!combat)console.log(mode,i+" connected room players",await Promise.all(clients.slice(1).map(frameSample)))
       await click(a,"Done")
       if(i<3)await click(a,"Invite Player")
     }
@@ -409,14 +419,31 @@ try {
       await until(()=>clients.every(p=>state(p).day===4),"coordinated sleep and dawn",45000)
       assert.deepEqual(errors,[])
     }else{
+    const roomId=actions.get(a).state.id
+    const anonymous=await mf.dispatchFetch(origin+"/world/socket/"+roomId,{method:"GET",headers:{Origin:origin,Upgrade:"websocket"}})
+    assert([401,403].includes(anonymous.status)&&!anonymous.webSocket)
+    const outsider=await newPlayer("uninvited-existing");observe(outsider)
+    await click(outsider,"Continue with Google");await click(outsider,"Fixture Google");await signed(outsider)
+    const outsiderId=await outsider.locator('meta[name="lb-player"]').getAttribute("content")
+    const opened=await outsider.evaluate(id=>new Promise(resolve=>{
+      const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+id)
+      const timer=setTimeout(()=>{socket.close();resolve(false)},5000)
+      socket.onopen=()=>{clearTimeout(timer);socket.close();resolve(true)}
+      socket.onclose=()=>{clearTimeout(timer);resolve(false)}
+      socket.onerror=()=>{clearTimeout(timer);resolve(false)}
+    }),roomId)
+    assert.equal(opened,false,"nonmember must not connect to another shared world")
     assert.equal(actions.get(a).state.p.look.top,1)
+    const beforeBytes=clients.map(p=>actions.get(p).bytes)
     const frames=await Promise.all(clients.map(frameSample))
     console.log(mode,"four-player frame samples",frames)
+    console.log(mode,"steady idle bytes per second",clients.map((p,i)=>Math.round((actions.get(p).bytes-beforeBytes[i])/3)))
     const person=clients[2]
     await button(person,"bag").click()
     await button(person,"item-bat").click()
     await button(person,"close").click()
-    await until(()=>actions.get(person).state.p.xp.quest_bag||actions.get(person).state.p.xp.done_bag||actions.get(person).state.p.xp.survivor>0,"shared journal inspection")
+    await until(()=>actions.get(person).state.p.xp.done_bag===1,"shared journal inspection")
+    await person.locator("#quest-tracker").getByText("Inspect your bag",{exact:true}).waitFor({state:"hidden"})
     await button(person,"look").click()
     await button(person,"cycle-top").click()
     await button(person,"wear").click()
@@ -436,6 +463,15 @@ try {
     await clients[2].keyboard.up("KeyD")
     const after=actions.get(clients[1]).players.find(p=>p.name==="Forest Friend 2")
     assert(Math.hypot(before.x-after.x,before.z-after.z)>.1,"remote position must change through actual keyboard input")
+    if(mode!=="webkit"){
+      const session=await person.context().newCDPSession(person)
+      await session.send("Network.emulateNetworkConditions",{offline:false,latency:250,downloadThroughput:50000,uploadThroughput:25000})
+      const old=actions.get(person).state.p,previous={x:old.x,z:old.z}
+      await person.keyboard.down("KeyA");await new Promise(resolve=>setTimeout(resolve,1400));await person.keyboard.up("KeyA")
+      await session.send("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1})
+      await until(()=>Math.hypot(actions.get(person).state.p.x-previous.x,actions.get(person).state.p.z-previous.z)>.1,"movement recovers on throttled network")
+      await session.detach()
+    }
     await button(clients[2],"stairs").click()
     await until(()=>actions.get(clients[2]).state.p.f===0&&!actions.get(clients[2]).state.p.stair,"continuous shared stair descent")
     await until(()=>actions.get(a).players.find(p=>p.name==="Forest Friend 2")?.f===0,"remote stairs floor change")
@@ -451,13 +487,15 @@ try {
     await button(person,"store-thread").waitFor({timeout:30000})
     await button(person,"store-thread").click()
     await until(()=>actions.get(person).state.storage.thread>0,"shared cupboard receives crafted item")
-    await button(person,"close").click()
+    await button(person,"take-thread").waitFor()
     await button(clients[3],"stairs").click()
     await until(()=>actions.get(clients[3]).state.p.f===0&&!actions.get(clients[3]).state.p.stair,"second player downstairs")
     await visit(clients[3],"cupboard")
     await button(clients[3],"take-thread").waitFor({timeout:30000})
     await button(clients[3],"take-thread").click()
     await until(()=>actions.get(clients[3]).state.p.bag.thread>0,"other player retrieves same crafted item")
+    await button(person,"take-thread").waitFor({state:"hidden"})
+    await button(person,"close").click()
     await button(clients[3],"close").click()
     await button(clients[2],"stairs").click()
     await until(()=>actions.get(clients[2]).state.p.f===1&&!actions.get(clients[2]).state.p.stair,"continuous shared stair ascent")
@@ -517,8 +555,21 @@ try {
     assert.equal(remaining.world,null)
     assert.match(await removed.locator('meta[name="lb-player"]').getAttribute("content"),/^[A-Z2-9]{26}$/)
     console.log(mode,"live alias change, independent construction grant and member removal passed")
+    await click(a,"Invite Player")
+    const newQr=await a.getByAltText("Private invitation QR code").getAttribute("src")
+    const png=PNG.sync.read(Buffer.from(newQr.split(",")[1],"base64")),decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height)
+    assert(decoded)
+    await outsider.goto(decoded.data)
+    await outsider.locator('input[type=checkbox]').check()
+    await click(outsider,"Join World")
+    await signed(outsider);await outsider.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+    assert.equal(await outsider.locator('meta[name="lb-player"]').getAttribute("content"),outsiderId)
+    assert.equal(actions.get(outsider).state.id,roomId)
+    console.log(mode,"anonymous and signed nonmember room denial, then existing-account invitation acceptance passed")
+    await outsider.context().close()
     console.log(mode,"four active authenticated players; three private QR invitations decoded and enrolled; remote keyboard movement and reconnect passed")
     console.log("Received frames and bytes",clients.map(p=>{const {frames,bytes}=actions.get(p);return {frames,bytes}}))
+    console.log("Action acknowledgment latency in milliseconds",clients.map(p=>{const v=(roundTrips.get(p)||[]).sort((a,b)=>a-b);return {count:v.length,p50:v[Math.floor(v.length*.5)],p95:v[Math.floor(v.length*.95)]}}))
     assert.deepEqual(errors,[])
     process.exitCode=0
     }

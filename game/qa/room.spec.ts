@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { SharedGame, createArchive, readArchive } from "../src/room"
 import { fresh, get, type Action } from "../src/sim"
-import { B, T, day, pos, dist, approach } from "../src/content"
+import { B, T, day, cycle, pos, dist, approach } from "../src/content"
 import { waveSize } from "../src/population"
 const ids=["A","B","C","D","E"].map(c=>c.repeat(26))
 const world="W".repeat(26)
@@ -188,6 +188,9 @@ test("shared mat is attributed to its actual deployer",()=>{
 })
 test("prototype object keys cannot poison shared hotbars, quest grants or persistent archives",()=>{
  const g=room(2),member=g.archive.people[ids[1]],before=structuredClone(member.p.xp)
+ assert.equal(g.receive(ids[1],{type:"action",seq:1,actor:ids[0],action:{type:"hold",tool:"axe"}}).accepted,false)
+ assert.equal(g.archive.people[ids[0]].p.held,undefined)
+ assert.equal(member.ack,0)
  for(const key of ["toString","constructor","__proto__"]){
   send(g,1,{type:"bind",key,slot:0})
   send(g,1,{type:"journal-view",page:"inspect",key})
@@ -197,4 +200,39 @@ test("prototype object keys cannot poison shared hotbars, quest grants or persis
  }
  send(g,1,{type:"hold",tool:"axe"})
  assert.equal(g.archive.people[ids[1]].p.held,"axe")
+})
+
+test("independent quest caches award both teammates for their own room and hallway visits exactly once",()=>{
+ const g=room(2)
+ stage(g,0,-4,-1.25,1);stage(g,1,-3,-1.25,1);steps(g,20)
+ stage(g,0,3,-2,1);stage(g,1,4,-2,1);steps(g,22)
+ for(const id of ids.slice(0,2)){
+  assert.equal(g.archive.people[id].p.xp.done_welcome,1)
+  assert.equal(g.archive.people[id].p.xp.survivor,10)
+ }
+ steps(g,100)
+ for(const id of ids.slice(0,2))assert.equal(g.archive.people[id].p.xp.survivor,10)
+})
+test("durable key detects personal rewards, craft completion and clock phase without per-frame movement churn",()=>{
+ const g=room(2),p=g.archive.people[ids[1]].p
+ const key=g.durableKey();p.x+=.1;assert.equal(g.durableKey(),key)
+ p.gold++;assert.notEqual(g.durableKey(),key)
+ const next=g.durableKey();g.game.s.time=day;assert.notEqual(g.durableKey(),next)
+})
+
+test("shared discovery and fast travel are personal, danger-locked, and regrowth is shared",()=>{
+ const g=room(2),s=g.game.s,resource=get(s,"fiber")
+ stage(g,0,0,50);steps(g,1)
+ assert(g.archive.people[ids[0]].discovered?.includes("Forest"))
+ assert(!g.archive.people[ids[1]].discovered?.includes("Forest"))
+ const other={...g.archive.people[ids[1]].p}
+ send(g,0,{type:"travel",name:"Home"})
+ const position={x:g.archive.people[ids[0]].p.x,z:g.archive.people[ids[0]].p.z}
+ assert(dist(position,pos(0,10))<5)
+ assert.equal(g.archive.people[ids[1]].p.x,other.x)
+ s.wave=20;send(g,0,{type:"travel",name:"Forest"})
+ assert.deepEqual({x:g.archive.people[ids[0]].p.x,z:g.archive.people[ids[0]].p.z},position)
+ s.wave=0;s.day=4;s.time=cycle-1;resource.gone=1;resource.hp=0
+ stage(g,0,60,90);stage(g,1,60,93);steps(g,1)
+ assert.equal(s.day,5);assert.equal(resource.gone,-1);assert.equal(g.view(ids[1]).state.items.find(i=>i.id===resource.id)?.gone,-1)
 })

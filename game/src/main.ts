@@ -409,7 +409,7 @@ async function enterShared(id:string){
   pad.reset();keys.clear();ghost=null;view.focus=null;view.zoom=gameplaySpan;view.init=true;acc=0;running=false
   sharedStatus.hidden=false
   saving="Auto-save"
-  let panelReceipt=0,previousCarry=""
+  let panelReceipt=0,previousCarry="",livePanelKey=""
   const client=new RoomClient(id,player,message=>{
     if(sharedClient!==client)return
     if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
@@ -433,7 +433,20 @@ async function enterShared(id:string){
     if(previousCarry&&!s.carry){ghost=null;if(s.paused&&panel!=="look")open("room")}
     previousCarry=s.carry
     events()
-    if(changed&&panel&&!["username","account","worlds","look"].includes(panel)&&!aside.matches(":active"))renderPanel()
+    let data:unknown
+    if(panel==="storage")data=[s.storage,s.p.bag]
+    else if(panel==="bag")data=[s.p.bag,kit(s).quick,kit(s).weapon,kit(s).wear,kit(s).pack]
+    else if(panel==="journal")data=s.p.xp
+    else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.p.xp,!!s.craft,g.station,get(s,g.station)?.charges,get(s,g.station)?.f,get(s,g.station)?.on]
+    else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
+    else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f&&i.on).map(i=>[i.id,i.x,i.z])]
+    const key=panel+JSON.stringify(data)
+    if((changed||key!==livePanelKey)&&panel&&!["username","account","worlds","look"].includes(panel)&&!aside.matches(":active")){
+      const focused=aside.querySelector<HTMLElement>(":focus")?.dataset.do
+      renderPanel()
+      if(focused)Array.from(aside.querySelectorAll<HTMLElement>("[data-do]")).find(el=>el.dataset.do===focused)?.focus({preventScroll:true})
+    }
+    livePanelKey=key
   },(message,fatal)=>{
     sharedStatus.textContent=message
     sharedStatus.hidden=message==="Connected"
@@ -713,7 +726,7 @@ function renderPanel() {
               i.kind,
             )) &&
             i.f === p.f &&
-            i.on,
+            i.on&&!s.roomCarried?.includes(i.id),
         )
         .map((i) => {
           const title = i.id.startsWith("bag")
@@ -1373,6 +1386,7 @@ let questRewardUntil=0
 let questRewardWorld:State|undefined
 let journalMarkup=""
 let trackerWorld:State|undefined
+let trackerXp:State["p"]["xp"]|undefined
 let trackerKey=""
 // Mobile browsers suppress compatibility clicks during multi-touch.
 $(".attack").onpointerdown = (e) => {
@@ -1542,8 +1556,8 @@ function update() {
     if (notice.parentElement !== parent) parent.append(notice)
   }
   const trackerSignature=[journalRevision(s),s.p.xp.quest_collapsed||0,!!s.wave,s.p.f,home(s.p),forestContains(s.p.x,s.p.z),sharedClient?.id,view.remotePlayers.length].join(":")
-  if(!journalTracker.hidden&&(trackerWorld!==s||trackerKey!==trackerSignature)){
-    trackerWorld=s;trackerKey=trackerSignature
+  if(!journalTracker.hidden&&(trackerWorld!==s||trackerXp!==s.p.xp||trackerKey!==trackerSignature)){
+    trackerWorld=s;trackerXp=s.p.xp;trackerKey=trackerSignature
     const list=s.p.xp.quest_collapsed?[]:recommended(s)
     const markup=(sharedClient&&!s.p.xp.quest_collapsed?`<small>${view.remotePlayers.length+1} players online</small>`:"")+`<div class="quest-head">${btn("journal","Journal","Star")}${btn("jcollapse",s.p.xp.quest_collapsed?"Expand":"Collapse",s.p.xp.quest_collapsed?"Plus":"Minus")}</div>`+list.map(q=>{const n=progress(s,q);return `<div class="quest-track-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<div>${btn("jdetail-"+q.id,q.title,undefined,"",q.short)}<small>${n.done}/${n.total}</small><progress max="${n.total}" value="${n.done}"></progress></div></div>`}).join("")
     if(markup!==journalMarkup){journalTracker.innerHTML=markup;journalMarkup=markup}

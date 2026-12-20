@@ -418,10 +418,10 @@ export const quests: Quest[] = rows.map(
 const limits: Record<string, number> = {}
 for (const q of quests)
   for (const [key, n] of Object.entries(q.requirements)) limits[key] = Math.max(limits[key] || 0, n)
-const revisions = new WeakMap<State, number>()
-const awarded = new WeakMap<State, number>()
-export const journalRevision = (s: State) => revisions.get(s) || 0
-const touch = (s: State) => revisions.set(s, journalRevision(s) + 1)
+const revisions = new WeakMap<State["p"]["xp"], number>()
+const awarded = new WeakMap<State["p"]["xp"], number>()
+export const journalRevision = (s: State) => revisions.get(s.p.xp) || 0
+const touch = (s: State) => revisions.set(s.p.xp, journalRevision(s) + 1)
 export const questTotal = quests.reduce((sum, q) => sum + q.reward, 0)
 export const completed = (s: State, q: Quest) => !!s.p.xp["done_" + q.id]
 const value = (s: State, key: string) => s.p.xp["quest_" + key] || 0
@@ -433,7 +433,7 @@ export function progress(s: State, q: Quest) {
 export const unlocked = (s: State, q: Quest) => q.prerequisites.every((id) => !!s.p.xp["done_" + id])
 export function award(s: State, notify: (message: string) => void = () => {}) {
   const revision = journalRevision(s)
-  if (awarded.get(s) === revision) return
+  if (awarded.get(s.p.xp) === revision) return
   let granted = false
   for (const q of quests) {
     if (completed(s, q)) continue
@@ -445,7 +445,7 @@ export function award(s: State, notify: (message: string) => void = () => {}) {
     granted = true
   }
   if (granted) touch(s)
-  awarded.set(s, journalRevision(s))
+  awarded.set(s.p.xp, journalRevision(s))
 }
 export function record(s: State, key: string, n = 1) {
   const limit = limits[key]

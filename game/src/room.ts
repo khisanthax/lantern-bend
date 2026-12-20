@@ -12,9 +12,9 @@ export const playerId = z.string().regex(/^[A-Z2-9]{26}$/)
 export const worldId = playerId
 const inputSchema = z.object({ x: z.number().min(-1).max(1), z: z.number().min(-1).max(1), pressure: z.number().min(0).max(1).optional(), sprint: z.boolean().optional() })
 export const roomMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("input"), number: z.int().nonnegative(), input: inputSchema }),
-  z.object({ type: z.literal("action"), seq: z.int().positive(), action }),
-  z.object({ type: z.literal("resync") }),
+  z.strictObject({ type: z.literal("input"), number: z.int().nonnegative(), input: inputSchema }),
+  z.strictObject({ type: z.literal("action"), seq: z.int().positive(), action }),
+  z.strictObject({ type: z.literal("resync") }),
 ])
 export type RoomMessage = z.infer<typeof roomMessage>
 const event = z.object({text:z.string(),panel:z.string().optional()})
@@ -343,6 +343,13 @@ export class SharedGame {
     this.resolveReturns()
     this.changed ||= g.changed
     return this.changed
+  }
+  durableKey(){
+    const s=this.game.s
+    return JSON.stringify([s.day,s.time>=day,!!s.wave,s.house,s.paid.length,...[...this.online.keys()].map(id=>{
+      const {p,craft,carry,discovered}=this.archive.people[id]
+      return [id,p.bag,p.xp,p.gold,!!p.dead,p.f,!!craft,carry,discovered]
+    })])
   }
   snapshot(){
     this.collect()
