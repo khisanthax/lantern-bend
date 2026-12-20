@@ -1146,3 +1146,7 @@ Provider verified active bridge 4457f227-4700-4010-99e8-83a3b1adcdb4 after guard
 ## 2026-12-20 10:16:22 -05:00 · Signed bridge save continuity verified
 
 Bridge 4457f227-4700-4010-99e8-83a3b1adcdb4 verified active with protected assets, login gate, and existing disposable returning session. Actual signed browser confirmed the post-reset personal appearance and storage generation 3 with exact bridge asset hashes. This migration-aware bridge is now the required rollback for the new release; old singular-membership releases must not be restored after migration. Candidate staging and activation authorized by existing owner instruction and exact independent approval. Main 7da2f36; no database reset or account change. Physical iPad pending.
+
+## 2026-12-20 10:19:08 -05:00 · Multiplayer install candidate activated
+
+Provider verified candidate 574a6048-567b-4750-aea8-b7959166dbec active from exact main 7da2f36. Signed disposable smoke passed exact protected application asset, unchanged immutable identity, existing post-reset personal appearance, existing shared room and memberships, and authoritative reconnect. Rollback is the verified new membership-compatible bridge 4457f227-4700-4010-99e8-83a3b1adcdb4. New hosted code enrollment, remote movement, all anonymous asset paths and final provider status are underway. No production, paid service, account reset or real family save modification. Physical iPad standalone acceptance remains pending.
