@@ -10,6 +10,7 @@ import { readFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { randomBytes, createHmac } from "node:crypto"
 import { build } from "esbuild"
+import { bundleLoginWorker } from "../../infrastructure/login/compatible-build.mjs"
 import assert from "node:assert/strict"
 import { mac } from "../../infrastructure/login/identity.mjs"
 import { WebSocketServer } from "ws"
@@ -83,9 +84,11 @@ const furniture = multiplayer&&process.argv.includes("furniture")
 const housing=multiplayer&&process.argv.includes("housing")
 const accountExpansion=multiplayer&&process.argv.includes("account-expansion")
 const bridge=accountExpansion&&process.argv.includes('bridge')
-let assetDirectory='game/dist'
-const rollbackAssets=process.env.LB_QA_ROLLBACK_ASSETS
-if(bridge)assert(rollbackAssets&&existsSync(join(rollbackAssets,'index.html')),'verified local rollback asset directory required')
+let assetDirectory='game/dist',workerCode=outputFiles[0].text
+const rollbackAssets=process.env.LB_QA_ROLLBACK_ASSETS,rollbackSource=process.env.LB_QA_ROLLBACK_SOURCE
+if(bridge)assert(rollbackAssets&&existsSync(join(rollbackAssets,'index.html'))&&rollbackSource&&existsSync(join(rollbackSource,'infrastructure/login/room.mjs')),'verified local rollback assets and source required')
+const bridgeCode=bridge?await bundleLoginWorker(process.cwd(),rollbackSource):null
+if(bridge){assert.notEqual(bridgeCode,workerCode);assert(!bridgeCode.includes('Land first, then try again'));assert(bridgeCode.includes('manager-starting-receipt'))}
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",async(req,socket,head)=>{
  socket.on("error",()=>{})
@@ -114,7 +117,7 @@ const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "RS256", use
 const settings = (stage,sharedMode=multiplayer?"enabled":"disabled") =>
   convertV4MiniflareOptions({
     modules: true,
-    script: outputFiles[0].text,
+    script: workerCode,
     compatibilityDate: "2026-01-01",
     durableObjects: { PLAYERS: { className: "PlayerDirectory", useSQLite: true }, ROOMS:{className:"SharedRoom",useSQLite:true} },
     bindings: {
@@ -395,6 +398,7 @@ try {
       const playerId=p=>p.locator('meta[name="lb-player"]').getAttribute('content')
       const first=clients[1],second=clients[2],third=clients[3],id=await playerId(first),secondId=await playerId(second),thirdId=await playerId(third),world=state(a).id
       await account(a);await click(a,"Managed players");assert.equal(await a.locator('[aria-label="Create managed player"]').count(),0)
+      await a.locator('a[href="/#account"]').click();await a.getByRole('button',{name:'Invite Player',exact:true}).waitFor();await button(a,'signin-settings').click();await click(a,'Managed players')
       for(let i=1;i<=3;i++)await a.getByText('Forest Friend '+i,{exact:true}).waitFor()
       await click(a,"Forest Friend 1");await a.getByText('Forest Friend 1',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),guestWords[0]);await click(a,'I’ve saved it')
       await click(a,'Managed players');await click(a,'Forest Friend 2');await a.getByText('Forest Friend 2',{exact:true}).locator('..').locator('[aria-label="Replace words"]').click();await a.locator('code').nth(1).waitFor();const replacement=await a.locator('code').allTextContents();assert.notEqual(replacement[0],guestWords[1]);await click(a,'I’ve saved it')
@@ -408,11 +412,11 @@ try {
         const request=(p,task,data)=>p.evaluate(async({task,data})=>{const r=await fetch('/world/'+task,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()}},{task,data})
         assert.equal((await request(a,'remove',{world,id:thirdId})).status,200)
         const pending=await request(a,'invite',{world});assert.equal(pending.status,200);assert.equal(pending.body.managed,true)
-        assetDirectory=rollbackAssets;await mf.setOptions(settings('players','enabled'))
+        assetDirectory=rollbackAssets;workerCode=bridgeCode;await mf.setOptions(settings('players','enabled'))
         await second.reload();await signed(second);assert.equal(await playerId(second),secondId);await second.getByText('Connected',{exact:true}).waitFor({state:'attached'});assert.equal(await button(second,'jump').count(),0)
         const fourth=await newPlayer('bridge-guest');observe(fourth);await fourth.goto(origin+'/invite#'+pending.body.token);await fourth.getByRole('textbox',{name:'Choose your username'}).fill('Bridge Friend');await fourth.getByText('Name available',{exact:true}).waitFor();await fourth.locator('input[type=checkbox]').first().check();await click(fourth,'Join World');await fourth.getByText('You’re in!',{exact:true}).waitFor();const words=await fourth.locator('code').first().textContent();await click(fourth,'Play');await signed(fourth);await fourth.getByText('Connected',{exact:true}).waitFor({state:'attached'});const fourthId=await playerId(fourth)
         await a.reload();await click(a,'Managed players');await a.getByText('Bridge Friend',{exact:true}).waitFor();await click(a,'Bridge Friend');await a.getByText('Bridge Friend',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),words);await click(a,'I’ve saved it')
-        assetDirectory='game/dist';await mf.setOptions(settings('players','enabled'));await fourth.reload();await signed(fourth);await fourth.getByText('Connected',{exact:true}).waitFor({state:'attached'});assert.equal(await playerId(fourth),fourthId);assert.equal(state(fourth).id,world);await button(fourth,'jump').click();await until(()=>state(fourth).p.jump?.age>0,'upgraded bridge guest jumps');console.log(mode,'account-aware old-assets bridge accepted a pending new invite, retained scoped password, player ID, shared room and re-upgrade access')
+        assetDirectory='game/dist';workerCode=outputFiles[0].text;await mf.setOptions(settings('players','enabled'));await fourth.reload();await signed(fourth);await fourth.getByText('Connected',{exact:true}).waitFor({state:'attached'});assert.equal(await playerId(fourth),fourthId);assert.equal(state(fourth).id,world);await button(fourth,'jump').click();await until(()=>state(fourth).p.jump?.age>0,'upgraded bridge guest jumps');console.log(mode,'account-aware old-assets bridge accepted a pending new invite, retained scoped password, player ID, shared room and re-upgrade access')
       }
     }else if(housing){
       const state=p=>actions.get(p).state

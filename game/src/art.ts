@@ -49,7 +49,13 @@ for (let j = 0; j < 10; j++) {
 }
 const starShape = new THREE.ExtrudeGeometry(pattern, { depth: 0.08, bevelEnabled: false })
 const flat = painted(false),
-  ink = painted(true)
+  ink = painted(true), flatFade=painted(false,true),inkFade=painted(true,true)
+export function fadeScenery(mesh:THREE.Mesh,fade:boolean){
+  mesh.traverse(o=>{
+    if(o instanceof THREE.Mesh){if(o.material===flat||o.material===flatFade)o.material=fade?flatFade:flat;else if(o.material===ink||o.material===inkFade)o.material=fade?inkFade:ink}
+    if(o instanceof THREE.LineSegments)o.visible=!fade
+  })
+}
 const edge = new THREE.LineBasicMaterial({ color: 0x231622, transparent: true, opacity: 0.55 })
 export const oak = "#995136",
   dark = "#613329",

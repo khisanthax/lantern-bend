@@ -30,3 +30,9 @@ Inspect Journal, Active, Upcoming and Completed groups, individual details, guid
 ### Furniture expansion candidate
 
 Room contains free catalog categories, illustrated colorways and Free labels, plus Move or Manage for existing items. Verify canvas previews, Place, Rotate, Cancel, approach, storage and restoration, Break and Repair, and explicit discard of free stored items. Check the contextual Barricade action while carrying heavy furniture near supported doors and windows. See [individual evidence](furniture-expansion.md).
+
+### Account management, jump and adjustable camera candidate
+
+Account → Players groups scoped invited-player recovery with existing managed profiles. Invite and manage invitations opens the existing Account invitation workflow. Starting words are disclosed only to the authorized manager through an expiring private receipt. New guests choose the remembered login option and can connect their own verified Google account through the explicit ownership confirmation. Test one-time receipt copy and acknowledgement, replacement, setup pass, link conflict, return and authority removal.
+
+The right-thumb cluster places Jump beside Attack. Verify tap, keyboard or touch hold, second deliberate press, landing, controls at 320px and wider, and simultaneous movement/jump/attack. Teach Space for jump and F for attack. Drag vertically to lower the camera, sideways to turn, and use Recenter to return to the familiar angle. Maintain the separate hotbar and quest tracker. Near-angle obscuring scenery is selectively faded while preserving collisions and the character. See the [acceptance matrix](account-movement-camera.md).

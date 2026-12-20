@@ -99,6 +99,7 @@ export const lighting = {
   eye: { value: new THREE.Vector3() },
   fog: {value:new THREE.Vector3(1000,1001,0)},
   cameraEye: {value:new THREE.Vector3()},
+  heroLift: {value:0},
   asphalt: { value: null as THREE.CanvasTexture | null },
   paper: { value: null as THREE.DataTexture | null },
 }
@@ -116,9 +117,9 @@ export const finish = {
   shingle: 10,
   road: 14,
 }
-export function painted(soft: boolean) {
+export function painted(soft: boolean,occlusion=false) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true })
-  m.customProgramCacheKey = () => (soft ? "etch" : "block")
+  m.customProgramCacheKey = () => (soft ? "etch" : "block")+(occlusion?":occlusion":"")
   m.onBeforeCompile = (s) => {
     lighting.paper.value ??= makePaper()
     lighting.asphalt.value ??= pavement()
@@ -152,6 +153,7 @@ export function painted(soft: boolean) {
     uniform float lampStrength; uniform vec3 bulb,eye;
     uniform vec2 sight;
     uniform vec3 fog,cameraEye;
+    uniform float heroLift;
     float pool(vec3 d){return 1./(1.+dot(d,d)*1.4);}
     float pane(vec2 p){
       vec2 uv=abs(p);
@@ -196,6 +198,16 @@ export function painted(soft: boolean) {
         if(nearWall>0. && room.y>floorY+.84 && nearWall<23. && abs(eye.x)<10.2&&abs(eye.z)<7.2)discard;
         surface=2.;
       }
+      ${occlusion?`
+      if(fog.z>.2){
+        vec3 center=eye+vec3(0.,1.05+heroLift,0.);
+        vec3 ray=cameraEye-center;
+        float along=dot(room-center,ray)/max(.01,dot(ray,ray));
+        vec3 gap=room-center-ray*clamp(along,0.,1.);
+        float cut=smoothstep(.88,1.65,length(gap*vec3(1.,.55,1.)));
+        if(along>.015 && along<1.02 && cut<fract(dot(gl_FragCoord.xy,vec2(.381,.721))))discard;
+      }
+      `:''}
       // Open a sightline through the window head and the near jamb as a
       // walker reaches the glass. The sill, barricade and collision remain.
       if(siege>0. && room.x> -10.24 && room.x< -9.68 && room.y>1.15){

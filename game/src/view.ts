@@ -17,6 +17,7 @@ import {
   WalkerModels,
   Scenery,
   releaseGeometry,
+  fadeScenery,
   type Style,
 } from "./art"
 import { label, pos, dist, day, bounds, defenseBox, type Point, type Look } from "./content"
@@ -386,6 +387,12 @@ export class View {
         false,
       )
       .find(({ object, point }) => {
+        if(object.userData.occludes||object.parent?.userData.occludes){
+          const hero=lighting.eye.value.clone();hero.y+=1.05+lighting.heroLift.value
+          const ray=lighting.cameraEye.value.clone().sub(hero),toward=point.clone().sub(hero),along=toward.dot(ray)/Math.max(.01,ray.lengthSq())
+          const gap=toward.addScaledVector(ray,-THREE.MathUtils.clamp(along,0,1));gap.y*=.55
+          if(along>.015&&along<1.02&&gap.length()<.88)return false
+        }
         if (object.userData.kind !== "tree") return true
         const eye = lighting.eye.value,
           dy = point.y - eye.y - 0.85
@@ -421,6 +428,7 @@ export class View {
     this.height += (altitude - this.height) * (this.init || this.reduced ? 1 : 1 - Math.exp(-24 * dt))
     if (Math.abs(altitude - this.height) < 0.002) this.height = altitude
     lighting.eye.value.set(p.x, this.height, p.z)
+    lighting.heroLift.value=jumpHeight(p)
     lighting.reveal.value = climb
     const wide = this.zoom > 50
     this.border.visible =
@@ -717,6 +725,8 @@ export class View {
       }
       const a=i.kind==="stairs"?findFlight(s,i.id):undefined
       const y = a?a.low*rise:i.f*rise
+      const occludes=profile.blend>.25&&this.camera===this.perspective&&Math.hypot(i.x-p.x,i.z-p.z)<this.cameraDistance+4&&Math.abs((i.x-p.x)*sz-(i.z-p.z)*sx)<Math.max(i.w,i.d)/2+3&&(i.x-p.x)*sx+(i.z-p.z)*sz>-.5
+      if(occludes||m.userData.occludes){fadeScenery(m,occludes);m.userData.occludes=occludes}
       if(a&&s.layout){m.scale.x=1.7/1.58;m.scale.z=dist(a.from,a.to)/4}
       m.position.set(i.x, y+(i.charges&&["pennant","bouquet"].includes(i.kind)?1.6:0), i.z)
       if (impact) {
