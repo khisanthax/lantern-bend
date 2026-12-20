@@ -391,7 +391,7 @@ export class View {
     this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.height), v)
     return { id: hit?.object.userData.id as string | undefined, to: pos(v.x, v.z) }
   }
-  draw(s: State, dt: number, t: number) {
+  draw(s: State, dt: number, t: number, houseInspection=false) {
     this.adapt(dt)
     if(this.layoutSignature!==layoutKey(s))this.rebuildHouse(s)
     const p = s.p,
@@ -401,7 +401,7 @@ export class View {
       asp = innerWidth / innerHeight
     const k = this.reduced || this.init ? 1 : 1 - Math.exp(-8 * dt)
     if (this.lastF !== f) {
-      this.focus = null
+      if(!houseInspection)this.focus = null
       this.lastF = f
     }
     this.shadows.mesh.count = 0
@@ -499,7 +499,7 @@ export class View {
     if(s.layout){
       const a=p.stair?findFlight(s,p.stair.flight):undefined
       const lower=altitude<-.4
-      this.floors.forEach((o,j)=>{const level=floorAt(j);o.visible=!this.house.visible&&(level===-1?lower&&hasModule(s,"basement"):!lower&&(level===0||level===f||(!!a&&(level===a.low||level===a.high)))) ;o.castShadow=o.visible;updateMoonWalls(o,p,yaw)})
+      this.floors.forEach((o,j)=>{const level=floorAt(j);o.visible=!this.house.visible&&(level===-1?lower&&hasModule(s,"basement"):!lower&&(level===0||level===f||(f===2&&level===1)||(!!a&&(level===a.low||level===a.high)))) ;o.castShadow=o.visible;updateMoonWalls(o,p,yaw)})
     }else{
       this.floors.forEach((o,j)=>(o.visible=(!j||climb>0)&&!this.house.visible));this.floors[1].castShadow=climb===1
     }
@@ -515,6 +515,7 @@ export class View {
       this.hero.userData.id = "hero"
       this.scene.add(this.hero)
     }
+    this.hero.visible=!houseInspection
     const q = seat || p
     const walking = !!p.path.length || dist(q, this.lastHero) > 0.012 || dist(q, this.hero.position) > 0.075
     this.lastHero = pos(q.x, q.z)
@@ -783,7 +784,9 @@ export class View {
     this.shadows.mesh.instanceMatrix.needsUpdate = true
     if (this.streets) {
       this.border.visible = false
-      this.streets.update(this.at.x, this.at.z, Math.hypot(asp, 1 / Math.max(0.22, Math.sin(pitch))) * v + 22)
+      // The town's continuous ground plane would otherwise cover the walkout cellar.
+      this.streets.root.visible = !s.layout || altitude>=-.4
+      if(this.streets.root.visible)this.streets.update(this.at.x, this.at.z, Math.hypot(asp, 1 / Math.max(0.22, Math.sin(pitch))) * v + 22)
     }
     this.drawRemotes(s,dt,t)
     this.renderer.render(this.scene, this.camera)

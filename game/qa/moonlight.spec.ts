@@ -172,3 +172,18 @@ test("cellar wave zombie walks down, attacks lower door and remaining furniture,
  assert.ok(u.z<o.z,"cellar entry remains traversable")
  Object.assign(s.p,{x:u.x,z:u.z+.5,f:-1,held:"bat",cool:0});const health=u.hp;g.command({type:"swing"});assert.ok(u.hp<health)
 })
+
+test("slow mats trigger once on the zombie's own cellar or ground floor",()=>{
+ const s=structuredClone(fullyBuilt),g=new Game(s),cellar=prop("cellarmat","slow_mat",-1,0,2),ground=prop("groundmat","slow_mat",0,0,2)
+ cellar.charges=3;ground.charges=3;s.items.push(cellar,ground)
+ const u:Enemy={x:0,z:2,f:-1,id:"wave-3-cellar",hp:100,max:100,path:[],lane:"cellar",hitAt:0,focus:"",slow:0,wave:true,credit:[],hurt:0,investigate:0,noise:pos(0,2)}
+ s.units=[u];s.wave=1000;s.tick++;g.ai();assert.equal(cellar.charges,2);assert.equal(ground.charges,3);assert.equal(u.slow,100)
+ s.tick++;g.ai();assert.equal(cellar.charges,2)
+ Object.assign(u,{x:0,z:2,f:0,lane:"door",slow:0,path:[],stair:undefined});s.tick++;g.ai();assert.equal(ground.charges,2);assert.equal(cellar.charges,2)
+})
+test("construction detects live cellar danger on the correct floor",()=>{
+ const draft=previewHouse(fresh("normal"),"basement");assert.ok(draft.ok);const s=draft.state
+ Object.assign(s.p,{x:0,z:2,f:-1});s.units=[{x:0,z:2,f:-1,id:"fixture-cellar",hp:100,max:100,path:[],lane:"cellar",hitAt:0,focus:"",slow:0,wave:false,credit:[],hurt:0,investigate:0,noise:pos(0,2)}]
+ const before=snapshot(s);const denied=previewHouse(s,"studio");assert.equal(denied.ok,false);if(!denied.ok)assert.match(denied.reason,/nearby zombies/);assert.equal(snapshot(s),before)
+ s.units[0].f=0;assert.ok(previewHouse(s,"studio").ok)
+})

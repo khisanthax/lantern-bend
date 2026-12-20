@@ -3,8 +3,12 @@ import { trial } from "./district"
 import { type SaveStore, type Slot, type State } from "./sim"
 import { player, prefix } from "./player"
 import { houseLayout } from "./house"
+import { housesEnabled } from "./house-release"
 const open = new Promise<IDBDatabase>((resolve, reject) => {
-  const req = indexedDB.open(trial ? "lantern-stream-prototype-v1" : "lantern-bend-v1", 2)
+  const name=trial?"lantern-stream-prototype-v1":"lantern-bend-v1"
+  // Rollback bridge opens the extant version, so merely activating the bridge
+  // does not raise a legacy browser's version; it can later read a v2 world.
+  const req=housesEnabled?indexedDB.open(name,2):indexedDB.open(name)
   req.onupgradeneeded = () => {if(!req.result.objectStoreNames.contains("worlds"))req.result.createObjectStore("worlds")}
   req.onblocked=()=>reject(Error("Close other Lantern Bend tabs before updating housing saves"))
   req.onsuccess = () => {req.result.onversionchange=()=>req.result.close();resolve(req.result)}
@@ -28,6 +32,7 @@ export async function importPreview() {
       backups[1].onsuccess = () => {
         if (checks.some((r) => r.result !== undefined) || original.every((r) => r.result === undefined))
           return
+        if (!housesEnabled && [...original, ...backups].some(r => r.result?.townV1?.layout || r.result?.layout)) return
         if (
           !confirm(
             "This browser has an earlier family preview. Copy its saved worlds to this player? Only one player can do this. Choose Cancel to start separately.",
@@ -90,6 +95,7 @@ export const store: SaveStore = {
         const rawLayout=old.result?.townV1?.layout??old.result?.layout
         const previousLayout=rawLayout===undefined?undefined:houseLayout.safeParse(rawLayout)
         const nextLayout=value.townV1.layout
+        if(nextLayout&&(db.version<2||(!housesEnabled&&!previousLayout))){tx.abort();return}
         if(previousLayout&&(!previousLayout.success||(!(options?.resetPractice&&state.slot==="practice")&&(!nextLayout||nextLayout.revision<previousLayout.data.revision||previousLayout.data.modules.some(id=>!nextLayout.modules.includes(id)))))){tx.abort();return}
         if (old.result) {
           if (!archive.result && !old.result.townV1)

@@ -7,6 +7,7 @@ import { heavyKinds,repairable } from "./defense"
 import { storageKinds } from "./mechanisms"
 import { furnishing,ordinaryFurniture,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
 import { landingOn,validateLayoutItems,validateLayoutPlayer } from "./house"
+import {housesEnabled} from "./house-release"
 
 export const roomRole = z.enum(["owner", "builder", "helper"])
 export type RoomRole = z.infer<typeof roomRole>
@@ -70,6 +71,7 @@ export type RoomView={
 export function createArchive(id:string,owner:string,copy?:unknown):RoomArchive {
   worldId.parse(id);playerId.parse(owner)
   const s=copy===undefined?fresh("normal",id,owner):validate(copy,"normal")
+  if(!housesEnabled&&s.layout)throw Error("Expanded house copies are paused until construction returns")
   if(new Set(s.items.map(i=>i.id)).size!==s.items.length || new Set(s.units.map(u=>u.id)).size!==s.units.length)throw Error("Duplicate world identities")
   const previous=s.p.id,oldWorld=s.id
   s.id=id;s.slot="normal";s.p.id=owner

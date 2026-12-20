@@ -19,7 +19,13 @@ try{
   await page.waitForFunction(()=>!lb.view.init)
   await page.screenshot({path:"evidence/moon-preview-"+id+"-"+mode+".png"})
   await tap("hcompare");await tap("hcompare")
-  if(id==="basement"||id==="lookout")await tap("hfloor-"+(id==="basement"?-1:2))
+  if(id==="basement"||id==="lookout"){
+   await tap("hfloor-"+(id==="basement"?-1:2));await page.waitForFunction(()=>!lb.view.init)
+   await page.screenshot({path:"evidence/moon-preview-"+id+"-floor-"+mode+".png"})
+  }
+  await tap("hexterior");await page.waitForFunction(()=>!lb.view.init)
+  await page.screenshot({path:"evidence/moon-preview-"+id+"-outside-"+mode+".png"})
+  await tap("hfloor-0")
   await tap("hbuild")
   await page.waitForFunction(id=>lb.g.s.layout.modules.includes(id),id)
   await tap("house")

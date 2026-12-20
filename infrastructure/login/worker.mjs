@@ -177,7 +177,7 @@ async function serve(request, env) {
     env.LB_ENVIRONMENT !== "development" ||
     !env.LB_PREVIEW_HOST ||
     url.origin !== "https://" + env.LB_PREVIEW_HOST ||
-    url.search
+    (url.search && !(url.search === "?wire=2" && /^\/world\/socket\/[A-Z2-9]{26}$/.test(path)))
   )
     return reply(404)
   if (!["verify", "players"].includes(env.LB_MODE)) return reply(503)

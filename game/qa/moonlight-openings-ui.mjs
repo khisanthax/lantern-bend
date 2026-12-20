@@ -27,7 +27,7 @@ try{
   await page.evaluate(()=>{for(let n=0;n<600&&(lb.g.s.p.path.length||lb.g.s.p.intent);n++)lb.g.tick()})
   await tap("confirm")
   await page.waitForFunction(()=>!lb.g.s.carry)
-  assert.equal(await page.evaluate(async opening=>{const {behind}=await import("/src/defense.ts");const o=lb.g.s.items.find(i=>i.id===opening);return behind(lb.g.s,o)?.id},opening),item)
+  assert.equal(await page.evaluate(async opening=>{const {behind}=await import("/src/defense.ts");const o=lb.g.s.items.find(i=>i.id===opening);return behind(lb.g.s,o)?.id},opening),item,mask+" "+opening)
   if(mask===15)await page.screenshot({path:"evidence/moon-barricade-"+opening+"-"+mode+".png"})
   count++
  }

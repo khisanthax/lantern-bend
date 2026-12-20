@@ -87,7 +87,7 @@ server.on("upgrade",async(req,socket,head)=>{
  try{
    assert.equal(req.headers.host,host)
    const result=await mf.dispatchFetch(origin+req.url,{method:"GET",headers:req.headers})
-   if(result.status!==101||!result.webSocket){socket.end("HTTP/1.1 "+result.status+" Denied\r\n\r\n");return}
+   if(result.status!==101||!result.webSocket){console.log("Fixture WebSocket status",result.status);socket.end("HTTP/1.1 "+result.status+" Denied\r\n\r\n");return}
    const worker=result.webSocket
    worker.accept()
    sockets.handleUpgrade(req,socket,head,client=>{
@@ -362,7 +362,7 @@ try {
       assert.equal(await p.locator("code").first().textContent().then(x=>x.split(" ").length),3)
       await click(p,"Play")
       await signed(p)
-      await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+      try{await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})}catch(e){console.log("Fixture room did not connect",await p.locator(".slot").textContent(),await p.locator("#shared-status").textContent().catch(()=>"missing"),errors);await p.screenshot({path:"evidence/moon-shared-connect-failure-"+mode+".png"});throw e}
       if(!combat)console.log(mode,i+" connected room players",await Promise.all(clients.slice(1).map(frameSample)))
       await click(a,"Done")
       if(i<3)await click(a,"Invite Player")

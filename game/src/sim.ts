@@ -1352,7 +1352,7 @@ export class Game {
     if (blocked && !glass.hp && s.units.some((u) => u.lane === "window" && dist(u, target) < 1.8)) s.held++
     let wi = 0,
       bi = 0
-    const mats=s.items.filter(i=>i.kind==="slow_mat"&&i.charges&&i.f===0)
+    const mats=s.items.filter(i=>i.kind==="slow_mat"&&i.charges&&(i.f===0||i.f===-1))
     const screened=s.items.some(i=>i.on&&i.f===0&&!carriedByAnyone(s,i.id)&&/^(blackout_drapes|curtains)$/.test(i.kind)&&dist(i,glass)<3)
     let searches=0
     const targets=[glass,get(s,"back"),get(s,"front")]
@@ -1364,6 +1364,7 @@ export class Game {
 
       if(!u.stair&&(u.pushed??0)>s.tick&&u.path.length){u.hitAt=0;follow(u,u.path,capped(3.3));continue}
       if((u.immobilized??0)>s.tick){u.hitAt=0;continue}
+      if(!u.stair)for(const i of mats)if(i.f===(u.f??0)&&i.charges&&dist(i,u)<1.1&&!u.slow){i.charges--;u.slow=100;this.note("Slowed for 5 seconds")}
       if(s.layout?.modules.includes("basement")&&(u.lane==="cellar"||u.f===-1||u.stair)){this.cellarAI(u);continue}
       const cellar=findFlight(s,"basement")
       if(cellar&&!u.wave&&u.investigate>s.tick&&dist(u.noise,cellar.to)<1.3&&players.some(p=>p.stair?.flight==="basement"&&p.stair.progress<.8)){u.lane="cellar";this.cellarAI(u);continue}
@@ -1402,12 +1403,6 @@ export class Game {
         u.focus = focus
         u.hitAt = 0
       }
-      for (const i of mats)
-        if (i.charges && dist(i, u) < 1.1 && !u.slow) {
-          i.charges--
-          u.slow = 100
-          this.note("Slowed for 5 seconds")
-        }
       if (!close) {
         u.hitAt = 0
         if (u.path[0] && !valid(0, u.path[0], boxes)) u.path = []

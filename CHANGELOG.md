@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Moonlight House and additive housing
+
+New worlds start with the furnished two-floor Moonlight home and fenced property. Existing worlds offer an explicit safe conversion under Room → House. Garden studio, residential wing, lookout and walkout basement can be built independently, with previews and protected saves. Shared rooms apply construction authoritatively and preserve each member's belongings. Furniture and contextual barricades support the new floors and lower entrance. The application-compatible rollback bridge and exact deployment verification are required before activation.
+
 ### Milestone A shared worlds and invitations
 
 Owner authorized real-time cooperative shared worlds, single-use QR invitations and customizable usernames. The development release adds a separately persisted authoritative simulation, opt-in copies of personal worlds, four-player presence, shared resources and crafting, independent player inventories, custom names, local QR creation and automatic remembered-device friend enrollment. Added explicit compatible application disable/re-enable handling. Local authenticated browser and regression evidence is recorded in the acceptance dashboard. Independent reviewers approved the exact runtime. PR #15 merged and the matching development release is serving; four-player live presence and movement, invited enrollment, personal/shared return, managed login continuity and guest remembered login passed. Physical-device acceptance and sustained provider usage remain open.

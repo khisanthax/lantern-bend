@@ -130,7 +130,7 @@ type Icon = keyof typeof icons
 const iconMarkup: Partial<Record<Icon, string>> = {}
 const ico = (i: Icon) => (iconMarkup[i] ??= createElement(icons[i]).outerHTML)
 let category:string="Bedroom",managedFurniture=""
-let houseChoice:HouseChoice="base",houseRevision=0,housePreview:ReturnType<typeof previewHouse>|undefined,houseBefore=false,houseFloor:import("./content").Floor=0,houseRender:State|undefined,houseBusy=false
+let houseChoice:HouseChoice="base",houseRevision=0,housePreview:ReturnType<typeof previewHouse>|undefined,houseBefore=false,houseExterior=false,houseFloor:import("./content").Floor=0,houseRender:State|undefined,houseBusy=false
 function furnitureIcon(shape:string){const iconsByShape:Record<string,Icon>={bed:"BedDouble",wardrobe:"DoorClosed",dresser:"Archive",nightstand:"Archive",sofa:"Sofa",armchair:"Armchair",table:"Table",chair:"Armchair",bookcase:"BookOpen",desk:"Laptop",cabinet:"Archive",lamp:"Lamp",rug:"Circle",curtain:"DoorClosed",painting:"Image",plant:"Flower2",mirror:"Square",cushion:"Circle",clock:"Clock",bench:"Armchair",planter:"Flower2",fence:"Fence"};return ico(iconsByShape[shape]||"Armchair")}
 const labels = $("#labels")
 initName()
@@ -750,7 +750,7 @@ function renderPanel() {
     const choice=houseChoice==="base"?"Moonlight House":moduleNames[houseChoice]
     const result=housePreview
     const levels:import("./content").Floor[]=[0,1,...(result?.ok&&hasModule(result.state,"lookout")?[2 as const]:[]),...(result?.ok&&hasModule(result.state,"basement")?[-1 as const]:[])]
-    html=heading(choice)+"<p>Free · Preview the changes</p>"+btn("hcompare",houseBefore?"Show proposed house":"Show current house","House","",houseBefore?"After":"Before")+
+    html=heading(choice)+"<p>Free · Preview the changes</p>"+btn("hcompare",houseBefore?"Show proposed house":"Show current house","House","",houseBefore?"After":"Before")+btn("hexterior","Exterior","House",houseExterior?"primary":"")+
       levels.map(f=>btn("hfloor-"+f,f===-1?"Basement":f===2?"Lookout":f===1?"Upstairs":"Ground",undefined,houseFloor===f?"primary":"")).join("")+
       (result?.ok?'<p>Your existing work is preserved. Only verified untouched starter fixtures and new space may change.</p>'+btn("hbuild",houseChoice==="base"?"Apply Moonlight House":"Build "+choice,"Hammer","primary",houseChoice==="base"?"Apply":"Build"):'<p role="alert">'+(result?.reason||"Preview unavailable")+'</p>')+btn("house","Cancel","X","","Cancel")
   }
@@ -1017,8 +1017,11 @@ function updateHousePreview(){
  const source=houseBefore||!result?.ok?s:result.state
  houseRender=structuredClone(source)
  if(houseFloor===2&&!hasModule(houseRender,"lookout")||houseFloor===-1&&!hasModule(houseRender,"basement"))houseFloor=0
- houseRender.p.f=houseFloor;houseRender.p.stair=undefined;houseRender.p.path=[];houseRender.p.seat="";houseRender.p.x=0;houseRender.p.z=0
- view.focus=pos(0,houseFloor===0?-3:0);view.zoom=26;view.init=true
+ houseRender.p.f=houseExterior?0:houseFloor;houseRender.p.stair=undefined;houseRender.p.path=[];houseRender.p.seat="";houseRender.p.x=0;houseRender.p.z=0
+ const span=houseExterior?52:32
+ const shift=Math.min(innerWidth*.33,aside.getBoundingClientRect().width)*span/(2*innerHeight)
+ const yaw=houseExterior?initialYaw:view.yaw
+ view.focus=pos(shift*Math.cos(yaw),(houseFloor===0?-1:0)-shift*Math.sin(yaw));view.zoom=span;view.init=true
 }
 async function buildHouse(){
  if(houseBusy||!housesEnabled)return
@@ -1054,10 +1057,11 @@ function doAction(key: string) {
   }
   if(key==="house"){open("house");return}
   if(parts[0]==="hpreview"){
-    houseChoice=parts[1] as HouseChoice;houseRevision=s.layout?.revision??0;houseBefore=false;houseFloor=0;housePreview=previewHouse(s,houseChoice);open("house-preview");updateHousePreview();return
+    houseChoice=parts[1] as HouseChoice;houseRevision=s.layout?.revision??0;houseBefore=false;houseExterior=false;houseFloor=0;housePreview=previewHouse(s,houseChoice);open("house-preview");updateHousePreview();return
   }
+  if(key==="hexterior"){houseExterior=!houseExterior;updateHousePreview();renderPanel();return}
   if(key==="hcompare"){houseBefore=!houseBefore;updateHousePreview();renderPanel();return}
-  if(parts[0]==="hfloor"){houseFloor=Number(key.slice(7)) as import("./content").Floor;updateHousePreview();renderPanel();return}
+  if(parts[0]==="hfloor"){houseExterior=false;houseFloor=Number(key.slice(7)) as import("./content").Floor;updateHousePreview();renderPanel();return}
   if(key==="hbuild"){void buildHouse();return}
   if(key==="catalog"){open("catalog");return}
   if(parts[0]==="fcat"){category=furnitureCategories[Number(parts[1])]||category;renderPanel();return}
@@ -2081,7 +2085,7 @@ function frame(t: number) {
   view.ghost = ghost
   view.rot = rot
   view.showShot(s,g.shot)
-  view.draw(houseRender??s, dt, t)
+  view.draw(houseRender??s, dt, t,!!houseRender)
   placeName(view, !!s.p.dead)
   if (!readout.hidden) {
     const text = meter.sample(t)
@@ -2156,5 +2160,5 @@ if (streaming) {
     }
   }, 250)
 }
-if (import.meta.env.DEV) Object.assign(window, { lb: { g, view, cmd, save } })
+if (import.meta.env.DEV) Object.assign(window, { lb: { g, view, cmd, save, store } })
 requestAnimationFrame(frame)
