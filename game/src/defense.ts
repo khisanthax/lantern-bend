@@ -1,5 +1,6 @@
 import { bounds, defenseBox, dist, near, pos, landing, type Item, type Point } from "./content"
 import type { State } from "./sim"
+import { furnishings, freeHealth, ordinaryFurniture, storedFurniture } from "./furniture"
 import { obstacles, route } from "./nav"
 import { kit, recipeFor } from "./workshop"
 
@@ -17,6 +18,7 @@ export const heavyKinds = new Set([
   "large_crate",
   "storage_wall",
   "armchair",
+  ...furnishings.filter(i=>i.heavy).map(i=>i.kind),
 ])
 export const defenseHealth: Record<string, number> = {
   window: 60,
@@ -35,13 +37,13 @@ export function escapeBoxes(s:State,boxes:ReturnType<typeof obstacles>,extra?:It
  const gates=[...s.items,...(extra?[extra]:[])].filter(i=>i.f===0&&openableDefense(i.kind)&&i.hp>0)
  return boxes.filter(b=>!gates.some(i=>b.x===i.x&&b.z===i.z))
 }
-export const maximum = (kind: string) => defenseHealth[kind] || (heavyKinds.has(kind) ? 1500 : 0)
+export const maximum = (kind: string) => freeHealth(kind) || defenseHealth[kind] || (heavyKinds.has(kind) ? 1500 : ordinaryFurniture(kind)?1:0)
 export function strengthen(s: State) {
   const work = kit(s),
     known = new Set(work.defenseItems || [])
   for (const i of [...s.items, ...(s.undo?.items || [])]) {
     const max = maximum(i.kind)
-    if (!max || work.defenseItems?.includes(i.id)) continue
+    if (max <= 1 || freeHealth(i.kind) || work.defenseItems?.includes(i.id)) continue
     const old =
       i.kind === "window"
         ? 60
@@ -75,7 +77,8 @@ export function exteriorAlignment(i: Item, opening: Item) {
     : { x: opening.x, z: opening.z + Math.sign(opening.z) * 0.32, rot: 0 }
 }
 export function alignment(furniture: Item, opening: Item) {
-  const rot = opening.kind === "window" ? 1 : 0
+  const longSide = furniture.w>=furniture.d?0:1
+  const rot = (longSide+(opening.kind === "window" ? 1 : 0))%2
   const box = bounds({ ...furniture, rot })
   return opening.kind === "window"
     ? { x: opening.x + box.w / 2 + 0.21, z: opening.z, rot }
@@ -89,7 +92,13 @@ export function behind(s: State, opening: Item) {
       i.on &&
       i.f === opening.f &&
       heavyKinds.has(i.kind) &&
-      dist(i, alignment(i, opening)) < 0.35,
+      // Also recognize existing barricades saved using the previous orientation.
+      (dist(i, alignment(i, opening)) < 0.35 || (()=>{
+        const box=bounds(i),window=opening.kind==="window"
+        const edge=window?box.x-box.w/2-opening.x:(opening.z-box.z)*Math.sign(opening.z)-box.d/2
+        const lateral=window?Math.abs(i.z-opening.z):Math.abs(i.x-opening.x)
+        return edge>=0&&edge<.65&&lateral<.35
+      })()),
   )
 }
 export function layers(s: State, opening: Item) {
@@ -118,6 +127,28 @@ export function protectedCrossing(s: State, from: Point, to: Point) {
     return Math.abs(cross - (open.kind === "window" ? open.z : open.x)) < 0.9
   })
 }
+// A decorative or ordinary outdoor object may not make an attack stance unreachable.
+// The entrance layer itself is allowed to block the opening, never the exterior approach.
+export function clearAttackApproaches(s:State,boxes:ReturnType<typeof obstacles>,added:ReturnType<typeof bounds>){
+  for(const opening of s.items.filter(i=>i.f===0&&(i.kind==="window"||i.kind==="door"))){
+    const window=opening.kind==="window",side=Math.sign(opening.z)
+    const start=window?pos(opening.x-3,opening.z):pos(opening.x,opening.z+side*3)
+    // Reserve both the bare opening and the strike positions of installed,
+    // repaired or future exterior layers (including legacy offset layers).
+    const centers=[opening,exteriorAlignment(opening,opening),...s.items.filter(i=>i.f===0&&exteriorKinds.has(i.kind)&&dist(i,exteriorAlignment(i,opening))<.85)]
+    const aims=new Map<string,Point>()
+    for(const center of centers)for(const offset of [-.5,0,.5]){
+      const aim=window?pos(center.x-1,center.z+offset):pos(center.x+offset,center.z+side)
+      aims.set(aim.x+","+aim.z,aim)
+    }
+    const after=[...boxes,added]
+    for(const aim of aims.values()){
+      if(near(aim,added,.4))return false
+      if(route(0,start,aim,boxes,.18,1200)&&!route(0,start,aim,after,.18,1200))return false
+    }
+  }
+  return true
+}
 export function repairInfo(s: State, i: Item) {
   const max = maximum(i.kind),
     material = /bars|grille|shutter|iron_|steel_/.test(i.kind) ? "scrap" : "wood"
@@ -125,20 +156,26 @@ export function repairInfo(s: State, i: Item) {
 }
 export function repairable(s: State) {
   return s.items
-    .filter((i) => i.f === s.p.f && i.id !== s.carry && !s.roomCarried?.includes(i.id) && maximum(i.kind) > i.hp && dist(i, s.p) < 3)
+    .filter((i) => i.f === s.p.f && i.gone!==storedFurniture && i.id !== s.carry && !s.roomCarried?.includes(i.id) && maximum(i.kind) > i.hp && dist(i, s.p) < 3)
     .sort((a, b) => dist(a, s.p) - dist(b, s.p))
 }
 export function repairDefense(s: State, i: Item, prepaid = false) {
   const { max, material, cost, owned } = repairInfo(s, i)
   if (!max || !cost || !repairable(s).includes(i)) return "Move closer to a damaged defense"
-  if (!i.hp) {
+  if (!i.hp && (i.w || exteriorKinds.has(i.kind) || i.kind==="door" || i.kind==="window")) {
     const box = defenseBox(i)
     if ([s.p, ...(s.roomPlayers||[]).filter(p=>p.f===i.f&&!p.dead), ...s.units.filter(() => i.f === 0)].some((p) => near(p, box)))
       return "Wait until the opening is clear"
     const boxes = obstacles({ ...s, items: s.items.filter(other => other.id !== i.id) }, i.f, true)
     if (boxes.some(other => Math.abs(box.x - other.x) < (box.w + other.w) / 2 - .001 && Math.abs(box.z - other.z) < (box.d + other.d) / 2 - .001))
       return "Move the replacement furniture or defense first"
-    if (i.f === 0 && (heavyKinds.has(i.kind) || exteriorKinds.has(i.kind))) {
+    if(ordinaryFurniture(i.kind)&&i.w){
+      const routeBoxes=[...obstacles({...s,items:s.items.filter(other=>other.id!==i.id)},i.f),box]
+      if(!route(i.f,s.p,landing[i.f],routeBoxes)||i.f===1&&!route(1,pos(-4,-1.25),landing[1],routeBoxes))return "Keep the stairs clear"
+      const outside=Math.abs(i.x)+box.w/2>9.9||Math.abs(i.z)+box.d/2>6.9
+      if(i.f===0&&outside&&!clearAttackApproaches(s,boxes,box))return "Keep the outside approach clear"
+    }
+    if (i.f === 0 && (ordinaryFurniture(i.kind)||heavyKinds.has(i.kind) || exteriorKinds.has(i.kind))) {
       const exits = escapeBoxes(s, [...obstacles({ ...s, items: s.items.filter(other => other.id !== i.id) }, i.f), box], {...i, hp: max})
       if (!route(0, landing[0], pos(0, 8), exits) && !route(0, landing[0], pos(0, -8), exits))
         return "Keep one house exit clear"

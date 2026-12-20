@@ -8,6 +8,8 @@ import "./style.css"
 import "./family.css"
 import { movement, controls, initialYaw, initialPitch } from "./controls"
 import { restriction, canReachGlass } from "./sim"
+import { furnishings,furnitureCategories,ordinaryFurniture,furnitureName,storedFurniture } from "./furniture"
+import "./furniture.css"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
 import {maximum,repairInfo,repairable,heavyKinds,alignment,openings,exteriorKinds,exteriorAlignment} from "./defense"
@@ -37,6 +39,7 @@ import {
   Shield,
   Shirt,
   Armchair,
+  BedDouble, DoorClosed, Archive, Sofa, Table, BookOpen, Laptop, Image, Square, Circle, Clock, Fence,
   Backpack,
   Axe,
   Hammer,
@@ -94,6 +97,7 @@ const icons = {
   Shield,
   Shirt,
   Armchair,
+  BedDouble, DoorClosed, Archive, Sofa, Table, BookOpen, Laptop, Image, Square, Circle, Clock, Fence,
   Backpack,
   Axe,
   Hammer,
@@ -122,6 +126,8 @@ const icons = {
 type Icon = keyof typeof icons
 const iconMarkup: Partial<Record<Icon, string>> = {}
 const ico = (i: Icon) => (iconMarkup[i] ??= createElement(icons[i]).outerHTML)
+let category:string="Bedroom",managedFurniture=""
+function furnitureIcon(shape:string){const iconsByShape:Record<string,Icon>={bed:"BedDouble",wardrobe:"DoorClosed",dresser:"Archive",nightstand:"Archive",sofa:"Sofa",armchair:"Armchair",table:"Table",chair:"Armchair",bookcase:"BookOpen",desk:"Laptop",cabinet:"Archive",lamp:"Lamp",rug:"Circle",curtain:"DoorClosed",painting:"Image",plant:"Flower2",mirror:"Square",cushion:"Circle",clock:"Clock",bench:"Armchair",planter:"Flower2",fence:"Fence"};return ico(iconsByShape[shape]||"Armchair")}
 const labels = $("#labels")
 initName()
 let previousLabels = ""
@@ -414,6 +420,7 @@ async function enterShared(id:string){
     if(sharedClient!==client)return
     if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
     view.remotePlayers=message.players
+    s.roomPlayers=message.players.map(({id,x,z,f,dead})=>({id,x,z,f,dead}))
     sharedRole=message.role
     g.station=message.station
     g.isSprinting=message.sprinting
@@ -423,11 +430,11 @@ async function enterShared(id:string){
     g.events.push(...message.events)
     sessionStorage.setItem(sharedKey,id)
     if(pendingSharedPanel&&s.paused){const next=pendingSharedPanel;pendingSharedPanel="";open(next)}
-    if(!s.paused&&(panel==="look"||panel==="room"))close(false)
+    if(!s.paused&&(panel==="look"||panel==="room"||panel==="catalog"||panel==="move"))close(false)
     const changed=message.ack!==panelReceipt
     if(changed&&pendingSharedPanel&&!s.paused)pendingSharedPanel=""
     panelReceipt=message.ack
-    if(s.carry&&!previousCarry&&panel==="move"){
+    if(s.carry&&!previousCarry&&(panel==="move"||panel==="catalog")){
       rot=get(s,s.carry).rot;ghost=null;close(false);say("Tap a spot, rotate, then Place")
     }
     if(previousCarry&&!s.carry){ghost=null;if(s.paused&&panel!=="look")open("room")}
@@ -439,7 +446,7 @@ async function enterShared(id:string){
     else if(panel==="journal")data=s.p.xp
     else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.p.xp,!!s.craft,g.station,get(s,g.station)?.charges,get(s,g.station)?.f,get(s,g.station)?.on]
     else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
-    else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f&&i.on).map(i=>[i.id,i.x,i.z])]
+    else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f||i.gone===storedFurniture).map(i=>[i.id,i.x,i.z,i.hp,i.on,i.gone])]
     const key=panel+JSON.stringify(data)
     if((changed||key!==livePanelKey)&&panel&&!["username","account","worlds","look"].includes(panel)&&!aside.matches(":active")){
       const focused=aside.querySelector<HTMLElement>(":focus")?.dataset.do
@@ -485,7 +492,7 @@ function itemSourceCount(key:string,n:number){return `${friendly(key)} ${s.p.bag
 let journalSelected=""
 let journalTab="Active"
 function open(name: string) {
-  if(sharedClient&&sharedRole==="helper"&&(name==="room"||name==="move"))return say("Ask the world owner for construction permission.")
+  if(sharedClient&&sharedRole==="helper"&&["room","move","catalog"].includes(name))return say("Ask the world owner for construction permission.")
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
   if (panel === "look" && name !== "look") close(false)
@@ -495,7 +502,7 @@ function open(name: string) {
     if (!s.paused && why) return say(why)
     if (!s.paused) {
       if(sharedClient)pendingSharedPanel=name
-      cmd({type:"pause"})
+      cmd({type:name==="room"?"pause-room":"pause"})
     }
     if (!s.paused) return
     if (name === "look" && panel !== "look") {
@@ -713,34 +720,38 @@ function renderPanel() {
           ),
         )
         .join("") +
-      btn("move", "Move a piece", "Armchair") +
+      btn("catalog", "Free furniture", "Armchair", "primary") +
+      btn("move", "Move or manage a piece", "Armchair") +
       (sharedClient?"":btn("undo", "Undo last edit", "Undo2")) +
       btn("close", "Done", "Play", "primary")
-  if (panel === "move")
-    html =
-      heading("Move a piece") +
-      s.items
-        .filter(
-          (i) =>
-            (deployable(i.kind)||["seat", "lamp", "rug", "bookcase", "chest", "desk", "table", "sofa", "board", "coffee"].includes(
-              i.kind,
-            )) &&
-            i.f === p.f &&
-            i.on&&!s.roomCarried?.includes(i.id),
-        )
-        .map((i) => {
-          const title = i.id.startsWith("bag")
-            ? ["Plum beanbag", "Honey beanbag", "Blue beanbag", "Rose beanbag"][Number(i.id.at(-1))]
-            : i.kind === "seat"
-              ? "Cushion"
-              : label[i.kind]||friendly(i.kind)
-          return row(
-            picture(i.kind, ico(i.kind === "lamp" ? "Lamp" : i.kind === "chest" ? "Package" : "Armchair")) +
-              title,
-            btn("move-" + i.id, "Move " + title, undefined, "", "Move"),
-          )
-        })
-        .join("")
+  if(panel==="catalog"){
+    html=heading("Free furniture")+btn("room","Back to Room","Armchair")+
+      '<div class="furnishing-categories" aria-label="Furniture categories">'+furnitureCategories.map((name,index)=>btn("fcat-"+index,name,undefined,category===name?"primary":"")).join("")+'</div>'+
+      '<div class="furnishing-grid">'+furnishings.filter(i=>i.category===category).map(i=>
+        '<button type="button" data-do="freepick-'+i.id+'" aria-label="Place '+i.name+' free" class="furnishing-card" style="--furniture-color:'+i.color+';--furniture-trim:'+i.trim+'">'+
+        furnitureIcon(i.shape)+'<span>'+i.name+'</span><small>Free'+(i.outdoor?' · Garden':'')+'</small></button>').join("")+'</div>'
+  }
+  if (panel === "move") {
+    const items=s.items.filter(i=>(ordinaryFurniture(i.kind)||deployable(i.kind)||stations.has(i.kind))&&(i.f===p.f||i.gone===storedFurniture)&&!s.roomCarried?.includes(i.id)&&(i.gone===storedFurniture||i.gone<0&&(i.on||!i.hp||["moon","stars","lamp","rug"].includes(i.kind))))
+    const selected=items.find(i=>i.id===managedFurniture)
+    html=heading(selected?furnitureName(selected,label[selected.kind]||friendly(selected.kind)):"Move or manage") + btn(selected?"manage-back":"room",selected?"Back to furniture":"Back to Room","Armchair")
+    if(selected){
+      const title=furnitureName(selected,label[selected.kind]||friendly(selected.kind))
+      const stored=selected.gone===storedFurniture, canCarry=stored||!!selected.hp&&(selected.on||["moon","stars","lamp","rug"].includes(selected.kind))
+      const closeEnough=stored||dist(p,selected)<=range(selected)
+      const canManage=!sharedClient||closeEnough
+      html+= '<div class="furniture-detail">'+picture(selected.kind,ico("Armchair"))+'<p>'+ (stored?"Stored safely":selected.hp?"Condition "+selected.hp+" / "+(maximum(selected.kind)||selected.hp):"Broken · Restore with Repair")+'</p>'+
+        (stored&&selected.id.startsWith("free_")?btn("fdiscard-"+selected.id,"Discard stored free "+title,"X","","Discard"):"")+
+        (canCarry&&canManage?btn("move-"+selected.id,(stored?"Restore ":"Move ")+title,"Footprints","primary",stored?"Restore":"Move"):"")+
+        (!stored&&ordinaryFurniture(selected.kind)&&canManage?btn("fstore-"+selected.id,"Store "+title,"Package","","Store")+
+         (selected.hp?btn("fbreak-"+selected.id,"Break "+title,"Hammer","","Break"):btn("frepair-"+selected.id,"Repair "+title,"Hammer","","Repair")):"")+
+        (!closeEnough?btn("fapproach-"+selected.id,"Approach "+title,"Footprints","","Approach")+"<p>Walk closer before handling or repairing this furniture.</p>":"")+"</div>"
+    }else html+=items.map(i=>{
+      const title=furnitureName(i,i.id.startsWith("bag")?["Plum beanbag","Honey beanbag","Blue beanbag","Rose beanbag"][Number(i.id.at(-1))]:i.kind==="seat"?"Cushion":label[i.kind]||friendly(i.kind))
+      return row(picture(i.kind,ico("Armchair"))+title+(i.gone===storedFurniture?" · Stored":!i.hp?" · Broken":""),btn("manage-"+i.id,"Manage "+title,undefined,"","Manage")+((i.on||["moon","stars","lamp","rug"].includes(i.kind))&&i.hp||i.gone===storedFurniture?btn("move-"+i.id,"Move "+title,undefined,"",i.gone===storedFurniture?"Restore":"Move"):""))
+    }).join("")
+  }
+
   if (panel === "bag") {
     const id = chosen,
       equipped = kit(s).weapon||p.held||"bat"
@@ -977,10 +988,21 @@ function doAction(key: string) {
     parts = key.split("-"),
     field = parts[1] as keyof Look
   if(key==="barricade"){
- const i=get(s,s.carry)
- if(i){const candidates=openings(s).sort((a,b)=>dist(a,p)-dist(b,p));const target=candidates.find(open=>dist(open,p)<4)|| (i.kind==="bookcase"?candidates.find(open=>open.kind==="window"):candidates[0]);if(target){const q=exteriorKinds.has(i.kind)?exteriorAlignment(i,target):alignment(i,target);ghost=q;rot=q.rot;if(dist(p,q)>3){const approach=target.kind==="window"?pos(target.x+2,target.z):pos(0,target.z-Math.sign(target.z)*2.5);cmd({type:"walk",to:approach})}say("Barricade · "+maximum(i.kind)+" HP · Tap Place")}}
- return
-}
+    const i=get(s,s.carry)
+    if(i){const candidates=openings(s).filter(open=>!exteriorKinds.has(i.kind)||(/door|gate/.test(i.kind)===(open.kind==="door"))).sort((a,b)=>dist(a,p)-dist(b,p));const target=candidates.find(open=>dist(open,p)<4)||(i.kind==="bookcase"?candidates.find(open=>open.kind==="window"):candidates[0]);if(target){const q=exteriorKinds.has(i.kind)?exteriorAlignment(i,target):alignment(i,target),stand=g.barricadeApproach(q,q.rot);ghost=q;rot=q.rot;if(stand){if(dist(p,stand)>.22)cmd({type:"walk",to:stand});say("Barricade · "+i.hp+" HP · Tap Place")}else say("Clear space beside this opening or choose another")}}
+    return
+  }
+  if(key==="catalog"){open("catalog");return}
+  if(parts[0]==="fcat"){category=furnitureCategories[Number(parts[1])]||category;renderPanel();return}
+  if(parts[0]==="freepick"){cmd({type:"free-furnish",id:parts[1]});if(s.carry){rot=0;ghost=null;close(false)}return}
+  if(key==="manage-back"){managedFurniture="";renderPanel();return}
+  if(parts[0]==="manage"){managedFurniture=key.slice("manage-".length);renderPanel();return}
+  if(parts[0]==="fapproach"){close();cmd({type:"furniture-approach",id:key.slice("fapproach-".length)});return}
+  if(parts[0]==="fstore"||parts[0]==="fdiscard"||parts[0]==="fbreak"||parts[0]==="frepair"){
+    if(parts[0]==="fdiscard"&&!confirm("Discard this stored free piece? No materials or rewards will be granted."))return
+    if(parts[0]==="fbreak"&&!confirm("Break this furniture? You can repair or store the wreck."))return
+    cmd({type:parts[0]==="fstore"?"furniture-remove":parts[0]==="fdiscard"?"furniture-discard":parts[0]==="fbreak"?"furniture-damage":"furniture-repair",id:key.slice(parts[0].length+1),...(parts[0]==="fbreak"?{destroy:true}:{})});renderPanel();return
+  }
   if(key==="journal"){journalTab=["Active","Upcoming","Completed"][s.p.xp.journal_tab||0]||"Active";journalSelected=quests[(s.p.xp.journal_selected||0)-1]?.id||"";open("journal");return}
   if(key==="jcollapse"){if(sharedClient)cmd({type:"journal-settings",collapsed:!s.p.xp.quest_collapsed});else{s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true}return}
   if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";if(sharedClient)cmd({type:"journal-settings",tab:Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab)),selected:0});else{s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true}renderPanel();return}
@@ -1088,7 +1110,9 @@ function doAction(key: string) {
     return
   }
   if (parts[0] === "move" && field) {
-    cmd({ type: "carry", id: field })
+    const item=get(s,key.slice("move-".length))
+    if(sharedClient&&item&&item.gone!==storedFurniture&&dist(p,item)>range(item)){close();cmd({type:"furniture-approach",id:item.id});say("Move closer, then open Room to carry it");return}
+    cmd({ type: "carry", id: key.slice("move-".length) })
     if (s.carry) {
       rot = get(s, s.carry).rot
       ghost = null
@@ -1106,6 +1130,7 @@ function doAction(key: string) {
     case "nearby":
     case "map":
     case "move":
+      if(key==="move")managedFurniture=""
       open(key)
       break
     case "craftMenu":
@@ -1798,7 +1823,7 @@ function update() {
       : s.carry && s.paused
         ? btn("carryOut", "Carry with me", "Footprints")
         : (heavyKinds.has(get(s,s.carry)?.kind)||exteriorKinds.has(get(s,s.carry)?.kind)) && !p.f
-          ? btn("barricade", "Barricade", "Shield", "primary", "Barricade")
+          ? btn("barricade", "Barricade", "Shield", "primary", "Barricade")+btn("stairs","Upstairs","House")
           : streaming && !p.f && dist(p, pos(0, 0)) > 32
             ? ""
             : btn("stairs", p.f ? "Downstairs" : "Upstairs", "House", s.carry ? "primary" : "")) +

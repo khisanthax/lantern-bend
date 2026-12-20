@@ -56,3 +56,7 @@ Preserve all Milestone A features and [private build inputs](docs/private-build.
 ### Survivor’s Journal and home defense · live on development
 
 [Track this expansion](docs/playtesting/survivor-journal.md). Implemented, tested and independently approved. PR #13 merged, the exact development release is active, and protected hosted checks passed. Physical-device play, signed-in hosted gameplay and natural long-form progression acceptance remain open.
+
+### Furniture expansion · candidate
+
+[Track furniture acceptance F01–F07](docs/playtesting/furniture-expansion.md). Fix contextual obstruction placement at each supported opening and add 88 free furnishings, individual movement, rotation, storage, damage and repair, authority and isolated recovery. Complete exact candidate review, regression and deployment verification before marking this release live.

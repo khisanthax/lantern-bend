@@ -14,6 +14,7 @@ import {
 import { prop, pos, dist } from "../src/content"
 import { obstacles, valid } from "../src/nav"
 import { kit } from "../src/workshop"
+import { furnishing } from "../src/furniture"
 
 for (const kind of heavyKinds)
   for (const target of ["window", "back", "front"])
@@ -22,15 +23,15 @@ for (const kind of heavyKinds)
         g = new Game(s)
       // Isolated cleared ground room. Keep real walls, doors, stairs, and spawn.
       for (const i of s.items) if (i.f === 0 && i.w && !["stairs", "locked"].includes(i.kind)) i.on = false
-      const opening = get(s, target)
+      const opening = get(s, target),catalog=furnishing(kind)
       const i = prop(
-        "made_fixture",
+        catalog?"free_999":"made_fixture",
         kind,
         0,
         0,
         2,
-        kind === "sofa" ? 3 : kind === "table" ? 2.3 : 1.6,
-        kind === "table" ? 1.3 : 0.58,
+        catalog?.w??(kind === "sofa" ? 3 : kind === "table" ? 2.3 : 1.6),
+        catalog?.d??(kind === "table" ? 1.3 : 0.58),
         0,
         maximum(kind),
       )

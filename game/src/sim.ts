@@ -1,5 +1,6 @@
-import {maximum,heavyKinds,strengthen,alignment,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes} from "./defense"
+import {maximum,heavyKinds,strengthen,alignment,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes,clearAttackApproaches} from "./defense"
 import {record,award,quests,toggleTrack} from "./journal"
+import { furnitureChoice, furnishing, ordinaryFurniture, inProperty, storedFurniture, pendingFree, furnitureName, validFreeFurniture } from "./furniture"
 import { combatRules,rangedWeapon,rangedStats } from "./combat"
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
 import {stream,roam,retire,forget,capped,waveSize} from "./population"
@@ -23,6 +24,7 @@ import {
   floor,
   look,
   firstLook,
+  walls,
   item,
   prop,
   bounds,
@@ -141,7 +143,7 @@ export function restriction(s: State, clothes = true) {
   const next = clothes ? "change clothes" : "decorate"
   if (s.wave)
     return "ZOMBIE WAVE IN PROGRESS!\nYou can " + next + " when the attack ends and you're safe inside."
-  if (!home(s.p)) return "GO INSIDE TO " + next.toUpperCase() + "."
+  if (clothes ? !home(s.p) : !inProperty(s.p)) return clothes?"GO INSIDE TO CHANGE CLOTHES.":"Go home or into your garden to decorate."
   if (!s.p.f && s.units.some((u) => dist(u, s.p) < 10))
     return "A ZOMBIE IS TOO CLOSE!\nMove somewhere safe to " + next + "."
   return ""
@@ -177,6 +179,13 @@ export const action = z.discriminatedUnion("type", [
  z.object({type:z.literal("gear"),key:z.string()}),z.object({type:z.literal("pack"),key:z.string()}),
   z.object({ type: z.literal("transfer"), key: z.string(), take: z.boolean() }),
   z.object({ type: z.literal("furnish"), id:z.string() }),
+  z.object({ type: z.literal("free-furnish"), id:z.string() }),
+  z.object({ type: z.literal("furniture-remove"), id:z.string() }),
+  z.object({ type: z.literal("furniture-approach"), id:z.string() }),
+  z.object({ type: z.literal("furniture-discard"), id:z.string() }),
+  z.object({ type: z.literal("furniture-damage"), id:z.string(), destroy:z.boolean().optional() }),
+  z.object({ type: z.literal("furniture-repair"), id:z.string() }),
+  z.object({ type: z.literal("pause-room") }),
   z.object({ type: z.literal("climb"), direction: z.int().min(-1).max(1) }),
   z.object({ type: z.literal("walk"), to: point }),
   z.object({ type: z.literal("use"), id: z.string() }),
@@ -321,10 +330,11 @@ export function validate(data: unknown, slot: Slot) {
       }
       if (!a || a.kind !== i.kind || a.w !== i.w || a.d !== i.d) throw Error("Incomplete world")
     }
-    if (items.some((v) => !/^[-a-zA-Z0-9_]+$/.test(v.id) || !/^\w+$/.test(v.kind)))
+    if (items.some((v) => !/^[-a-zA-Z0-9_]+$/.test(v.id) || !/^\w+$/.test(v.kind)||!validFreeFurniture(v)))
       throw Error("Invalid item")
   }
   checkItems(s.items)
+  for(const i of s.items)if(furnishing(i.kind)&&i.gone===pendingFree&&i.id!==s.carry)i.gone=storedFurniture
   if (s.undo) checkItems(s.undo.items)
   if (s.p.seat && !["seat","armchair"].includes(get(s,s.p.seat).kind)) throw Error("Invalid seat")
   s.p.bag.berry ??= 0
@@ -406,7 +416,7 @@ export class Game {
     if(this.room)return
     const s = this.s
     const held=get(s,s.carry)
-    s.undo = { items: structuredClone(s.items), look: { ...s.p.look },...(held&&!held.on&&held.gone<0&&held.id.startsWith("made_")?{pending:held.id}:{}) }
+    s.undo = { items: structuredClone(s.items), look: { ...s.p.look },...(held&&!held.on&&held.gone<0&&(held.id.startsWith("made_")||held.id.startsWith("free_"))?{pending:held.id}:{}) }
   }
   sound(r: number, point: Point & { f?: Floor }, deliberate = false) {
     const floor = point.f ?? 0
@@ -505,7 +515,12 @@ export class Game {
       id = p.intent
     p.intent = ""
     const i = get(s, id)
-    if (!i || i.f !== p.f || dist(p, i) > range(i) + 0.15 || carriedByAnyone(s,id)) return
+    if (!i || i.f !== p.f || carriedByAnyone(s,id)) return
+    if ((i.kind==="door"||i.kind==="window")&&s.carry&&heavyKinds.has(get(s,s.carry)?.kind)){
+      const q=alignment(get(s,s.carry),i)
+      if(dist(p,q)<=3){this.place(q,q.rot);return}
+    }
+    if(dist(p,i)>range(i)+.15 || (!i.on&&i.kind!=="door"&&i.kind!=="window"))return
     const refused=this.room?.authorize({type:"use",id})
     if(refused)return this.note(refused)
     this.changed = true
@@ -521,10 +536,10 @@ export class Game {
       p.seat = id
       i.owner = p.id
       this.note("All cozy! Move to get up.")
-    } else if (i.kind === "wardrobe") {
+    } else if (i.kind === "wardrobe" || furnishing(i.kind)?.shape==="wardrobe") {
       this.command({ type: "pause" })
       this.note("", "look")
-    } else if (i.kind === "bed") {this.learn("bed");this.command({ type: "sleep" })}
+    } else if (i.kind === "bed" || furnishing(i.kind)?.shape==="bed") {this.learn("bed");this.command({ type: "sleep" })}
     else if (i.kind === "bookcase") this.command({ type: "carry", id })
     else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") this.note("", "storage")
     else if(stations.has(i.kind)){this.learn("station");this.station=i.id;this.note("",i.kind)}
@@ -591,6 +606,7 @@ export class Game {
       this.command({ type: "place", to: socket, rot: 1 })
     } else if (i.kind === "window") {this.learn("defense");if(s.p.xp.quest_prepared)this.learn("repair");this.note("Glass " + i.hp + "/60 · Carry heavy furniture here to block it")}
     else if (i.kind === "locked") this.note("This house is locked")
+    else if(ordinaryFurniture(i.kind)) this.command({type:"carry",id})
     else this.note(label[i.kind] || "Home")
   }
   command(a: Action) {
@@ -599,7 +615,7 @@ export class Game {
     if (p.dead) return
     const refused=this.room?.authorize(a)
     if(refused)return this.note(refused)
-    if (s.paused && !["equip", "toggle", "carry", "place", "undo", "cancel", "resume"].includes(a.type))
+    if (s.paused && !["equip", "toggle", "carry", "place", "undo", "cancel", "resume", "free-furnish", "furniture-remove", "furniture-discard", "furniture-damage", "furniture-repair"].includes(a.type))
       return this.note("Time paused · Finish your makeover first")
     s.seq++
     this.changed = true
@@ -649,7 +665,8 @@ export class Game {
         return this.note("No safe landing here. Try again later.")
       }
       case "pause":
-        if (restriction(s)) return this.note(restriction(s))
+      case "pause-room":
+        if (restriction(s,a.type==="pause")) return this.note(restriction(s,a.type==="pause"))
         s.paused = true
         p.path = []
         p.intent = ""
@@ -660,7 +677,7 @@ export class Game {
         s.undo = null
         break
       case "equip":
-        if (s.paused) {
+        if (s.paused && !restriction(s,true)) {
           this.remember()
           p.look = look.parse(a.look)
           p.dressed = true
@@ -671,6 +688,7 @@ export class Game {
         if (s.paused && ids.includes(a.id)) {
           this.remember()
           const i = get(s, a.id)
+          if(i.gone===storedFurniture||!i.hp)return this.note("Restore or repair this decoration in Room")
           i.on = !i.on
         }
         break
@@ -678,7 +696,7 @@ export class Game {
         if (s.paused && s.undo) {
           s.items = s.undo.items
           p.look = s.undo.look
-          s.carry=s.undo.pending&&s.items.some(i=>i.id===s.undo?.pending&&!i.on&&i.gone<0&&i.id.startsWith("made_"))?s.undo.pending:""
+          s.carry=s.undo.pending&&s.items.some(i=>i.id===s.undo?.pending&&!i.on&&i.gone<0&&(i.id.startsWith("made_")||i.id.startsWith("free_")))?s.undo.pending:""
           s.undo=null
         }
         break
@@ -689,7 +707,11 @@ export class Game {
         const i = get(s, a.id)
         if (!i || i.f !== p.f || carriedByAnyone(s, i.id)) return
         if (i.kind === "locked") return this.note("Locked home · Bluebell Lane")
-        if (i.id === "window") this.go(pos(-8.5, 3.5), i.id, 0.2)
+        if((i.kind==="door"||i.kind==="window")&&heavyKinds.has(get(s,s.carry)?.kind)){
+          const q=alignment(get(s,s.carry),i),preferred=i.kind==="window"?pos(i.x+1.5,i.z):pos(i.x,i.z-Math.sign(i.z)*2.5),stand=this.barricadeApproach(q,q.rot,preferred)
+          if(!stand)return this.note("Clear space beside the opening first")
+          this.go(stand,i.id,.2)
+        } else if (i.id === "window") this.go(pos(-8.5, 3.5), i.id, 0.2)
         else this.go(i, i.id, range(i))
         break
       }
@@ -700,23 +722,22 @@ export class Game {
         const i = get(s, a.id)
         if (
           !i ||
-          i.f !== p.f ||
-          i.gone >= 0 ||
-          (maximum(i.kind)>0&&!i.hp) ||
+          (i.f !== p.f&&i.gone!==storedFurniture) ||
+          (i.gone >= 0 && i.gone!==storedFurniture) ||
+          (maximum(i.kind)>0&&!i.hp && i.gone!==storedFurniture) ||
           s.carry || carriedByAnyone(s, i.id) ||
           i.owner ||
-          !heavyKinds.has(i.kind)&&!deployable(i.kind)&&!["seat", "rug", "bookcase", "lamp", "table", "sofa", "desk", "chest", "board", "coffee"].includes(
-            i.kind,
-          ) ||
-          ((this.room||!s.paused) && dist(p, i) > range(i))
+          !ordinaryFurniture(i.kind)&&!heavyKinds.has(i.kind)&&!deployable(i.kind) && !stations.has(i.kind) ||
+          (i.gone!==storedFurniture && (this.room||!s.paused) && dist(p, i) > range(i))
         )
           return this.note("Move closer or choose an empty seat")
-        if (!i.on || s.craft) return this.note("Finish your task first")
+        if(i.gone===storedFurniture&&restriction(s,false))return this.note("Restore furniture only when safe at home")
+        if ((!i.on&&i.gone!==storedFurniture&&!["moon","stars","lamp","rug"].includes(i.kind)) || s.craft) return this.note("Finish your task first")
         p.path = []
         p.intent = ""
         s.carry = i.id
         if(["bookcase","sofa","wardrobe","dresser","cabinet","table","chest","crate","large_crate"].includes(i.kind))this.learn("carry")
-        this.note("Carrying " + (label[i.kind]||i.kind.replaceAll("_"," ")) + " · Tap a spot or use stairs")
+        this.note("Carrying " + furnitureName(i,label[i.kind]||i.kind.replaceAll("_"," ")) + " · Tap a spot or use stairs")
         break
       }
       case "place":
@@ -736,6 +757,50 @@ export class Game {
  case "gear":this.note(useGear(s,a.key));if(kit(s).weapon==="sling")this.learn("sling");break
  case "pack":this.note(changePack(s,a.key))
         break
+      case "free-furnish": {
+        const option=furnitureChoice(a.id)
+        if(s.items.length>=1000)return this.note("Home furniture limit reached · Discard stored free furniture in Room")
+        if(!option||s.carry||s.craft||restriction(s,false))return this.note("Choose furniture at home with empty hands")
+        const i=prop("free_"+s.seq,option.kind,p.f,p.x,p.z,option.w,option.d,0,maximum(option.kind))
+        if(s.paused)this.remember()
+        i.on=false;i.gone=pendingFree;s.items.push(i);s.carry=i.id
+        this.note("Free · Tap a spot, then Place")
+        break
+      }
+      case "furniture-approach": {
+        const i=get(s,a.id)
+        if(!i||i.f!==p.f||i.gone>=0||carriedByAnyone(s,i.id))return this.note("That furniture is unavailable")
+        this.go(i,"",Math.max(.45,range(i)-.18));break
+      }
+      case "furniture-discard": {
+        const i=get(s,a.id)
+        if(!i||!furnishing(i.kind)||i.gone!==storedFurniture||carriedByAnyone(s,i.id)||restriction(s,false))return this.note("Only stored free furniture can be discarded")
+        if(s.paused)this.remember()
+        s.items.splice(s.items.indexOf(i),1);this.note("Discarded · No reward or materials")
+        break
+      }
+      case "furniture-remove":
+      case "furniture-damage":
+      case "furniture-repair": {
+        const i=get(s,a.id)
+        if(!i||!ordinaryFurniture(i.kind)||i.f!==p.f||i.gone===storedFurniture||i.gone>=0||carriedByAnyone(s,i.id)||i.owner||s.craft||s.carry||restriction(s,false)||((this.room||!s.paused)&&dist(p,i)>range(i)))return this.note("Move closer to unused furniture in safety")
+        if(a.type==="furniture-repair"){
+          const result=repairDefense(s,i);this.note(result);break
+        }
+        if(s.paused)this.remember()
+        if(a.type==="furniture-remove"){
+          i.on=false;i.gone=storedFurniture;this.note("Stored safely · Restore from Room")
+        }else{
+          const held=p.held??"bat"
+          if(held==="cup"||!p.bag[held])return this.note("Equip a bat or axe to break furniture")
+          if(!i.hp)return this.note("This is already broken")
+          i.hp=a.destroy?0:Math.max(0,i.hp-100)
+          if(!i.hp)i.on=false
+          this.sound(combatRules.hearing.construction,p)
+          this.note(i.hp?"Damaged · "+i.hp+" HP":"Broken · Repair or store it")
+        }
+        break
+      }
       case "furnish": {
         if (!deployable(a.id)||s.items.length>=1000||s.carry || s.craft || !home(p) || !p.bag[a.id])
           return this.note("Use this inside with empty hands")
@@ -759,7 +824,7 @@ export class Game {
         break
       }
       case "sleep":
-        if (!s.items.some((i) => i.f === p.f && i.kind === "bed" && dist(p, i) <= range(i)))
+        if (!s.items.some((i) => i.f === p.f && (i.kind === "bed"||furnishing(i.kind)?.shape==="bed") && i.on&&i.hp>0&&dist(p, i) <= range(i)))
           return this.note("Head to a bed upstairs")
         if (s.time < day || s.wave) return this.note(s.wave ? "Wait until the wave ends" : "Sleep after dusk")
         if (this.room) this.room.sleep()
@@ -811,7 +876,7 @@ export class Game {
         const i=repairable(s)[0]
         if(!i)return this.note("Approach a damaged defense")
         const result=repairDefense(s,i)
-        if(result==="Repaired"){this.learn("repair");this.note((label[i.kind]||i.kind)+" · "+i.hp+" HP")}else this.note(result)
+        if(result==="Repaired"){if(heavyKinds.has(i.kind)||exteriorKinds.has(i.kind)||i.kind==="door"||i.kind==="window")this.learn("repair");this.note((label[i.kind]||i.kind)+" · "+i.hp+" HP")}else this.note(result)
         break
       }
       case "hold":
@@ -840,7 +905,8 @@ export class Game {
   }
   cancelWork(){
     const s=this.s,p=s.p,held=get(s,s.carry)
-    if(held?.id.startsWith("made_")&&!held.on&&held.gone<0){
+    if(held?.id.startsWith("free_")&&!held.on&&held.gone===pendingFree){s.items.splice(s.items.indexOf(held),1);s.undo=null}
+    if(held?.id.startsWith("made_")&&!held.on&&held.gone===-1){
       const key=held.kind==="seat"?"chair":held.kind
       s.undo=null;p.bag[key]=(p.bag[key]||0)+1;s.items.splice(s.items.indexOf(held),1)
     }
@@ -849,7 +915,7 @@ export class Game {
     if(s.craft&&!s.paused)this.note(settle(s,true))
     this.changed=true
   }
-  private placement(q: Point, rot: number) {
+  private placement(q: Point, rot: number, at?:Point) {
     const s = this.s,
       p = s.p,
       i = get(s, s.carry)
@@ -860,31 +926,48 @@ export class Game {
     const snap = heavyKinds.has(i.kind)||exterior ? openings(s).find(open=>dist({x,z},exterior?exteriorAlignment(i,open):alignment(i,open))<1.2) : undefined
     if(exterior&&snap&&(/door|gate/.test(i.kind)!==(snap.kind==="door")))return "Choose a matching entrance or window"
     if(snap)({x,z,rot}=exterior?exteriorAlignment(i,snap):alignment(i,snap))
+    if(["curtain","painting","mirror","clock"].includes(furnishing(i.kind)?.shape||"")){
+      const candidates=walls[p.f].map(b=>{
+        const vertical=b.d>b.w, side=vertical?Math.sign(p.x-b.x)||1:Math.sign(p.z-b.z)||1
+        const a=vertical?{x:b.x+side*(b.w/2+.12),z:Math.max(b.z-b.d/2+.4,Math.min(b.z+b.d/2-.4,z)),rot:side>0?1:3}:{x:Math.max(b.x-b.w/2+.4,Math.min(b.x+b.w/2-.4,x)),z:b.z+side*(b.d/2+.12),rot:side>0?0:2}
+        return {a,d:dist(a,{x,z})}
+      }).sort((a,b)=>a.d-b.d)
+      if(!candidates.length||candidates[0].d>1.75)return "Hang this decoration beside a wall"
+      ;({x,z,rot}=candidates[0].a)
+    }
     if(exterior&&s.items.some(other=>other.id!==i.id&&other.f===p.f&&other.hp>0&&exteriorKinds.has(other.kind)&&dist(other,{x,z})<.85))return "Move the existing defense first"
+    if(snap&&!exterior&&behind(s,snap))return "Move the existing furniture barricade first"
     const b = exterior?defenseBox({...i,x,z,rot}):bounds({ ...i, x, z, rot }),
-      boxes = obstacles(s, p.f)
+      boxes = obstacles(s, p.f), actor=at??p
+    const garden=!p.f&&(ordinaryFurniture(i.kind)||device(i.kind)||exterior)
+    const insideBounds=Math.abs(x)+b.w/2<=9.9&&Math.abs(z)+b.d/2<=6.9
+    const propertyBounds=garden&&Math.abs(x)+b.w/2<=13&&z-b.d/2>=-11&&z+b.d/2<=12.6
+    const deviceBounds=!p.f&&(device(i.kind)||exterior)&&Math.abs(x)+b.w/2<=14&&Math.abs(z)+b.d/2<=13
+    if(!insideBounds&&!propertyBounds&&!deviceBounds)return "Furnish your home or garden"
+    if(furnishing(i.kind)?.outdoor&&(!garden||insideBounds))return "Choose an outdoor garden spot"
     if (
-      Math.abs(x) + b.w / 2 > (!p.f&&(device(i.kind)||exterior)?14:9.9) ||
-      Math.abs(z) + b.d / 2 > (!p.f&&(device(i.kind)||exterior)?13:6.9) ||
-      ((this.room||!s.paused) && dist(p, b) > 3) ||
+      ((this.room||s.roomPlayers||!s.paused||at) && dist(actor, b) > 3) ||
       ((i.w || exterior) &&
         (boxes.some(
           (t) => Math.abs(x - t.x) < (t.w + b.w) / 2 - 0.001 && Math.abs(z - t.z) < (t.d + b.d) / 2 - 0.001,
         ) ||
-          near(p, b) ||
+          near(actor, b) ||
           (this.room && !this.room.canPlace(b, p.f, p.id)) ||
+          (!this.room&&s.roomPlayers?.some(other=>other.id!==p.id&&other.f===p.f&&!other.dead&&near(other,b))) ||
+          (!this.room&&s.roomCarried?.some(id=>id!==s.carry&&s.items.some(other=>other.id===id&&other.on&&other.f===p.f&&near(other,b,Math.max(other.w,other.d)/2)))) ||
           near(landing[p.f], b) ||
           near(spawn, b) ||
           (!snap && Math.abs(x) < 1 + b.w / 2)))
     )
       return "Leave a clear path and stand nearby"
     if (i.w || exterior) {
+      if(!p.f&&!snap&&!insideBounds&&!clearAttackApproaches(s,obstacles(s,0,true),b))return "Keep the outside approach clear for the house entrances"
       const test = p.f?[...boxes,b]:escapeBoxes(s,[...boxes,b],{...i,x,z,rot,f:p.f})
       if (
-        !route(p.f, p, landing[p.f], test) ||
+        !route(p.f, actor, landing[p.f], test) ||
         (p.f &&
           (!route(1, spawn, landing[1], test) ||
-            s.items.some((bed) => bed.kind === "bed" && !route(1, landing[1], bed, test, range(bed))))) ||
+            s.items.some((bed) => (bed.kind === "bed"||furnishing(bed.kind)?.shape==="bed")&&bed.on&&bed.f===1 && !route(1, landing[1], bed, test, range(bed))))) ||
         (!p.f && ((!route(0, landing[0], pos(0, 8), test) && !route(0, landing[0], pos(0, -8), test)) || s.units.some((u) => near(u, b))))
       )
         return "Keep the stairs and exits clear"
@@ -892,7 +975,16 @@ export class Game {
     return {x,z,rot,i,snap}
   }
   previewPlacement(q:Point,rot:number){return typeof this.placement(q,rot)!=="string"}
+  barricadeApproach(q:Point,rot:number,preferred?:Point):Point|undefined {
+    const s=this.s,p=s.p,boxes=obstacles(s,p.f)
+    if(preferred&&valid(p.f,preferred,boxes)&&typeof this.placement(q,rot,preferred)!=="string"&&route(p.f,p,preferred,boxes,.2,3000))return preferred
+    if(typeof this.placement(q,rot,p)!=="string")return pos(p.x,p.z)
+    // Choose a reachable stance that leaves the proposed obstruction clear.
+    const candidates=Array.from({length:48},(_,j)=>{const r=1.25+Math.floor(j/16)*.75,a=(j%16)*Math.PI/8;return pos(Math.round((q.x+r*Math.cos(a))*4)/4,Math.round((q.z+r*Math.sin(a))*4)/4)}).filter(v=>home(v)&&valid(p.f,v,boxes)).sort((a,b)=>dist(p,a)-dist(p,b))
+    return candidates.find(v=>typeof this.placement(q,rot,v)!=="string"&&route(p.f,p,v,boxes,.22,3000))
+  }
   place(q:Point,rotation:number){
+    const refused=this.room?.authorize({type:"place",to:q,rot:rotation});if(refused)return this.note(refused)
     const result=this.placement(q,rotation)
     if(typeof result==="string"){if(result!=="Missing")this.note(result);return}
     const {i,x,z,rot,snap}=result,s=this.s,p=s.p
@@ -900,7 +992,7 @@ export class Game {
     p.path = []
     p.intent = ""
     if(["pennant","bouquet"].includes(i.kind))i.charges=Number(s.items.some(a=>a.kind==="folding_ladder"&&a.f===p.f&&a.on&&dist(a,{x,z})<3))
-    Object.assign(i, { x, z, rot, f: p.f, on: true })
+    Object.assign(i, { x, z, rot, f: p.f, on: !!i.hp||!maximum(i.kind),gone:-1 })
     s.carry = ""
     if(heavyKinds.has(i.kind))this.learn("place")
     if(snap)this.learn(snap.kind==="window"?"window":"door")
@@ -1334,7 +1426,8 @@ export class Game {
           p.path = []
           p.intent = ""
           const held = get(s, s.carry)
-          if (held && !held.on && held.gone<0 && held.id.startsWith("made_")) {
+          if(held?.id.startsWith("free_")&&!held.on&&held.gone===pendingFree)s.items.splice(s.items.indexOf(held),1)
+          if (held && !held.on && held.gone===-1 && held.id.startsWith("made_")) {
             const key=held.kind==="seat"?"chair":held.kind
           p.bag[key]=(p.bag[key]||0)+1
           s.undo=null
