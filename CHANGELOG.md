@@ -105,6 +105,6 @@ No game version has been released.
 - Expanded furniture and layered defense placement across the playable house, increased durability, added proportional material repairs and retained destroyed furniture identity.
 - Corrected phone tracker label fit and panel notification overlap. All locally applicable release checks and live protected-entry checks passed. Signed-in hosted gameplay and physical iPad acceptance remain open. See [verified results](docs/playtesting/survivor-journal.md).
 
-### Milestone A free furnishings and barricading candidate
+### Milestone A free furnishings and barricading · live on development
 
-Add 88 illustrated free furnishing choices and Room management, natural opening alignment, collision and damage for ordinary furnishings, free placement without crafting rewards, and permission-aware shared furniture actions. Existing station state and save identity remain compatible. [Acceptance and evidence](docs/playtesting/furniture-expansion.md).
+Add 88 illustrated free furnishing choices and Room management, natural opening alignment, collision and damage for ordinary furnishings, free placement without crafting rewards, and permission-aware shared furniture actions. Existing station state and save identity remain compatible. PR #18 merged and matching private development version verified live; previous enabled rollback retained. [Acceptance and evidence](docs/playtesting/furniture-expansion.md).
