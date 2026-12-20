@@ -4,7 +4,7 @@ All milestones follow the [development and QA standards](docs/DEVELOPMENT-AND-QA
 
 The owner controls sequencing and scope. The targets below describe acceptance criteria. The owner authorized local play, a private hosted development preview and draft review. Later work requires a separate decision.
 
-The multiplayer simplification and iPad installation follow-up is in local verification, tracked by [MI01–MI42](docs/playtesting/multiplayer-install.md). Existing post-reset development remains active until release gates pass.
+The multiplayer simplification and iPad installation follow-up is integrated and privately deployed, tracked by [MI01–MI42](docs/playtesting/multiplayer-install.md). Live account, shared world and simulation-based standalone copy checks passed. Physical iPad and interactive external Google acceptance remain pending.
 
 | Stage | Status | Exit check |
 | --- | --- | --- |
