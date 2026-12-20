@@ -1,6 +1,10 @@
 # Changelog
 
-### Passive upstairs residents · local candidate
+### Shared-world connection recovery · development release
+
+Refresh open game tabs before joining. Continuous movement and discrete commands have separate limits. Interrupted connections resume the same room and stale account tabs cannot replace the active player. See the [incident report](docs/playtesting/room-recovery.md).
+
+### Passive upstairs residents · development release
 
 Three idle harmless zombie residents appear upstairs in normal worlds. New personal and shared-world players start downstairs; existing saves retain their positions. See [acceptance and release status](docs/playtesting/passive-upstairs.md).
 
