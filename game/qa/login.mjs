@@ -907,7 +907,7 @@ try {
     await button(a,"confirm").click()
     await until(()=>actions.get(a).state.carry===""&&actions.get(a).state.items.find(i=>i.id==="shelf").f===0,"actual shared furniture placement")
     await until(()=>actions.get(clients[1]).state.items.find(i=>i.id==="shelf").f===0,"bookcase placement synchronized")
-    await button(a,"menu").click();await button(a,"return").click()
+    await button(a,"menu").click();await button(a,"worlds").click();await a.getByRole("button",{name:"Single Player",exact:true}).click()
     await a.locator(".slot").getByText("Shared World",{exact:true}).waitFor({state:"hidden"})
     await button(a,"look").click()
     assert.match(await button(a,"cycle-top").getAttribute("aria-label"),/star/i)
@@ -923,7 +923,7 @@ try {
     await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-"+mode+"-"+i+".png"})))
     const sharedId=actions.get(guest).state.id
     await mf.setOptions(settings("players","disabled"))
-    await guest.reload();await signed(guest)
+    await guest.reload();await button(guest,"single-player").waitFor()
     assert.equal(await guest.locator('meta[name="lb-player"]').getAttribute("content"),id)
     assert.equal(await guest.locator('meta[name="lb-shared"]').count(),0)
     assert.equal(await guest.evaluate(()=>fetch("/world/list",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.status)),404)
@@ -951,7 +951,9 @@ try {
     const removed=clients[3]
     await removed.waitForFunction(()=>document.querySelector("#shared-status")?.hidden===true)
     const remaining=await removed.evaluate(()=>fetch("/world/list",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json()))
-    assert.equal(remaining.world,null)
+    assert.equal(remaining.worlds.filter(w=>w.allowed).length,0)
+    assert.equal(remaining.worlds.find(w=>w.id===sharedId)?.role,"former")
+    assert.equal(remaining.worlds.find(w=>w.id===sharedId)?.allowed,false)
     assert.match(await removed.locator('meta[name="lb-player"]').getAttribute("content"),/^[A-Z2-9]{26}$/)
     console.log(mode,"live alias change, independent construction grant and member removal passed")
     await click(a,"Invite Player")
