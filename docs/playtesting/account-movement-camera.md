@@ -4,59 +4,59 @@ Owner approved this expansion on 2026-12-20. Baseline main `e36c51f`, active pri
 
 | ID | Required behavior | Observable individual acceptance and evidence | Status |
 | --- | --- | --- | --- |
-| A01 | Current governance, ancestry and private baseline | Reviewed latest main, progress, open PRs, operator receipt; clean build/tests and comparable measurements | TESTED |
-| A02 | Every verified Google player sees Account → Players | Independent Google and original manager actual account UI; no elevated role | TESTED |
+| A01 | Current governance, ancestry and private baseline | Reviewed latest main, progress, open PRs, operator receipt; clean build/tests and comparable measurements | VERIFIED |
+| A02 | Every verified Google player sees Account → Players | Independent Google and original manager actual account UI; no elevated role | VERIFIED |
 | A03 | Scoped management of invited new players only | Three individually enrolled guests, owner roster, unrelated manager/player denied; no authority from shared role or existing-account invite | TESTED |
 | A04 | View managed profiles and starting credentials privately | Own roster, one-time protected receipt/retry/ack; no password in generic profile, URL, QR or storage | TESTED |
-| A05 | Generate new password and pass | Replace without ID/save change; old words/approvals/applicable sessions retired atomically; new password and setup pass | TESTED |
-| A06 | New-device setup pass | Generate, expire, replace, consume once, reject wrong account and unapproved device | TESTED |
-| A07 | Existing permissions preserved | Legacy grant, unrelated child, legacy invited guest, independent Google, manager/host separation; no retroactive grant without consent | TESTED |
-| A08 | Account → Invite Player primary flow | One obvious illustrated action; QR encode/decode, copy link, save image, share availability, invited world | TESTED |
-| A09 | Invitation metadata and status | Inviter, world, 24-hour expiry, Waiting/Joined/Expired/Revoked; manager sees only own invitations and revoke works | IN PROGRESS |
-| A10 | Automatic new-player enrollment | Choose own available username, consent to scoped management, Join, no Google or typed codes, immutable member identity, own personal world | TESTED |
-| A11 | Private returning password for invitee | Visible three words, Copy Password, child-friendly guidance, setup pass generated privately, no URL/QR secret | TESTED |
+| A05 | Generate new password and pass | Replace without ID/save change; old words/approvals/applicable sessions retired atomically; new password and setup pass | VERIFIED |
+| A06 | New-device setup pass | Generate, expire, replace, consume once, reject wrong account and unapproved device | VERIFIED |
+| A07 | Existing permissions preserved | Legacy grant, unrelated child, legacy invited guest, independent Google, manager/host separation; no retroactive grant without consent | VERIFIED |
+| A08 | Account → Invite Player primary flow | One obvious illustrated action; QR encode/decode, copy link, save image, share availability, invited world | VERIFIED |
+| A09 | Invitation metadata and status | Inviter, world, 24-hour expiry, Waiting/Joined/Expired/Revoked; manager sees only own invitations and revoke works | TESTED |
+| A10 | Automatic new-player enrollment | Choose own available username, consent to scoped management, Join, no Google or typed codes, immutable member identity, own personal world | VERIFIED |
+| A11 | Private returning password for invitee | Visible three words, Copy Password, child-friendly guidance, setup pass generated privately, no URL/QR secret | VERIFIED |
 | A12 | Remember choice | Explicit Remember me 30 days, temporary 8h, expired session re-login on approved browser | TESTED |
-| A13 | Single-use, capacity, revocation and replay | Preview not consumed; atomic competing seat claims, interruption retry, repeated/expired/revoked link denial | TESTED |
-| A14 | Existing-account invite | Sign in then accept, no duplicate identity or new credential authority | TESTED |
-| A15 | Managed return | Correct/incorrect words, approved/new browser, expiration, recovery replacement, account isolation | TESTED |
+| A13 | Single-use, capacity, revocation and replay | Preview not consumed; atomic competing seat claims, interruption retry, repeated/expired/revoked link denial | VERIFIED |
+| A14 | Existing-account invite | Sign in then accept, no duplicate identity or new credential authority | VERIFIED |
+| A15 | Managed return | Correct/incorrect words, approved/new browser, expiration, recovery replacement, account isolation | VERIFIED |
 | A16 | Managed Account → Connect Google | Current managed access proof + fresh Google nonce/session confirmation, understandable conflict path | TESTED |
 | A17 | Link verified subject in place | Immutable player/alias/slot/membership/progression preserved, old words/session/pass/browser revoked, former manager denied | TESTED |
-| A18 | Link conflicts and concurrent operations | Existing subject elsewhere denied, explicit no merge, replay/stale nonce, replaced password, session switch, manager race | IN PROGRESS |
+| A18 | Link conflicts and concurrent operations | Existing subject elsewhere denied, explicit no merge, replay/stale nonce, replaced password, session switch, manager race | TESTED |
 | A19 | Linked independent player can invite and manage | New independent access and scoped invitations with no original-manager authority | TESTED |
-| J01 | Standing jump | Actual takeoff elevation, landing, duration and animation | TESTED |
-| J02 | Walking jump | Existing speed and camera-relative steering while airborne | TESTED |
-| J03 | Running jump | Existing sprint velocity/stamina while airborne | TESTED |
-| J04 | Double jump | Second distinct press launches, third/held input denied, landing resets | TESTED |
-| J05 | Collision | Individually verify doors, walls, windows, fences, barricades, furniture, ceilings, floor voids and terrain | TESTED |
-| J06 | Stairs and floors | Main, lookout, basement, jump at landings, interruption, no illegal elevation; valid landing after save/rollback | TESTED |
-| J07 | Jump and Attack right-thumb layout | Touch target and no overlap desktop/tablet/phone/landscape/portrait, joystick and hotbar retained | TESTED |
-| J08 | PC Space and attack shortcut | Distinct key press, no repeats, preserved movement/aim/keyboard accessibility | TESTED |
-| J09 | Simultaneous inputs | Movement+jump+attack+camera, cancellation/lost touch and orientation | IN PROGRESS |
-| J10 | Teaching | Contextual jump/double-jump/camera tips without quest resets or additional rewards | TESTED |
-| J11 | Server-authoritative jump | Parameterless validated action, 2/3/4 clients, remote takeoff/double-jump/landing/direction/floor, forged inputs denied | TESTED |
-| J12 | Network and room recovery | Duplicate/delayed actions, disconnect/reconnect, persistence/restore, old reader and re-upgrade | IN PROGRESS |
-| C01 | Overhead | Existing familiar construction projection and controls | TESTED |
-| C02 | Existing angled view | Comparable baseline, preserved recenter and horizontal/zoom controls | TESTED |
-| C03 | Lower exploration | Smooth transitions, readable player, no sudden snapping, aiming/picking correct | TESTED |
-| C04 | Near-eye third person | Finite camera position, natural projection, visible character, validated ray/picking, no horizon glitch | TESTED |
-| C05 | Viewing distance | Overhead existing, angled ~60m, eye ~40m, fog starts ~25–30m, smooth fade, adaptive quality | TESTED |
-| C06 | Terrain, streaming and distant detail | Render culling and geometry budget, tree/building detail, shadow distance without simulation/population changes | TESTED |
-| C07 | Collision and visibility | Camera obstruction in each room/floor (base/studio/wing/lookout/basement), furniture, walls, ceilings and terrain; smooth recovery | IN PROGRESS |
-| C08 | Construction and defensive planning | Overhead placement, ray selection, crafting and defenses remain usable; recenter restores default | TESTED |
-| P01 | Comparable browser performance baseline | FPS, median/p95, memory, draws/triangles, input and network for Chrome/Edge/WebKit; physical device status | IN PROGRESS |
-| P02 | Normal/exploration camera workloads | Compare all supported angles and repeated transitions, dense forest/town and fully furnished house/basement | NOT STARTED |
-| P03 | Combat/waves and simultaneous inputs | Dense zombies, maximum waves, jumps/combat, four-player measurements; authoritative counts unchanged | NOT STARTED |
-| P04 | Room budget and streaming | 1–4 players, latency, memory, byte rates, shared tick, free tier | NOT STARTED |
-| R01 | Existing catalog/stations/resources | 185 crafting actions, 12 station upgrades, 18 materials, 88 furnishings, barricades/repairs, housing modules | TESTED |
-| R02 | Other gameplay | Hotbar/backpacks, 30 quests exact rewards, unlimited ammo, sprint/stamina, zombies/hearing/waves, no-loss death, map/travel, music/controls | TESTED |
-| R03 | Protected storage | Same account ID, personal/practice/shared state, previous revisions, permissions and existing origin; old→new→compatible rollback→new | IN PROGRESS |
-| R04 | Exhaustive test suites | Clean install, audit, TS/build, all unit/integration/security/browser/performance/QA; correct failures and retest | IN PROGRESS |
-| R05 | Independent approvals | Source, build, UI/test/performance, exact candidate and recovery operator | NOT STARTED |
-| R06 | Protected main integration | Approved public permitted code only, fresh main checkout and matching artifacts | NOT STARTED |
-| R07 | Private development activation | Exact account/environment/Worker/bindings/version/free-plan/receipts, compatible recovery, same URL and QR; no production | NOT STARTED |
-| R08 | Actual hosted smoke | Protected assets, returning/managed/Google, invitation redemption & management, shared gameplay, jumps/double jump/camera, disposable save reload | NOT STARTED |
-| R09 | Outstanding Milestone A acceptance | Prior matrix, achievable local and hosted checks, physical hardware and external Google separated | NOT STARTED |
-| R10 | Durable progress and documentation | Chronological sanitized LOGBOOK, remote progress branch checkpoints, roadmap/changelog, final version and rollback | IN PROGRESS |
+| J01 | Standing jump | Actual takeoff elevation, landing, duration and animation | VERIFIED |
+| J02 | Walking jump | Existing speed and camera-relative steering while airborne | VERIFIED |
+| J03 | Running jump | Existing sprint velocity/stamina while airborne | VERIFIED |
+| J04 | Double jump | Second distinct press launches, third/held input denied, landing resets | VERIFIED |
+| J05 | Collision | Individually verify doors, walls, windows, fences, barricades, furniture, ceilings, floor voids and terrain | VERIFIED |
+| J06 | Stairs and floors | Main, lookout, basement, jump at landings, interruption, no illegal elevation; valid landing after save/rollback | VERIFIED |
+| J07 | Jump and Attack right-thumb layout | Touch target and no overlap desktop/tablet/phone/landscape/portrait, joystick and hotbar retained | VERIFIED |
+| J08 | PC Space and attack shortcut | Distinct key press, no repeats, preserved movement/aim/keyboard accessibility | VERIFIED |
+| J09 | Simultaneous inputs | Movement+jump+attack+camera, cancellation/lost touch and orientation | VERIFIED |
+| J10 | Teaching | Contextual jump/double-jump/camera tips without quest resets or additional rewards | VERIFIED |
+| J11 | Server-authoritative jump | Parameterless validated action, 2/3/4 clients, remote takeoff/double-jump/landing/direction/floor, forged inputs denied | VERIFIED |
+| J12 | Network and room recovery | Duplicate/delayed actions, disconnect/reconnect, persistence/restore, old reader and re-upgrade | VERIFIED |
+| C01 | Overhead | Existing familiar construction projection and controls | VERIFIED |
+| C02 | Existing angled view | Comparable baseline, preserved recenter and horizontal/zoom controls | VERIFIED |
+| C03 | Lower exploration | Smooth transitions, readable player, no sudden snapping, aiming/picking correct | VERIFIED |
+| C04 | Near-eye third person | Finite camera position, natural projection, visible character, validated ray/picking, no horizon glitch | VERIFIED |
+| C05 | Viewing distance | Overhead existing, angled ~60m, eye ~40m, fog starts ~25–30m, smooth fade, adaptive quality | VERIFIED |
+| C06 | Terrain, streaming and distant detail | Render culling and geometry budget, tree/building detail, shadow distance without simulation/population changes | VERIFIED |
+| C07 | Collision and visibility | Camera obstruction in each room/floor (base/studio/wing/lookout/basement), furniture, walls, ceilings and terrain; smooth recovery | VERIFIED |
+| C08 | Construction and defensive planning | Overhead placement, ray selection, crafting and defenses remain usable; recenter restores default | VERIFIED |
+| P01 | Comparable browser performance baseline | FPS, median/p95, memory, draws/triangles, input and network for Chrome/Edge/WebKit; physical device status | TESTED |
+| P02 | Normal/exploration camera workloads | Compare all supported angles and repeated transitions, dense forest/town and fully furnished house/basement | TESTED |
+| P03 | Combat/waves and simultaneous inputs | Dense zombies, maximum waves, jumps/combat, four-player measurements; authoritative counts unchanged | TESTED |
+| P04 | Room budget and streaming | 1–4 players, latency, memory, byte rates, shared tick, free tier | TESTED |
+| R01 | Existing catalog/stations/resources | 185 crafting actions, 12 station upgrades, 18 materials, 88 furnishings, barricades/repairs, housing modules | VERIFIED |
+| R02 | Other gameplay | Hotbar/backpacks, 30 quests exact rewards, unlimited ammo, sprint/stamina, zombies/hearing/waves, no-loss death, map/travel, music/controls | VERIFIED |
+| R03 | Protected storage | Same account ID, personal/practice/shared state, previous revisions, permissions and existing origin; old→new→compatible rollback→new | VERIFIED |
+| R04 | Exhaustive test suites | Clean install, audit, TS/build, all unit/integration/security/browser/performance/QA; correct failures and retest | VERIFIED |
+| R05 | Independent approvals | Source, build, UI/test/performance, exact candidate and recovery operator | VERIFIED |
+| R06 | Protected main integration | Approved public permitted code only, fresh main checkout and matching artifacts | VERIFIED |
+| R07 | Private development activation | Exact account/environment/Worker/bindings/version/free-plan/receipts, compatible recovery, same URL and QR; no production | VERIFIED |
+| R08 | Actual hosted smoke | Protected assets, returning/managed/Google, invitation redemption & management, shared gameplay, jumps/double jump/camera, disposable save reload | TESTED |
+| R09 | Outstanding Milestone A acceptance | Prior matrix, achievable local and hosted checks, physical hardware and external Google separated | IN PROGRESS |
+| R10 | Durable progress and documentation | Chronological sanitized LOGBOOK, remote progress branch checkpoints, roadmap/changelog, final version and rollback | VERIFIED |
 
 ## Scope and assumptions
 
@@ -96,3 +96,16 @@ Independent source and operator approvals were recorded at bc7fc29. The exact fi
 ## Historical browser fixture correction
 
 Both the original controls and family browser scripts failed at the same assertion on the pinned previous implementation and on this candidate. They started a default Moonlight world but assumed the pre-Moonlight bedroom, furniture placement and legacy stair button. Preserve the original assertions by explicitly loading the supported original-house fixture. Seed the separate practice fixture into its empty slot before starting it; do not overwrite a newer house (the existing storage guard correctly rejected an attempted incompatible fixture downgrade). Controls passed actual pinch, legacy placement, reload, interaction, crafting, travel and five viewport target checks. Chrome family walkthrough passed original stair travel, orbit, door attack and destruction, window repair, offline save, practice cancellation/restart, and return to unchanged personal world. Current Moonlight and expanded houses are exercised separately by the motion-camera and existing housing suites. Chrome and WebKit normal and isolated verification login suites passed. No live provider change at this checkpoint.
+
+## Verified development release · 2026-12-20
+
+- PR #23 merged at `19db2837bf8bd639a3bc73163599eed8e86a9166`. Clean exact reconstruction, zero dependency vulnerabilities, TypeScript and production build, 1,573/1,573 automated tests (50 infrastructure, 1,523 gameplay). Independent account, motion and deployment reviewers explicitly approved the exact integration and fingerprints.
+- Active development version `25c1dc83-48fc-470b-bb23-896dcc2f47af`, independently verified after hosted smoke. Compatible account-aware rollback `7abe7a24-915f-4bdb-874d-fd0dac460ff7` retained. It preserves current account and consent handling with previous proven authoritative room and client assets. Original pre-expansion `b038917a-71d8-42e6-abd4-b9ce6cc1f724` is historical only after new managed invitations. No namespace, secret, database, production, paid service or origin changes.
+- Private site remained protected (288/288 runtime asset requests denied anonymously, world requests denied, root 401, account page 200 no-store). Existing remembered manager session retained the Account panel, current invitation shortcut and existing permission controls. Isolated actual managed test signed in on bridge, saved changed wardrobe and reopened browser, then upgraded to exact signed-in candidate assets and preserved immutable ID, outfit, remembered session, jump/double jump and camera drag/recenter, save and reload.
+- Actual separate authenticated hosted browsers using isolated managed host and a new invited test guest: QR decoded to unchanged existing origin and single-use invitation fragment, Google-free enrollment, chosen username, two visible characters, both remote intermediate jump ages and second guest launch observed in real WebSocket presence, both browsers reconnected to same room and same player IDs. No captured page errors. Live guest enrollment here used a managed host explicitly granted permission for the disposable test only. New independent Google-manager delegation and Google ownership linking were proven through real local authenticated browser fixtures with synthetic verified Google claims, not a second human Google account on the hosted site.
+- Previous/current normal and practice readers and old shared archive were rehearsed on disposable copies, continued progress after rollback and re-upgrade retained. Account-aware bridge with old server and old assets accepted a new managed invitation and private recovery receipt in actual local browser fixture. Both historical family and controls tests corrected to use isolated pre-Moonlight saves; Chrome/WebKit family and Chrome controls passed.
+- Physical iPad performance, touch comfort, genuine new Google identity/link acceptance and broader real-network/extended device observations remain pending. All implementation acceptance statuses are bounded by the evidence listed above. The whole of Milestone A remains subject to the [outstanding requirements](milestone-a-outstanding.md) and no stable tag is warranted.
+
+### Recovery
+
+Use the verified private account-motion standalone recovery copy and its approval receipt. Independently recheck the exact development account, active candidate, bindings, plan and deployment receipts. Run the reviewed operator's `recovery-status` then `rollback:candidate` on the verified candidate only. It restores the compatible bridge version and retains current account directory records and room storage. Verify active version, protected paths, returning identity and save state before any further action. Do not use the historical pre-expansion account Worker as rollback after an invitation has been issued. Exact prior source/build inputs and bridge/candidate receipts are retained privately. No database or browser storage restoration is part of application rollback.

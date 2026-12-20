@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-### Account management, invitations, movement and camera candidate
+### Account management, invitations, movement and camera · verified development release
 
-Verified Google players can manage new consenting invited players, privately reveal starting words, issue replacement credentials and link a managed profile to independent Google ownership. Added authoritative jump and double jump, Space/F keyboard and adjacent touch controls, lower camera angle with obstruction recovery, fog and distant detail. Local testing and recovery bridge rehearsal recorded in the acceptance matrix. Deployment is pending exact independent review and remaining checks.
+Verified Google players can manage new consenting invited players, privately reveal starting words, issue replacement credentials and link a managed profile to independent Google ownership. Added authoritative jump and double jump, Space/F keyboard and adjacent touch controls, lower camera angle with obstruction recovery, fog and distant detail. Local testing and recovery bridge rehearsal recorded in the acceptance matrix. PR #23 merged, independently approved and deployed to the existing private development site. Actual protected asset gate, remembered managed session, saved outfit, live QR enrollment and cooperative jumps/reconnect verified. Physical iPad and live independent Google linking acceptance remain pending.
 ### Moonlight House and additive housing
 
 New worlds start with the furnished two-floor Moonlight home and fenced property. Existing worlds offer an explicit safe conversion under Room → House. Garden studio, residential wing, lookout and walkout basement can be built independently, with previews and protected saves. Shared rooms apply construction authoritatively and preserve each member's belongings. Furniture and contextual barricades support the new floors and lower entrance. The exact reviewed application and compatibility bridge are deployed and protected smoke-tested. A follow-up corrects armchair labels and floor-specific stair guidance. See the outstanding matrix for remaining physical-device and shared-hosted acceptance.
