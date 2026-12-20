@@ -160,6 +160,12 @@
   #quest-tracker{width:150px}
   #quest-tracker .quest-head button{display:flex;flex-direction:column;gap:2px;padding:2px;font-size:11px;min-height:48px}
 }
+@media (min-width:721px) and (max-width:850px) and (min-height:541px){
+  #quest-tracker{right:calc(var(--edge) + 110px)}
+}
+@media(max-width:522px){
+  #quest-tracker{right:calc(var(--edge) + 110px);max-width:calc(100vw - var(--edge) - 124px)}
+}
 
 /* Keep notifications within an open panel's header, clear of its content. */
 aside header:has(:is(#toast,#quest-reward):not([hidden])){flex-wrap:wrap}

@@ -1,11 +1,11 @@
-import { createElement,UserPlus } from "lucide"
+import { createElement,UserPlus,Plus,LogIn,House } from "lucide"
 import { worldResetEpoch } from "./world-reset"
 import type { State } from "./sim"
 import { displayName } from "./username"
 import { player, prefix } from "./player"
 import "./shared-menu.css"
 
-type World={id:string;name:string;ownerName?:string;online?:number|null;role:"owner"|"builder"|"helper";ready:boolean;allowed:boolean}
+type World={id:string;name:string;ownerName?:string;online?:number|null;role:"owner"|"builder"|"helper"|"former";ready:boolean;allowed:boolean}
 type Listing={world:World|null;worlds:World[];nextOffset:number|null;lastWorld:string|null;host:boolean;managed:boolean;guest:boolean}
 type Invitation={id:string;token:string;code:string;expires:number}
 type Members={members:{id:string;name:string;role:string;paused:number;canOwn:boolean}[];online:string[];invites:{id:string;expires:number;status:string}[];owner:boolean;transfer:{sender:string;recipient:string;expires:number}|null}
@@ -52,7 +52,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
    reset()
    const code=el("code",invitation.code);code.className="world-code";code.setAttribute("aria-label","Three-word world invitation code")
    box.append(el("h2","Invite a friend"),el("p","One player can join "+world.name+" using this world code, link or QR code."),code,
-     button("Copy World Code",async()=>{await navigator.clipboard.writeText(invitation.code);status.textContent="World code copied."}),img,
+     button("Copy World Code",async()=>{try{await navigator.clipboard.writeText(invitation.code);status.textContent="World code copied."}catch{status.textContent="Select and copy the three words above."}}),img,
      el("p","Expires "+new Date(invitation.expires*1000).toLocaleString()),
      button("Copy Invitation Link",async()=>{await navigator.clipboard.writeText(url);status.textContent="Invitation copied."}),
      button("Save QR Image",()=>{const a=el("a");a.href=img.src;a.download="Lantern-Bend-Invitation.png";a.click()}))
@@ -63,6 +63,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
    reset()
    const draftKey=prefix+"lb-world-create-request"
    let draft:{request:string;name:string;copy:boolean}|undefined
+    let snapshot:State|undefined
    try{draft=JSON.parse(sessionStorage.getItem(draftKey)||"null")||undefined}catch{}
    const name=el("input");name.maxLength=40;name.value=draft?.name||displayName()+"'s World";name.setAttribute("aria-label","Shared world name")
    const copy=el("input");copy.type="checkbox";copy.checked=draft?.copy??false
@@ -71,10 +72,11 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
    async function create(){
      if(name.value.trim().length<3||name.value.trim().length>40||!(/^[A-Za-z0-9 '’-]+$/.test(name.value.trim())))throw Error("Choose a world name with 3–40 letters, numbers, spaces, apostrophes or hyphens.")
      const nameValue=name.value.trim(),copyValue=copy.checked
-     if(!draft||draft.name!==nameValue||draft.copy!==copyValue)draft={request:crypto.randomUUID(),name:nameValue,copy:copyValue}
+     if(!draft||draft.name!==nameValue||draft.copy!==copyValue){draft={request:crypto.randomUUID(),name:nameValue,copy:copyValue};snapshot=undefined}
      sessionStorage.setItem(draftKey,JSON.stringify(draft))
      status.textContent="Creating…"
-     const world=await worldRequest<{id:string;name:string}>("create",{name:nameValue,confirm:true,epoch:worldResetEpoch,request:draft.request,...(copyValue?{copy:await opts.copy()}:{})})
+     if(copyValue&&!snapshot)snapshot=await opts.copy()
+     const world=await worldRequest<{id:string;name:string}>("create",{name:nameValue,confirm:true,epoch:worldResetEpoch,request:draft.request,...(copyValue?{copy:snapshot}:{})})
      sessionStorage.removeItem(draftKey)
      accountChoice=world.id
      if(inviting)await showInvite({...world,role:"owner",ready:true,allowed:true})
@@ -87,9 +89,10 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
   const worlds=[...list.worlds].sort((a,b)=>Number(b.id===list.lastWorld)-Number(a.id===list.lastWorld))
   if(opts.mode==="worlds"){
     const create=button("Create New World",()=>creation(false));create.disabled=!list.host
+    create.prepend(createElement(Plus))
     box.append(create)
     if(!list.host)box.append(el("small","Ask your manager for hosting permission."))
-    const code=el("input");code.setAttribute("aria-label","Three-word world invitation code");code.placeholder="Three-word world code";code.autocomplete="off";code.maxLength=74
+    const code=el("input");code.setAttribute("aria-label","Three-word world invitation code");code.placeholder="Three-word world code";code.autocomplete="off";code.maxLength=74;code.autocapitalize="none";code.spellcheck=false
     const joinKey=prefix+"lb-world-join-request"
     let joinDraft:{code:string;claim:string}|undefined
     try{joinDraft=JSON.parse(sessionStorage.getItem(joinKey)||"null")||undefined}catch{}
@@ -104,6 +107,8 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
       sessionStorage.removeItem(joinKey)
       opts.enter(result.world)
     })
+    join.prepend(createElement(LogIn))
+    code.onkeydown=event=>{if(event.key==="Enter"&&!join.disabled){event.preventDefault();join.click()}}
     box.append(el("h2","Join"),code,join,el("h2","Previous Worlds"))
     if(!worlds.length)box.append(el("p","Your joined worlds will appear here."))
     for(const world of worlds){
@@ -116,13 +121,14 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
       else card.append(el("small",world.ready?"World unavailable":"Creation unfinished"))
       box.append(card)
     }
-    box.append(button("Single Player",opts.personal))
+    const personal=button("Single Player",opts.personal);personal.prepend(createElement(House));box.append(personal)
     return
   }
-  const world=worlds.find(w=>w.id===accountChoice)||worlds.find(w=>w.role==="owner")||worlds[0]
-  if(worlds.length>1){
+  const manageable=worlds.filter(w=>w.role!=="former")
+  const world=manageable.find(w=>w.id===accountChoice)||manageable.find(w=>w.role==="owner")||manageable[0]
+  if(manageable.length>1){
     const select=el("select");select.setAttribute("aria-label","World to manage")
-    for(const w of worlds){const option=el("option",w.name);option.value=w.id;option.selected=w.id===world?.id;select.append(option)}
+    for(const w of manageable){const option=el("option",w.name);option.value=w.id;option.selected=w.id===world?.id;select.append(option)}
     select.onchange=()=>{accountChoice=select.value;void draw(list)}
     box.append(select)
   }

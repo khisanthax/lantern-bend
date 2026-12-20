@@ -7,6 +7,7 @@ test("atomic membership migration retains original rows and supports more than o
   const db=new DatabaseSync(":memory:")
   const sql=(query,...args)=>db.prepare(query).all(...args)
   db.exec("CREATE TABLE lb_worlds(id TEXT PRIMARY KEY,owner TEXT NOT NULL UNIQUE,name TEXT NOT NULL,seed TEXT NOT NULL,ready INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL); CREATE TABLE lb_members(person TEXT PRIMARY KEY,world TEXT NOT NULL,role TEXT NOT NULL,joined INTEGER NOT NULL)")
+  db.exec("CREATE TABLE lb_world_reset(epoch TEXT PRIMARY KEY,finished INTEGER NOT NULL); INSERT INTO lb_world_reset VALUES('2026-12-20-fresh-worlds',1)")
   sql("INSERT INTO lb_worlds VALUES('world1','player1','Home','seed',1,1)")
   sql("INSERT INTO lb_members VALUES('player1','world1','owner',1)")
   sql("INSERT INTO lb_members VALUES('player2','world1','helper',2)")
@@ -15,6 +16,7 @@ test("atomic membership migration retains original rows and supports more than o
   try{migrateWorldMemberships(sql);for(const ddl of membershipSchema)sql(ddl);db.exec("COMMIT")}catch(e){db.exec("ROLLBACK");throw e}
   assert.deepEqual(sql("SELECT * FROM lb_worlds"),worlds)
   assert.deepEqual(sql("SELECT * FROM lb_members"),members)
+  assert.equal(sql("SELECT finished FROM lb_world_reset")[0].finished,1)
   sql("INSERT INTO lb_worlds VALUES('world2','player1','Second','seed',1,3)")
   sql("INSERT INTO lb_members VALUES('player1','world2','owner',3)")
   sql("INSERT INTO lb_members VALUES('player2','world2','builder',4)")

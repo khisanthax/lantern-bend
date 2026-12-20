@@ -19,7 +19,8 @@ export function inviteBrowser(){
  }
  const setStatus=text=>status.textContent=text
  const call=async(task,data={})=>{
-  const r=await fetch("/world/"+task,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:pending?.token,...data}),cache:"no-store",redirect:"error"})
+  const invitation=pending?.token?{token:pending.token}:{code:pending?.code}
+  const r=await fetch("/world/"+task,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...invitation,...data}),cache:"no-store",redirect:"error"})
   if(!r.ok)throw Error(r.status===409?"Name, membership or available space changed. Check and try again.":r.status===410?"This invitation has expired, been used or revoked.":r.status===429?"Too many tries. Wait a few minutes.":"Couldn't confirm the invitation. Try again or ask your friend.")
   return r.json()
  }
@@ -49,8 +50,22 @@ export function inviteBrowser(){
  }
  window.addEventListener("pagehide",()=>{body.replaceChildren();status.textContent=""})
  window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()})
- if(!pending?.token){
-  body.replaceChildren();add("p","Open the private link your friend sent you.");link("Back to Lantern Bend","/");return
+ function enterCode(){
+  body.replaceChildren()
+  const label=add("label","Three-word world invitation code")
+  const input=document.createElement("input");input.type="text";input.autocomplete="off";input.maxLength=74;input.placeholder="Three words";input.autocapitalize="none";input.spellcheck=false;label.append(input)
+  const join=button("Join",()=>{
+   const code=input.value.trim().toLowerCase().replace(/[\s-]+/g," ")
+   if(!/^[a-z]{3,24} [a-z]{3,24} [a-z]{3,24}$/.test(code)){setStatus("Enter the three words your friend shared.");return}
+   pending={code,claim:random()}
+   sessionStorage.setItem(key,JSON.stringify(pending))
+   location.reload()
+  })
+  input.onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();join.click()}}
+  link("Back to Lantern Bend","/")
+ }
+ if(!pending?.token&&!pending?.code){
+  enterCode();return
  }
  if(pending.attempt){body.replaceChildren();add("p","Your invitation was interrupted. Resume the same join request.");button("Retry",redeem);button("Return to sign-in",()=>{if(confirm("Leave this invitation? If enrollment finished, recover the account before accepting another invitation.")){sessionStorage.removeItem(key);location.assign("/players")}});return}
  call("preview").then(preview=>{
@@ -85,5 +100,9 @@ export function inviteBrowser(){
   name.oninput=available
   agreed.onchange=()=>{b.disabled=!agreed.checked||checked!==name.value.trim()||!checked}
   link("Already have an account? Sign in","/players")
- }).catch(e=>{body.replaceChildren();setStatus(e.message);link("Back to Lantern Bend","/")})
+ }).catch(e=>{
+  body.replaceChildren();setStatus(e.message)
+  button("Try another code",()=>{sessionStorage.removeItem(key);pending=undefined;enterCode()})
+  link("Back to Lantern Bend","/")
+ })
 }

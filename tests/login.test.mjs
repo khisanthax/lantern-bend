@@ -172,6 +172,22 @@ test("installation manifest and three icon sizes are public, protected game asse
  assert.equal((await anonymous.request("/assets/index-game.js")).status,401)
  assert.equal((await anonymous.request("/app-icon-999.png")).status,401)
 })
+test("device world copy is signed for the immutable authenticated player, not shared with another account",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const owner=device(),other=device(),anonymous=device()
+ const digest="a".repeat(64)
+ await anonymous.call("transfer-sign",{digest},401)
+ await owner.google("copy-owner");await other.google("copy-other")
+ const id=(await owner.call("profile")).id
+ const signed=await owner.call("transfer-sign",{digest})
+ assert.equal(signed.player,id)
+ assert.match(signed.signature,/^[a-f0-9]{64}$/)
+ assert.equal((await owner.call("transfer-verify",{digest,signature:signed.signature})).player,id)
+ await other.call("transfer-verify",{digest,signature:signed.signature},403)
+ await owner.call("transfer-verify",{digest:"b".repeat(64),signature:signed.signature},403)
+ await owner.call("transfer-verify",{digest,signature:"b".repeat(64)},403)
+ assert.equal(sql("SELECT count(*) AS n FROM people")[0].n,2)
+})
 test("one-time hosted reset retains authenticated identities, memberships and resumes interrupted room reset",async()=>{
  const {env,device,sql}=await fixture()
  env.LB_MODE="players"
@@ -609,6 +625,19 @@ test("private invitation atomically enrolls once, returns existing receipt on in
  await friend.world("authorize",{world:created.id},403)
 })
 
+test("concurrent different creation requests retain each independent reservation",async()=>{
+ const {env,device}=await fixture();env.LB_MODE="players"
+ const host=device();await host.google("concurrent-world-host")
+ const a={name:"First concurrent home",seed:"a".repeat(64),confirm:true,request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"}
+ const b={name:"Second concurrent home",seed:"b".repeat(64),confirm:true,request:"bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"}
+ const [first,second]=await Promise.all([host.world("create",a),host.world("create",b)])
+ assert.notEqual(first.id,second.id)
+ assert.equal((await host.world("create",a)).id,first.id)
+ assert.equal((await host.world("create",b)).id,second.id)
+ await Promise.all([host.world("ready",{world:first.id,seed:first.seed}),host.world("ready",{world:second.id,seed:second.seed})])
+ assert.equal((await host.world("list")).worlds.filter(w=>w.ready).length,2)
+})
+
 test("multiple owned and joined worlds persist independently; three-word code and QR share one redemption",async()=>{
  const {env,device,sql}=await fixture();env.LB_MODE="players"
  const host=device(),friend=device(),newFriend=device()
@@ -618,6 +647,7 @@ test("multiple owned and joined worlds persist independently; three-word code an
  const first=await host.world("create",{name:"First Home",confirm:true,seed:"a".repeat(64),request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"})
  await host.world("ready",{world:first.id,seed:first.seed})
  assert.equal((await host.world("create",{name:"First Home",confirm:true,seed:first.seed,request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"})).id,first.id)
+ assert.equal((await host.world("create",{name:"First Home",confirm:true,seed:"b".repeat(64),request:"aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"})).id,first.id)
  const second=await host.world("create",{name:"Second Home",confirm:true,seed:"a".repeat(64),request:"bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb"})
  assert.notEqual(first.id,second.id)
  await host.world("ready",{world:second.id,seed:second.seed})
@@ -643,6 +673,8 @@ test("multiple owned and joined worlds persist independently; three-word code an
  await host.world("remove",{world:first.id,id:friendId})
  await friend.world("authorize",{world:first.id},403)
  assert.equal((await friend.world("authorize",{world:second.id})).role,"builder")
+ const former=(await friend.world("list")).worlds.find(w=>w.id===first.id)
+ assert.equal(former.allowed,false);assert.equal(former.role,"former")
  const three=await host.world("invite",{world:first.id})
  await host.world("revoke",{world:first.id,id:three.id})
  await newFriend.world("preview",{code:three.code},410)

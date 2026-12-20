@@ -79,6 +79,8 @@ const host = "127.0.0.1:" + server.address().port,
   origin = "https://" + host
 const dual = process.argv.includes("verify")
 const multiplayer = process.argv.includes("multiplayer")
+const installation=process.argv.includes("install")
+const simplified=process.argv.includes("simplified")
 const combat = multiplayer&&process.argv.includes("combat")
 const furniture = multiplayer&&process.argv.includes("furniture")
 const housing=multiplayer&&process.argv.includes("housing")
@@ -114,7 +116,7 @@ const email = "test" + String.fromCharCode(64) + "example.invalid"
 const permit = await mac(key, "permit", email)
 const { privateKey, publicKey } = await generateKeyPair("RS256")
 const jwk = { ...(await exportJWK(publicKey)), kid: "fixture", alg: "RS256", use: "sig" }
-const settings = (stage,sharedMode=multiplayer?"enabled":"disabled") =>
+const settings = (stage,sharedMode=multiplayer||installation||simplified?"enabled":"disabled") =>
   convertV4MiniflareOptions({
     modules: true,
     script: workerCode,
@@ -140,7 +142,7 @@ const settings = (stage,sharedMode=multiplayer?"enabled":"disabled") =>
     serviceBindings: {
       ASSETS: async (r) => {
         const file = new URL(r.url).pathname
-        if (!/^\/(index\.html|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
+        if (!/^\/(index\.html|manifest\.webmanifest|app-icon-(180|192|512)\.png|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
           return new LocalResponse(null, { status: 404 })
         const type = {
           js: "application/javascript",
@@ -149,26 +151,29 @@ const settings = (stage,sharedMode=multiplayer?"enabled":"disabled") =>
           html: "text/html",
           woff: "font/woff",
           woff2: "font/woff2",
+          png: "image/png",
+          webmanifest: "application/manifest+json",
         }[file.split(".").pop()]
         return new LocalResponse(readFileSync(join(assetDirectory, file)), { headers: { "Content-Type": type } })
       },
     },
   })
 // Model an upgrade of the existing manager in a disposable directory.
-const mf = new Miniflare(settings(multiplayer?"players":"verify"))
+const mf = new Miniflare(settings(multiplayer||installation||simplified?"players":"verify"))
 const errors = []
 let browser
 const sdk =
   "window.google={accounts:{id:{initialize(c){this.c=c},renderButton(el){const btn=document.createElement('button');btn.textContent='Fixture Google';btn.onclick=async()=>this.c.callback({credential:await window.fixture(this.c.nonce)});el.append(btn)}}}}"
 const failRename = new WeakSet()
 const identities = new WeakMap()
-async function newPlayer(identity = "fixture") {
+async function newPlayer(identity = "fixture",standalone=false) {
   const c = await browser.newContext({
     ignoreHTTPSErrors: true,
     viewport: { width: 1024, height: 768 },
     hasTouch: true,
     isMobile: mode === "webkit",
   })
+  if(standalone)await c.addInitScript(()=>Object.defineProperty(navigator,"standalone",{get:()=>true,configurable:true}))
   identities.set(c, identity)
   await c.exposeFunction("fixture", async (nonce) => {
     const sub = identities.get(c)
@@ -208,7 +213,15 @@ async function newPlayer(identity = "fixture") {
 }
 const click = async (p, text) => p.locator('[aria-label="'+text+'"]').or(p.getByText(text, {exact:true})).first().click()
 const button = (p, cmd) => p.locator('[data-do="' + cmd + '"]:visible'+(cmd==='stairs'?', [data-do="stairs-main"]:visible':'')).first()
-const signed = async (p) => button(p, "look").waitFor()
+const signed = async (p) => {
+  const choice=button(p,"single-player")
+  await button(p,"look").or(choice).first().waitFor()
+  if(await choice.isVisible()){
+    assert.equal(await button(p,"worlds").isVisible(),true)
+    await choice.click()
+  }
+  await button(p,"look").waitFor()
+}
 async function account(p) {
   await button(p, "menu").click()
   await button(p, "account").click()
@@ -259,8 +272,255 @@ try {
   }
   await click(a, "Continue with Google")
   await click(a, "Fixture Google")
-  await signed(a)
-  if(multiplayer){
+  if(!simplified)await signed(a)
+  if(simplified){
+    const activeWorld=p=>p.evaluate(()=>{const id=document.querySelector('meta[name="lb-player"]')?.content;return id?sessionStorage.getItem(id+":lb-active-shared"):null})
+    const connected=async(p,previous)=>{
+      if(previous!==undefined)await p.waitForFunction(old=>{const id=document.querySelector('meta[name="lb-player"]')?.content,world=id&&sessionStorage.getItem(id+":lb-active-shared");return !!world&&world!==old},previous,{timeout:30000})
+      await p.getByText("Connected",{exact:true}).waitFor({state:"attached",timeout:30000})
+    }
+    const openMultiplayer=async p=>{await button(p,"menu").click();await button(p,"worlds").click()}
+    const create=async(p,name,copy=false)=>{
+      const previous=await activeWorld(p)
+      await p.getByRole("button",{name:"Create New World",exact:true}).click()
+      await p.getByRole("textbox",{name:"Shared world name"}).fill(name)
+      if(copy)await p.getByLabel("Copy my personal world").check()
+      await p.getByRole("button",{name:"Create",exact:true}).click();await connected(p,previous)
+    }
+    const invite=async p=>{
+      await button(p,"menu").click();await button(p,"account").click()
+      await p.getByRole("button",{name:"Invite Player",exact:true}).click()
+      const code=p.locator(".world-code")
+      await code.waitFor()
+      const value=await code.textContent()
+      assert.match(value,/^[a-z]+ [a-z]+ [a-z]+$/)
+      await p.getByAltText("Private invitation QR code").waitFor()
+      await click(p,"Done")
+      return value
+    }
+    const join=async(p,code)=>{
+      const previous=await activeWorld(p)
+      await p.getByRole("textbox",{name:"Three-word world invitation code"}).fill(code)
+      await p.locator(".shared-world-settings > button").filter({hasText:/^Join$/}).click()
+      await connected(p,previous)
+    }
+    await button(a,"single-player").waitFor()
+    await a.screenshot({path:"evidence/startup-choice-"+mode+".png"})
+    await button(a,"worlds").click()
+    await create(a,"First Neighborhood")
+    const firstCode=await invite(a)
+    const b=await newPlayer("multi-code-friend")
+    await click(b,"Continue with Google");await click(b,"Fixture Google")
+    await button(b,"worlds").waitFor();await button(b,"worlds").click()
+    await join(b,firstCode)
+    await a.locator('.remote-player-tag').first().waitFor({state:"attached"})
+    console.log(mode,"first world created from startup, existing account joined by three-word code")
+    await button(a,"menu").click();await button(a,"worlds").click()
+    await a.getByRole("button",{name:"Single Player",exact:true}).click()
+    await button(a,"look").waitFor()
+    if(await button(a,"close").isVisible())await button(a,"close").click()
+    await button(a,"look").click();await button(a,"cycle-top").click();await button(a,"wear").click()
+    await openMultiplayer(a)
+    await create(a,"Second Neighborhood",true)
+    const secondCode=await invite(a)
+    await openMultiplayer(b);await join(b,secondCode)
+    const listing=await b.request.post(origin+"/world/list",{data:{},headers:{Origin:origin}})
+    assert.equal(listing.status(),200)
+    const joined=await listing.json()
+    assert.equal(joined.worlds.length,2)
+    assert(joined.worlds.every(w=>w.ownerName&&Number.isInteger(w.online)))
+    assert.equal(joined.worlds.find(w=>w.id===joined.lastWorld).name,"Second Neighborhood")
+    console.log(mode,"two owned worlds, multiple memberships, owner names, online counts and last played verified")
+    await openMultiplayer(b)
+    await b.screenshot({path:"evidence/multiplayer-worlds-"+mode+".png"})
+    const previousSecond=await activeWorld(b)
+    await b.getByRole("button",{name:"Join First Neighborhood",exact:true}).click()
+    await connected(b,previousSecond)
+    await openMultiplayer(b)
+    const previousFirst=await activeWorld(b)
+    await b.getByRole("button",{name:"Join Second Neighborhood",exact:true}).click()
+    await connected(b,previousFirst)
+    await b.route("**/access/profile",route=>route.fulfill({status:503}),{times:1})
+    await b.evaluate(()=>window.dispatchEvent(new Event("online")))
+    await b.getByText("Connection lost. Reconnecting…",{exact:true}).waitFor()
+    assert.equal(await b.evaluate(()=>document.body.style.visibility),"hidden")
+    await b.waitForFunction(()=>document.body.style.visibility==="")
+    await connected(b)
+    console.log(mode,"switching worlds and temporary profile outage recovery verified")
+    const third=await invite(a)
+    const child=await newPlayer("code-enrolled")
+    await child.goto(origin+"/invite")
+    await child.getByLabel("Three-word world invitation code").fill(third)
+    await child.getByRole("button",{name:"Join",exact:true}).click()
+    await child.getByRole("textbox",{name:"Choose your username"}).fill("Code Friend")
+    await child.getByText("Name available",{exact:true}).waitFor()
+    await child.locator('input[type=checkbox]').first().check()
+    await click(child,"Join World")
+    await child.getByText("You’re in!",{exact:true}).waitFor()
+    assert.equal((await child.locator("code").first().textContent()).split(" ").length,3)
+    await click(child,"Play");await connected(child,null)
+    await a.locator(".remote-player-tag").filter({hasText:"Code Friend"}).waitFor({state:"attached"})
+    await button(child,"menu").click();await button(child,"transfer").click()
+    await button(child,"transfer-export").click()
+    await child.getByText("No saved worlds in this copy.",{exact:true}).waitFor()
+    await child.locator('aside [data-do="menu"]').click();await button(child,"close").click()
+    console.log(mode,"new child enrolled from a world code without Google")
+    const friendName=await b.locator("#player-tag").textContent()
+    await button(a,"menu").click();await button(a,"account").click()
+    await a.getByLabel("World to manage").selectOption({label:"First Neighborhood"})
+    const member=a.locator(".shared-member").filter({hasText:friendName})
+    await member.getByRole("button",{name:"Remove",exact:true}).waitFor()
+    a.once("dialog",dialog=>dialog.accept());await member.getByRole("button",{name:"Remove",exact:true}).click()
+    await member.waitFor({state:"detached"})
+    await openMultiplayer(b)
+    const former=b.locator(".world-list-card").filter({hasText:"First Neighborhood"})
+    await former.getByText("World unavailable",{exact:true}).waitFor()
+    assert.equal(await former.getByRole("button").count(),0)
+    await b.getByRole("button",{name:"Join Second Neighborhood",exact:true}).click()
+    await connected(b)
+    await button(a,"menu").click();await button(a,"worlds").click()
+    await a.getByRole("button",{name:"Single Player",exact:true}).click()
+    await button(a,"look").click();assert.match(await button(a,"cycle-top").getAttribute("aria-label"),/star/i)
+    await button(a,"close").click()
+    assert.deepEqual(errors,[])
+    console.log(mode,"startup multiplayer choice, two owned worlds and multiple memberships, authenticated three-word joins, previous-world switching, Google-free code enrollment and unchanged personal appearance passed")
+  }else if(installation){
+    const readyLocal=async(p,practice=false)=>{
+      await p.locator(".slot small").filter({hasText:practice?/^Practice$/:/^Night 3$/}).waitFor()
+      await p.waitForFunction(()=>document.querySelector("aside")?.hidden||document.querySelector("aside")?.dataset.panel==="room")
+      const roomClose=p.locator('aside[data-panel="room"]:not([hidden]) [data-do="close"]')
+      if(await roomClose.isVisible())await roomClose.click()
+    }
+    await readyLocal(a)
+    const manifest=await a.request.get(origin+"/manifest.webmanifest")
+    assert.equal(manifest.status(),200)
+    const metadata=await manifest.json()
+    assert.equal(metadata.start_url,"/");assert.equal(metadata.display,"standalone")
+    for(const size of [180,192,512]){
+      const image=await a.request.get(origin+"/app-icon-"+size+".png")
+      assert.equal(image.status(),200)
+      const png=PNG.sync.read(await image.body())
+      assert.deepEqual([png.width,png.height],[size,size])
+    }
+    assert.equal(await a.locator('meta[name="apple-mobile-web-app-capable"]').getAttribute("content"),"yes")
+    await button(a,"menu").click();await button(a,"install").click()
+    await a.getByText("Add to Home Screen",{exact:true}).first().waitFor()
+    assert.equal(await a.locator(".install-steps li").count(),3)
+    await a.screenshot({path:"evidence/install-instructions-"+mode+".png"})
+    await a.locator('aside [data-do="menu"]').click();await button(a,"close").click()
+    await button(a,"look").click();await button(a,"cycle-top").click();await button(a,"wear").click()
+    await button(a,"menu").click();await button(a,"practice").click()
+    await readyLocal(a,true)
+    await button(a,"look").click();await button(a,"cycle-top").click();await button(a,"cycle-top").click();await button(a,"wear").click()
+    await button(a,"menu").click();await button(a,"return").click();await readyLocal(a)
+    await button(a,"menu").click();await button(a,"transfer").click()
+    const download=a.waitForEvent("download")
+    await button(a,"transfer-export").click()
+    const copyPath=join(".work","installation-world-copy-"+mode+".private.json")
+    await (await download).saveAs(copyPath)
+    const sourceId=await a.locator('meta[name="lb-player"]').getAttribute("content")
+    const b=await newPlayer("fixture",true)
+    await click(b,"Continue with Google");await click(b,"Fixture Google")
+    await button(b,"single-player").waitFor()
+    assert.equal(await b.locator('meta[name="lb-player"]').getAttribute("content"),sourceId)
+    await button(b,"transfer").click()
+    await b.screenshot({path:"evidence/standalone-copy-"+mode+".png"})
+    assert((await b.locator("#transfer-slots").boundingBox()).height>=48)
+    await b.locator("#world-copy-file").setInputFiles(copyPath)
+    await button(b,"single-player").waitFor()
+    await signed(b);await readyLocal(b)
+    await button(b,"look").click()
+    assert.match(await button(b,"cycle-top").getAttribute("aria-label"),/star/i)
+    await button(b,"close").click()
+    await button(b,"menu").click()
+    assert.equal(await button(b,"install").count(),0)
+    await button(b,"practice").click();await readyLocal(b,true)
+    await button(b,"look").click()
+    assert.match(await button(b,"cycle-top").getAttribute("aria-label"),/stripes/i)
+    await button(b,"close").click()
+    await button(b,"menu").click();await button(b,"return").click();await readyLocal(b)
+    await button(b,"menu").click();await button(b,"transfer").click()
+    await b.locator("#world-copy-file").setInputFiles(copyPath)
+    await b.getByText("That world already has a save on this device.",{exact:false}).waitFor()
+    await b.locator('aside [data-do="menu"]').click();await button(b,"close").click()
+    await b.setViewportSize({width:768,height:1024})
+    await button(b,"jump").waitFor()
+    const noOverlap=async p=>p.evaluate(()=>{
+      const boxes=selector=>Array.from(document.querySelectorAll(selector)).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility==="visible").map(el=>el.getBoundingClientRect())
+      const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
+      const tracker=boxes("#quest-tracker"),camera=boxes("#hud .side button"),stick=boxes("#deck #stick"),practice=boxes("#hud .slot"),hotbar=boxes("#deck #tools"),combat=boxes("#deck #combat-controls")
+      return !tracker.some(a=>camera.some(b=>overlaps(a,b)))&&!practice.some(a=>stick.some(b=>overlaps(a,b)))&&!hotbar.some(a=>[...stick,...combat].some(b=>overlaps(a,b)))
+    })
+    assert(await noOverlap(b),"Portrait controls and quest tracker must remain separated")
+    await b.screenshot({path:"evidence/standalone-portrait-"+mode+".png"})
+    await b.setViewportSize({width:390,height:844})
+    await button(b,"jump").waitFor()
+    const slotBoxes=await b.locator("#deck #tools button").evaluateAll(buttons=>buttons.map(button=>({width:button.getBoundingClientRect().width,height:button.getBoundingClientRect().height,top:Math.round(button.getBoundingClientRect().top)})))
+    assert.equal(slotBoxes.length,10)
+    assert(slotBoxes.every(slot=>slot.width>=48&&slot.height>=48))
+    assert.equal(new Set(slotBoxes.map(slot=>slot.top)).size,2)
+    assert(await noOverlap(b),"Narrow portrait controls must remain separated")
+    await b.screenshot({path:"evidence/standalone-phone-"+mode+".png"})
+    await b.setViewportSize({width:1024,height:768})
+    await button(b,"jump").waitFor()
+    assert(await noOverlap(b),"Landscape controls and quest tracker must remain separated")
+    await b.screenshot({path:"evidence/standalone-landscape-"+mode+".png"})
+    const different=await newPlayer("another-install-user",true)
+    await click(different,"Continue with Google");await click(different,"Fixture Google")
+    await button(different,"transfer").waitFor();await button(different,"transfer").click()
+    await different.locator("#world-copy-file").setInputFiles(copyPath)
+    await different.getByText("This world copy belongs to a different account.",{exact:true}).waitFor()
+    await different.context().close()
+    await button(b,"look").click();await button(b,"cycle-top").click();await button(b,"wear").click()
+    await button(b,"menu").click();await button(b,"save").click()
+    await button(b,"menu").click();await button(b,"worlds").click()
+    await b.getByRole("button",{name:"Create New World",exact:true}).click()
+    await b.getByRole("textbox",{name:"Shared world name"}).fill("Installed Home")
+    await b.getByRole("button",{name:"Create",exact:true}).click()
+    await b.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+    const installedWorld=await b.evaluate(()=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared"))
+    assert(installedWorld)
+    await a.locator('aside [data-do="menu"]').click();await button(a,"worlds").click()
+    await a.getByRole("button",{name:"Join Installed Home",exact:true}).click()
+    await a.waitForFunction(id=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared")===id,installedWorld)
+    await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+    await b.getByRole("button",{name:"Single Player",exact:true}).waitFor()
+    await b.getByRole("button",{name:"Single Player",exact:true}).click()
+    await readyLocal(b)
+    await button(b,"look").click();assert.match(await button(b,"cycle-top").getAttribute("aria-label"),/stripes/i)
+    await button(b,"close").click()
+    await b.context().close()
+    await button(a,"menu").click();await button(a,"worlds").click()
+    await a.getByRole("button",{name:"Single Player",exact:true}).click()
+    await readyLocal(a)
+    await button(a,"look").click();assert.match(await button(a,"cycle-top").getAttribute("aria-label"),/star/i)
+    await button(a,"close").click()
+    await button(a,"menu").click();await button(a,"worlds").click()
+    await a.getByRole("button",{name:"Join Installed Home",exact:true}).click()
+    await a.waitForFunction(id=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared")===id,installedWorld)
+    await button(a,"menu").click();await button(a,"account").click()
+    await click(a,"Invite Player")
+    const invitation=await a.locator(".world-code").textContent()
+    const managed=await newPlayer("standalone-managed",true)
+    await managed.goto(origin+"/invite")
+    await managed.getByLabel("Three-word world invitation code").fill(invitation)
+    await managed.getByRole("button",{name:"Join",exact:true}).click()
+    await managed.getByLabel("Choose your username").fill("Installed Guest")
+    await managed.getByText("Name available",{exact:true}).waitFor()
+    await managed.locator('input[type=checkbox]').first().check()
+    await managed.getByLabel("Remember me for 30 days").check()
+    await click(managed,"Join World")
+    await managed.getByText("You’re in!",{exact:true}).waitFor()
+    const words=await managed.locator("code").first().textContent()
+    assert.equal(words.split(" ").length,3)
+    await click(managed,"Play")
+    await managed.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+    await account(managed);await click(managed,"Sign out")
+    await enter(managed,words)
+    await managed.context().close()
+    assert.deepEqual(errors,[])
+    console.log(mode,"installation metadata, three private icon sizes, actual two-slot signed copy between isolated browser contexts, destination overwrite and foreign account denial, simulated standalone orientation, independent device saves, shared room identity and managed returning login passed")
+  }else if(multiplayer){
     const clients=[a]
     const actions=new Map(),roundTrips=new Map(),actionSent=new Map()
     const frameSample=p=>p.evaluate(()=>new Promise(resolve=>{
@@ -332,6 +592,7 @@ try {
     await button(a,"account").click()
     await click(a,"Invite Player")
     await click(a,"Copy my personal world")
+    await click(a,"Create")
     const invites=[], guestWords=[]
     for(let i=1;i<=3;i++){
       await a.getByAltText("Private invitation QR code").waitFor()
@@ -380,7 +641,7 @@ try {
       await click(a,"Done")
       if(i<3)await click(a,"Invite Player")
     }
-    await click(a,"Enter shared world")
+    await button(a,"menu").click();await button(a,"worlds").click();await a.locator(".world-list-card button").first().click()
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
@@ -643,7 +904,7 @@ try {
     assert.match(await button(a,"cycle-top").getAttribute("aria-label"),/star/i)
     await button(a,"close").click()
     await until(()=>actions.get(clients[1]).players.length===2,"owner may leave while friends remain")
-    await button(a,"menu").click();await button(a,"worlds").click();await click(a,"Enter shared world")
+    await button(a,"menu").click();await button(a,"worlds").click();await a.locator(".world-list-card button").first().click()
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     const guest=clients[1],id=actions.get(guest).state.p.id
     await guest.reload()

@@ -63,6 +63,8 @@ const actions = new Set([
   "resume",
   "starting-words",
   "starting-ack",
+  "transfer-sign",
+  "transfer-verify",
 ])
 async function access(request, env, task, data) {
   const input = {
@@ -164,6 +166,8 @@ async function worldRoute(request,env,url){
   if(task==="create"){
     if(typeof data.request!=="string"||!/^[a-f0-9-]{36}$/.test(data.request))return reply(426)
     if(data.epoch!==worldResetEpoch)return reply(426)
+    const worldName=typeof data.name==="string"?data.name.trim():""
+    if(worldName.length<3||worldName.length>40||!/^[A-Za-z0-9 '’-]+$/.test(worldName))return reply(400)
     const check=await access(request,env,"world-list",{})
     if(!check.ok)return check
     const who=await check.json()
@@ -171,22 +175,12 @@ async function worldRoute(request,env,url){
     if(data.confirm!==true)return reply(400)
     try{createArchive("A".repeat(26),"B".repeat(26),data.copy)}catch{return reply(400)}
     const seed=await seedDigest(data.copy)
-    if(who.pending&&who.pending.seed!==seed){
-      const pending=await roomFor(env,who.pending.id).fetch("https://room.invalid/init-status")
-      if(!pending.ok)return reply(503)
-      const status=await pending.json()
-      if(status.ready){
-        if(status.id!==who.pending.id||status.seed!==who.pending.seed)return reply(503)
-        return access(request,env,"world-ready",{world:status.id,seed:status.seed})
-      }
-      const cancelled=await access(request,env,"world-cancel-pending",{world:who.pending.id,seed:who.pending.seed})
-      if(!cancelled.ok)return cancelled
-    }
-    const reservation=await access(request,env,"world-create",{name:data.name,seed,confirm:true,request:data.request})
+    const reservation=await access(request,env,"world-create",{name:worldName,seed,confirm:true,request:data.request})
     if(!reservation.ok)return reservation
     const info=await reservation.json(),profile=await access(request,env,"check",{}),p=await profile.json()
-    if(!worldId.safeParse(info.id).success||info.seed!==seed||!/^[A-Z2-9]{26}$/.test(p.id))return reply(503)
-    if(info.ready)return access(request,env,"world-ready",{world:info.id,seed})
+    if(!worldId.safeParse(info.id).success||!/^[A-Z2-9]{26}$/.test(p.id))return reply(503)
+    if(info.ready)return access(request,env,"world-ready",{world:info.id,seed:info.seed})
+    if(info.seed!==seed)return reply(503)
     const r=await roomFor(env,info.id).fetch("https://room.invalid/init",{method:"POST",body:JSON.stringify({id:info.id,owner:p.id,copy:data.copy,seed})})
     if(!r.ok)return reply(r.status)
     return access(request,env,"world-ready",{world:info.id,seed})

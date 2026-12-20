@@ -3,7 +3,7 @@ import { aliases, threeWords } from "./words.mjs"
 import { worldSchema, worldAction, resetWorldDirectory, guest } from "./world-directory.mjs"
 import { availableName } from "./player-name.mjs"
 import { delegationSchema, delegatedTo, clearStarting, openStarting } from "./delegation.mjs"
-import { membershipSchema, migrateWorldMemberships } from "./world-membership.mjs"
+import { membershipSchema, migrateWorldMemberships, backfillWorldHistory } from "./world-membership.mjs"
 
 const keys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"), {
   timeoutDuration: 4500,
@@ -83,6 +83,7 @@ export function initialize(sql, atomic) {
   atomic(()=>{
     for (const ddl of [...schema,...worldSchema,...delegationSchema,...membershipSchema]) sql(ddl)
     migrateWorldMemberships(sql)
+    backfillWorldHistory(sql)
   })
 }
 
@@ -211,6 +212,19 @@ export async function act(db, env, input, source = keys) {
     const wait = hits <= cap ? 0 : Math.min(900, 2 ** Math.min(hits - cap + 1, 10))
     sql("INSERT OR REPLACE INTO limits VALUES(?,?,?,?)", bucket, reset ? t : old.start, hits, t + wait)
     requireTrue(wait === 0, 429)
+  }
+  if(task==="transfer-sign"||task==="transfer-verify"){
+    requireTrue(openPlayers,403)
+    const actor=signed()
+    requireTrue(typeof a.digest==="string"&&/^[a-f0-9]{64}$/.test(a.digest),400)
+    throttle("save-copy-"+actor.id,20,300)
+    const signature=await hash("device-world-copy-v1",actor.id+":"+a.digest)
+    requireTrue(signed().id===actor.id,403)
+    if(task==="transfer-verify"){
+      requireTrue(a.signature===signature,403)
+      return out({player:actor.id,ok:true})
+    }
+    return out({player:actor.id,signature})
   }
   if (login) {
     throttle("source-" + sourceKey, 36, 300)

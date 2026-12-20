@@ -65,12 +65,13 @@ import {
   Footprints,
   Star,
   Undo2,
+  UsersRound,
 } from "lucide"
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
 import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
 import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
-import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError } from "./store"
+import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError, exportDeviceWorldCopy, importDeviceWorldCopy } from "./store"
 import { placeName, initName, displayName, editName } from "./username"
 import { RoomClient } from "./room-client"
 import { sharedMenu } from "./shared-menu"
@@ -129,6 +130,7 @@ const icons = {
   Footprints,
   Star,
   Undo2,
+  UsersRound,
 }
 type Icon = keyof typeof icons
 const iconMarkup: Partial<Record<Icon, string>> = {}
@@ -275,8 +277,23 @@ let timeout = 0,
   ghost: Point | null = null
 toast.hidden = true
 async function startGameplay() {
-let slot: Slot = localStorage[streamPrefix + prefix + "lbSlot"] === "practice" ? "practice" : "normal"
+const startKey=prefix+"lb-mode-selected"
+const freshLogin=sessionStorage.getItem("lb-fresh-login")==="1"
+sessionStorage.removeItem("lb-fresh-login")
+const explicitInvite=sessionStorage.getItem("lb-enter-shared")
+const requestedAccount=location.hash==="#account"
+const sharedKey=prefix+"lb-active-shared"
+let localStarted=!player||(!explicitInvite&&!sessionStorage.getItem(sharedKey)&&sessionStorage.getItem(startKey)==="1"&&!freshLogin)
+let startPending=!!player&&!explicitInvite&&(requestedAccount?!localStarted:(freshLogin||sessionStorage.getItem(startKey)!=="1"))
+if(startPending)document.body.classList.add("choosing-world")
+function markStarted(){
+  startPending=false
+  document.body.classList.remove("choosing-world")
+  if(player)sessionStorage.setItem(startKey,"1")
+}
+let slot: Slot = !startPending&&localStorage[streamPrefix + prefix + "lbSlot"] === "practice" ? "practice" : "normal"
 let s: State = fresh(slot)
+let personalExists=false
 let startupUnavailable = false
 aside.hidden = false
 aside.innerHTML = '<h1>Loading your world…</h1><p role="status">Reading saves on this device. If another Lantern Bend tab is open, export any unsaved progress there before closing it.</p>'
@@ -294,7 +311,9 @@ try {
     sessionStorage.removeItem(prefix + "lb-active-shared")
   }
   if (player) await importPreview()
-  s = (await store.load(slot)) || s
+  const loaded=await store.load(slot)
+  if(slot==="normal")personalExists=!!loaded
+  s=loaded||s
 } catch (error) {
   recovery = true
   startupUnavailable = error instanceof StorageUnavailableError || error instanceof DOMException
@@ -317,10 +336,11 @@ const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
 const g = new Game(s)
 let port = localSession(g)
 let sharedClient:RoomClient|undefined
+let worldChanging=false
+let worldLoading=false
 let sharedRole:"owner"|"builder"|"helper"="helper"
 let pendingSharedPanel=""
 const sharedEnabled=!!player&&document.querySelector<HTMLMetaElement>('meta[name="lb-shared"]')?.content==="enabled"
-const sharedKey=prefix+"lb-active-shared"
 const sharedStatus=document.createElement("div")
 sharedStatus.id="shared-status"
 sharedStatus.hidden=true
@@ -350,7 +370,7 @@ g.entryVisible=q=>view.entryVisible(q,g.s.p)
 view.daylight = localStorage[streamPrefix + prefix + "daylight"] === "1"
 const keys = new Set<string>()
 function cmd(action: Action) {
-  if(houseBusy)return
+  if(houseBusy||worldLoading)return
   if(sharedClient){if(!sharedClient.action(action))say("Reconnect before performing that action");return}
   dispatch(port, g, action)
   events()
@@ -392,9 +412,11 @@ let pendingSave: Promise<boolean> | undefined
 let saveConflict = false
 let retrySaveAfter = 0
 async function save(building=false): Promise<boolean> {
+  if(worldLoading)return false
   if(houseBusy&&!building)return false
   if(sharedClient){saving="Auto-save";return true}
   if (recovery || saveConflict) return false
+  if(startPending||!localStarted)return true
   if (pendingSave) {
     if (!(await pendingSave)) return false
     return save(building)
@@ -418,6 +440,10 @@ async function save(building=false): Promise<boolean> {
   finally { pendingSave = undefined }
 }
 async function switchWorld(to: Slot, reset = false) {
+  if(worldChanging)return
+  worldChanging=true
+  try{
+  if(sharedClient&&!(await sharedClient.finishActions()))return say("Reconnect to finish your actions before switching.")
   if (
     reset &&
     (slot !== "practice" ||
@@ -426,7 +452,8 @@ async function switchWorld(to: Slot, reset = false) {
   )
     return
   if (!(await save())) return
-  if(sharedClient){sharedClient.close();sharedClient=undefined;sessionStorage.removeItem(sharedKey);sharedStatus.hidden=true;view.remotePlayers=[];pendingSharedPanel=""}
+  worldLoading=true
+  if(sharedClient){sharedClient.close();sharedClient=undefined;sessionStorage.removeItem(sharedKey);sharedStatus.hidden=true;sharedStatus.textContent="";view.remotePlayers=[];pendingSharedPanel=""}
   if (to === "practice") practiceExists = true
   try {
     const loaded = reset ? undefined : await store.load(to)
@@ -434,6 +461,10 @@ async function switchWorld(to: Slot, reset = false) {
     localStorage[streamPrefix + prefix + "lbSlot"] = slot
     track = -1
     s = g.s = loaded || fresh(to)
+    worldLoading=false
+    if(to==="normal")personalExists=!!loaded
+    localStarted=true
+    markStarted()
     port = localSession(g)
     recovery = false
     running = false
@@ -459,19 +490,36 @@ async function switchWorld(to: Slot, reset = false) {
     recovery = true
     open("recovery")
   }
+  }finally{worldChanging=false;worldLoading=false}
+}
+async function selectPersonal(){
+  if(!startPending)return switchWorld("normal")
+  localStarted=true
+  markStarted()
+  sessionStorage.removeItem(sharedKey)
+  localStorage[streamPrefix+prefix+"lbSlot"]="normal"
+  close(false)
+  if(s.paused)open("room")
+  if(!personalExists)await save()
 }
 async function enterShared(id:string){
+  if(worldChanging)return
+  worldChanging=true
+  try{
   if(!player||!sharedEnabled||recovery||!(/^[A-Z2-9]{26}$/.test(id)))return
   if(sharedClient?.id===id){close();return}
+  if(sharedClient&&!(await sharedClient.finishActions()))return say("Reconnect to finish your actions before switching.")
   if(!(await save()))return
   sharedClient?.close()
-  close(false)
   pad.reset();keys.clear();ghost=null;view.focus=null;view.zoom=gameplaySpan;view.init=true;acc=0;running=false
   sharedStatus.hidden=false
+  sharedStatus.textContent="Connecting…"
   saving="Auto-save"
-  let panelReceipt=0,previousCarry="",livePanelKey=""
+  let panelReceipt=0,previousCarry="",livePanelKey="",entered=false
+  const stablePanels=["username","account","worlds","look","menu","install","transfer","start"]
   const client=new RoomClient(id,player,message=>{
     if(sharedClient!==client)return
+    if(!entered){entered=true;markStarted();sessionStorage.setItem(sharedKey,id)}
     if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
     view.remotePlayers=message.players
     s.roomPlayers=message.players.map(({id,x,z,f,dead})=>({id,x,z,f,dead}))
@@ -482,7 +530,6 @@ async function enterShared(id:string){
     if(message.shot)g.shot={...message.shot,world:s}
     else g.shot=undefined
     g.events.push(...message.events)
-    sessionStorage.setItem(sharedKey,id)
     if(pendingSharedPanel&&s.paused){const next=pendingSharedPanel;pendingSharedPanel="";open(next)}
     if(!s.paused&&(panel==="look"||panel==="room"||panel==="catalog"||panel==="move"))close(false)
     const changed=message.ack!==panelReceipt
@@ -502,21 +549,51 @@ async function enterShared(id:string){
     else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
     else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f||i.gone===storedFurniture).map(i=>[i.id,i.x,i.z,i.hp,i.on,i.gone])]
     const key=panel+JSON.stringify(data)
-    if((changed||key!==livePanelKey)&&panel&&!["username","account","worlds","look"].includes(panel)&&!aside.matches(":active")){
+    if((changed||key!==livePanelKey)&&panel&&!stablePanels.includes(panel)&&!aside.matches(":active")){
       const focused=aside.querySelector<HTMLElement>(":focus")?.dataset.do
       renderPanel()
       if(focused)Array.from(aside.querySelectorAll<HTMLElement>("[data-do]")).find(el=>el.dataset.do===focused)?.focus({preventScroll:true})
       livePanelKey=key
-    }else if(!panel||["username","account","worlds","look"].includes(panel))livePanelKey=key
+    }else if(!panel||stablePanels.includes(panel))livePanelKey=key
   },(message,fatal)=>{
     sharedStatus.textContent=message
     sharedStatus.hidden=message==="Connected"
-    if(fatal)void switchWorld("normal").then(()=>say(message))
+    if(fatal){
+      if(startPending){
+        sharedClient?.close();sharedClient=undefined;sharedStatus.hidden=true;sharedStatus.textContent=""
+        open("worlds");say(message)
+      }else{
+        // A rejected connection has no authoritative pending work to flush.
+        worldLoading=true
+        sharedClient?.close();sharedClient=undefined
+        sessionStorage.removeItem(sharedKey);sharedStatus.hidden=true;sharedStatus.textContent=""
+        view.remotePlayers=[]
+        void loadPersonalAfterConnectionFailure(message)
+      }
+    }
   })
   sharedClient=client
+  close(false)
   client.connect()
+  }finally{worldChanging=false}
+}
+async function loadPersonalAfterConnectionFailure(message:string){
+  // Never save the last remote projection under a personal slot.
+  worldChanging=true
+  try{
+    const local=await store.load("normal")
+    s=g.s=local||fresh("normal")
+    personalExists=!!local
+    localStarted=!!local
+    if(!local){startPending=true;document.body.classList.add("choosing-world");sessionStorage.removeItem(startKey)}
+    slot="normal";port=localSession(g);view.init=true;track=-1;ghost=null
+    localStorage[streamPrefix+prefix+"lbSlot"]="normal"
+    open("worlds");say(message)
+  }catch{recovery=true;open("recovery")}
+  finally{worldChanging=false;worldLoading=false}
 }
 function close(resume = true) {
+  if(startPending&&!sharedClient){open("start");return}
   if(houseRender){houseRender=undefined;housePreview=undefined;view.focus=null;view.zoom=gameplaySpan;view.init=true}
   pendingSharedPanel=""
   if (panel === "look") {
@@ -683,23 +760,36 @@ function renderPanel() {
   const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
   if (panel === "username")
     html = heading("Username") + '<section id="username-settings"></section>' + btn(player?"account":"menu",player?"Account":"Menu")
-  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Worlds")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players"):"")+'<section class="shared-world-settings"></section>'+btn("menu","Menu")
+  if(panel==="start"){
+    html='<h1>Lantern Bend</h1>'+btn("single-player","Single Player","House","primary","Single Player")+btn("worlds","Multiplayer","UsersRound","","Multiplayer")
+    if(!personalExists||!practiceExists)html+=btn("transfer","Copy Safari Saves","Package","","Copy Saves")
+  }
+  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Multiplayer")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players"):"")+(sharedEnabled?'<section class="shared-world-settings"></section>':panel==="worlds"?'<p>Multiplayer is temporarily unavailable.</p>'+btn("single-player","Single Player","House"):"")+(startPending?btn("back-start","Back"):btn("menu","Menu"))
   if(panel==="install")
     html=heading("Add to Home Screen")+
       '<img class="install-icon" src="/app-icon-180.png" width="86" height="86" alt="Lantern Bend app icon">'+
       '<p>On your iPad, open this game in Safari.</p><ol class="install-steps">'+
       '<li>'+ico("ArrowUpFromLine")+'<span>Tap <strong>Share</strong>.</span></li>'+
-      '<li>'+ico("Plus")+'<span>Choose <strong>Add to Home Screen</strong>.</span></li>'+
-      '<li>'+ico("House")+'<span>Tap <strong>Add</strong>, then open the lantern icon.</span></li></ol>'+
-      '<p>Sign in with your usual account. Your shared worlds follow you. Personal worlds are stored on this device.</p>'+
+      '<li>'+ico("Plus")+'<span>Choose <strong>Add to Home Screen</strong> (tap View More if needed).</span></li>'+
+      '<li>'+ico("House")+'<span>Enable <strong>Open as Web App</strong> if offered, then tap Add.</span></li></ol>'+
+      '<p>Sign in with your usual account. Your shared worlds follow you. Before moving to the home-screen app, use Copy Saves in Menu to copy your personal and practice worlds.</p>'+
       btn("menu","Menu")
+  if(panel==="transfer")
+    html=heading("Copy Saves")+
+      '<p>Copy your personal and practice worlds between Safari and the home-screen app. Your original worlds remain where they are.</p>'+
+      '<p>Sign in using the same account on both. Only empty destinations can accept a copy.</p>'+
+      btn("transfer-export","Save Copy","Save","","Save Copy")+
+      '<label for="transfer-slots">Worlds to copy</label><select id="transfer-slots"><option value="both">Personal and Practice</option><option value="normal">Personal only</option><option value="practice">Practice only</option></select>'+
+      btn("transfer-import","Open Copy","Package","primary","Open Copy")+
+      '<p id="copy-status" role="status"></p>'+
+      (startPending?btn("back-start","Back"):btn("menu","Menu"))
   if (panel === "menu") {
     const toggle = (on: boolean) => (on ? "On" : "Off")
     html =
       heading(sharedClient?"Shared World":slot === "practice" ? "Night 3 · Practice" : "Personal World") +
       btn("close", "Continue", "Play", "primary") +
-      (sharedEnabled?btn("worlds","My World / Play Together","House"):player?"":row("<span data-name-label></span>", btn("username", "Username", "Star"))) +
-      (sharedClient?row("Personal World",btn("return","Return to My World","House")):slot === "normal"
+      (sharedEnabled?btn("worlds","Multiplayer","UsersRound","","Multiplayer"):player?"":row("<span data-name-label></span>", btn("username", "Username", "Star"))) +
+      (sharedClient?"":slot === "normal"
         ? row(
             "Night 3 · Practice",
             btn("practice", practiceName(), "Moon", "", practiceExists ? "Resume" : "Try"),
@@ -716,11 +806,12 @@ function renderPanel() {
       setting("reduced", "Motion", view.reduced ? "Reduced" : "Full") +
       (player&&!standalone?btn("install","Add to Home Screen","ArrowUpFromLine","","Add to Home Screen"):"")+
       (player ? btn("account", "Account", "House") : "") +
-      (sharedClient?"<p>Shared progress saves automatically.</p>":'<div class="actions">' +
+      (sharedClient?"<p>Shared progress saves automatically.</p>"+btn("transfer","Copy Saves","Package","","Copy Saves"):'<div class="actions">' +
       btn("save", "Save", "Save") +
       btn("backup", "Restore previous save", "Undo2") +
       btn("export", "Export") +
       btn("import", "Import") +
+      (player?btn("transfer","Copy Saves","Package","","Copy Saves"):"")+
       "</div>") +
       "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag sideways · Look around<br>Drag up or down · Raise or lower camera<br>Recenter · Return to default view<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Jump (press twice to double jump)<br>F · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>"
   }
@@ -1048,8 +1139,8 @@ function renderPanel() {
   aside.innerHTML = html
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
   if(sharedEnabled&&(panel==="account"||panel==="worlds"))void sharedMenu(aside.querySelector<HTMLElement>(".shared-world-settings")!,{
-    mode:panel,current:sharedClient?.id||"",enter:id=>void enterShared(id),personal:()=>void switchWorld("normal"),account:()=>open("account"),
-    copy:async()=>{if(!sharedClient&&slot==="normal"){if(!(await save()))throw Error("Personal save unavailable");return structuredClone(s)}const personal=await store.load("normal");if(!personal)throw Error("Open My World and save it first.");return personal}
+    mode:panel,current:sharedClient?.id||"",enter:id=>void enterShared(id),personal:()=>void selectPersonal(),account:()=>open("account"),
+    copy:async()=>{if(!sharedClient&&slot==="normal"){if(startPending&&!personalExists)throw Error("Play Single Player first to create your personal world.");if(!(await save()))throw Error("Personal save unavailable");return structuredClone(s)}const personal=await store.load("normal");if(!personal)throw Error("Open Single Player and save your world first.");return personal}
   })
   const labelNode = aside.querySelector("[data-name-label]")
   if (labelNode) labelNode.textContent = displayName()
@@ -1102,7 +1193,7 @@ async function buildHouse(){
  finally{houseBusy=false}
 }
 function doAction(key: string) {
-  if(houseBusy)return
+  if(houseBusy||worldLoading)return
   const p = s.p,
     l = view.preview,
     parts = key.split("-"),
@@ -1255,6 +1346,7 @@ function doAction(key: string) {
     case "room":
     case "username":
     case "install":
+    case "transfer":
     case "menu":
     case "look":
     case "nearby":
@@ -1268,6 +1360,12 @@ function doAction(key: string) {
       break
     case "close":
       close()
+      break
+    case "single-player":
+      void selectPersonal()
+      break
+    case "back-start":
+      open("start")
       break
     case "carryOut":
       close()
@@ -1308,6 +1406,12 @@ function doAction(key: string) {
       break
     case "reload-world":
       location.reload()
+      break
+    case "transfer-export":
+      void downloadDeviceCopy()
+      break
+    case "transfer-import":
+      $("#world-copy-file").click()
       break
     case "export": {
       const a = document.createElement("a")
@@ -1505,7 +1609,7 @@ async function restore(data?: State) {
     if (s.paused) open("room")
   }
 }
-const file = document.querySelector("input")!
+const file = document.querySelector<HTMLInputElement>("#file")!
 file.onchange = async () => {
   try {
     restore(validate(JSON.parse(await file.files![0].text()), slot))
@@ -1513,6 +1617,42 @@ file.onchange = async () => {
     say("Invalid save or wrong slot")
   }
   file.value = ""
+}
+function copyMessage(message:string){
+  const status=aside.querySelector<HTMLElement>("#copy-status")
+  if(status)status.textContent=message
+  else say(message)
+}
+async function downloadDeviceCopy(){
+  try{
+    if(!startPending&&!(await save()))throw Error("Save your current world before copying.")
+    copyMessage("Preparing your copy…")
+    const data=await exportDeviceWorldCopy()
+    const download=document.createElement("a")
+    download.href=URL.createObjectURL(new Blob([data],{type:"application/json"}))
+    download.download="Lantern-Bend-World-Copy.json";download.click()
+    setTimeout(()=>URL.revokeObjectURL(download.href),5000)
+    copyMessage("Copy saved. Open it from Files in the other browser or app.")
+  }catch(error){copyMessage(error instanceof Error?error.message:"Could not copy your worlds.")}
+}
+const worldCopyFile=document.querySelector<HTMLInputElement>("#world-copy-file")!
+worldCopyFile.onchange=async()=>{
+  const selected=aside.querySelector<HTMLSelectElement>("#transfer-slots")?.value as Slot|"both"
+  const source=worldCopyFile.files?.[0]
+  if(!source||!["both","normal","practice"].includes(selected))return
+  let locked=false
+  try{
+    if(houseBusy||worldChanging||worldLoading)throw Error("Finish the current action before copying worlds.")
+    if(source.size>50*1024*1024)throw Error("World copy is too large.")
+    if(!startPending&&!(await save()))throw Error("Save your current world before copying.")
+    houseBusy=true
+    locked=true
+    copyMessage("Checking your account and world copy…")
+    await importDeviceWorldCopy(await source.text(),selected)
+    sessionStorage.removeItem(startKey)
+    location.reload()
+  }catch(error){copyMessage(error instanceof Error?error.message:"Could not open this copy.")}
+  finally{if(locked)houseBusy=false;worldCopyFile.value=""}
 }
 document.addEventListener("click", (e) => {
   const pin = (e.target as Element).closest("[data-marker]")
@@ -1668,6 +1808,7 @@ let last = performance.now(),
   html = "",
   lastHUD = 0
 let graphicsPaused = false
+let accountPaused = false
 function suspend() {
   keys.clear()
   pad.reset()
@@ -1677,7 +1818,7 @@ function suspend() {
 }
 function resume() {
   last = performance.now()
-  if (document.hidden || graphicsPaused) return
+  if (document.hidden || graphicsPaused || accountPaused) return
   meter.reset()
   view.quality.reset()
   view.resize()
@@ -2126,7 +2267,7 @@ function update() {
   }
 }
 function frame(t: number) {
-  if (document.hidden || graphicsPaused) {
+  if (document.hidden || graphicsPaused || accountPaused) {
     last = t
     requestAnimationFrame(frame)
     return
@@ -2139,7 +2280,7 @@ function frame(t: number) {
   const input = movement(dx || dy ? dx : pad.vector.x, dx || dy ? dy : pad.vector.z, view.yaw)
   if (input.pressure && !panel) followPlayer()
   if(sharedClient)sharedClient.input(panel?{x:0,z:0,pressure:0}:{...input,sprint:running||!!down("ShiftLeft","ShiftRight")})
-  else if (!document.hidden && !recovery&&!houseBusy) {
+  else if (!document.hidden && !recovery&&!houseBusy&&!startPending&&!worldLoading&&(localStarted||!!sharedClient)) {
     acc += dt
     while (acc >= 1 / T) {
       g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
@@ -2148,7 +2289,7 @@ function frame(t: number) {
     }
   }
   events()
-  if (!recovery&&!houseBusy&&!sharedClient&&!saveConflict&&!pendingSave&&t>=retrySaveAfter&&(g.changed||t-lastSave>5000)) {
+  if (!recovery&&!houseBusy&&!sharedClient&&!saveConflict&&!pendingSave&&!startPending&&localStarted&&!worldLoading&&t>=retrySaveAfter&&(g.changed||t-lastSave>5000)) {
     g.changed = false
     save()
   }
@@ -2171,14 +2312,20 @@ function frame(t: number) {
 guardPlayer(async () => {
   await save()
   sharedClient?.close()
+}, available => {
+  accountPaused=!available
+  if(accountPaused)suspend()
+  else resume()
 })
-const invitedWorld=sessionStorage.getItem("lb-enter-shared")||sessionStorage.getItem(sharedKey)
+const invitedWorld=explicitInvite||(!startPending?sessionStorage.getItem(sharedKey):null)
 sessionStorage.removeItem("lb-enter-shared")
 const openAccount=location.hash==="#account"
 if(openAccount)history.replaceState(null,"",location.pathname)
+if(invitedWorld&&!sharedEnabled&&!localStarted){startPending=true;document.body.classList.add("choosing-world")}
 if(sharedEnabled&&invitedWorld&&!recovery&&!openAccount)void enterShared(invitedWorld)
 if (recovery) open("recovery")
 else if(openAccount&&player)open("account")
+else if(startPending)open("start")
 else if (s.paused) open("room")
 if (streaming) {
   const info = document.createElement("div")

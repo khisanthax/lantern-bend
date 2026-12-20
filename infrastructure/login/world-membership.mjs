@@ -27,4 +27,8 @@ export const membershipSchema = [
   "CREATE TABLE IF NOT EXISTS lb_world_create_requests(person TEXT NOT NULL,request TEXT NOT NULL,world TEXT NOT NULL,seed TEXT NOT NULL,PRIMARY KEY(person,request))",
   "CREATE TABLE IF NOT EXISTS lb_world_last(person TEXT PRIMARY KEY,world TEXT NOT NULL,played INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS lb_invite_codes(digest TEXT PRIMARY KEY,invite TEXT NOT NULL UNIQUE)",
+  "CREATE TABLE IF NOT EXISTS lb_world_history(person TEXT NOT NULL,world TEXT NOT NULL,name TEXT NOT NULL,owner_name TEXT NOT NULL,joined INTEGER NOT NULL,PRIMARY KEY(person,world))",
 ]
+export function backfillWorldHistory(sql){
+  sql("INSERT OR IGNORE INTO lb_world_history SELECT m.person,w.id,w.name,COALESCE(p.alias,'Player'),m.joined FROM lb_members m JOIN lb_worlds w ON w.id=m.world JOIN people p ON p.id=w.owner")
+}
