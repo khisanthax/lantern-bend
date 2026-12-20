@@ -17,7 +17,7 @@ function untouched(i:Item,d:Item){
 // The caller supplies every player in a shared archive, including offline actors.
 // Never substitute a snapshot for a live world before this preview succeeds.
 export function previewHouse(source:State,choice:HouseChoice,players:Player[]=[source.p],otherCarried:string[]=[]):HousePreview{
- if(source.wave||source.craft||source.carry||otherCarried.length||players.some(p=>p.dead||p.stair||p.seat||p.path.length||p.intent))return fail("Finish tasks and wait until everyone is safe and off the stairs")
+ if(source.wave||source.craft||source.carry||otherCarried.length||players.some(p=>p.dead||p.stair||p.jump||p.seat||p.path.length||p.intent))return fail("Finish tasks and wait until everyone is safe and off the stairs")
  if(source.units.some(u=>players.some(p=>(p.f===(u.f??0)||!!u.stair)&&!p.dead&&dist(p,u)<12)))return fail("Clear nearby zombies first")
  if(!propertyContains(source,source.p))return fail("Return home to build")
  if(choice==="base"&&source.layout)return fail("Moonlight House is already built")

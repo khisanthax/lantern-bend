@@ -48,7 +48,9 @@ This is a local review build. Use the [launch and rollback notes](../docs/playte
 | To do this | Touch or mouse | Keyboard |
 | --- | --- | --- |
 | Walk or run | Tap a destination, toggle the footprints for running | WASD or arrows, hold Shift to run |
-| Interact or fight | Tap a prop, the prompt or Swing | E or Space |
+| Interact or fight | Tap a prop, the prompt or Attack | E or F |
+| Jump / double jump | Tap Jump, then tap again while airborne | Space (press twice) |
+| Adjust camera | Drag vertically for overhead or lower views, sideways to turn | Drag the world with mouse, or use Recenter |
 | Zoom | Pinch, wheel or use plus and minus | Use the visible buttons |
 | Rearrange | Room, move a piece, tap a spot, rotate and place | R rotates, Escape cancels |
 

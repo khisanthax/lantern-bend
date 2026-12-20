@@ -92,8 +92,8 @@ async function fixture() {
       }
       return r.ok ? await r.json() : {}
     }
-    async function signed(who, purpose = "login", overrides = {}) {
-      const { nonce } = await call("start", { purpose, confirm: true })
+    async function signed(who, purpose = "login", overrides = {},startFields={}) {
+      const { nonce } = await call("start", { purpose, confirm: true,...startFields })
       const credential = await new SignJWT({
         nonce,
         sub: who,
@@ -494,7 +494,7 @@ test("private invitation atomically enrolls once, returns existing receipt on in
  const preview=await friend.world("preview",{token:invite.token})
  assert.equal(preview.world,"Autumn Home");assert.equal(preview.inviter,"Oak Leader");assert.equal(preview.seats,1)
  assert.equal(sql("SELECT status FROM lb_invites")[0].status,"waiting")
- const a={token:invite.token,claim:"A".repeat(52),name:"Maple Friend",confirm:true,existing:false}
+ const a={token:invite.token,claim:"A".repeat(52),name:"Maple Friend",confirm:true,existing:false,manage:true}
  const result=await friend.world("redeem",a)
  assert.equal(result.world,created.id)
  assert.match(result.words,/^[a-z]+ [a-z]+ [a-z]+$/)
@@ -556,8 +556,8 @@ test("expired/revoked invites, existing account admission, competing final seat 
  assert.equal((await a.call("profile")).id,aId)
  const i=await owner.world("invite",{world:w.id}),j=await owner.world("invite",{world:w.id})
  const tries=await Promise.allSettled([
-   rival.world("redeem",{token:i.token,claim:"C".repeat(52),confirm:true,name:"Raccoon"}),
-   extra.world("redeem",{token:j.token,claim:"D".repeat(52),confirm:true,name:"Cedar Tree"})
+   rival.world("redeem",{token:i.token,claim:"C".repeat(52),confirm:true,name:"Raccoon",manage:true}),
+   extra.world("redeem",{token:j.token,claim:"D".repeat(52),confirm:true,name:"Cedar Tree",manage:true})
  ])
  assert.equal(tries.filter(t=>t.status==="fulfilled").length,1)
  assert.equal(sql("SELECT count(*) AS n FROM lb_members")[0].n,4)
@@ -619,7 +619,7 @@ for(const revoke of ["replace","signout-all","logout","pass","disconnect"]){
   const w=await owner.world("create",{name:"Private World",seed:"f".repeat(64),confirm:true})
   await owner.world("ready",{world:w.id,seed:w.seed})
   const invite=await owner.world("invite",{world:w.id})
-  const request={token:invite.token,claim:"Q".repeat(52),confirm:true,name:"Test Guest",remember:true}
+  const request={token:invite.token,claim:"Q".repeat(52),confirm:true,name:"Test Guest",remember:true,manage:true}
   const first=await guest.world("redeem",request),person=(await guest.call("profile")).id
   if(revoke==="disconnect"){
    const other=device();await other.call("words",{words:first.words,pass:first.pass,remember:true})
@@ -632,3 +632,83 @@ for(const revoke of ["replace","signout-all","logout","pass","disconnect"]){
   assert.equal(sql("SELECT count(*) AS n FROM lb_guests")[0].n,1)
  })
 }
+
+test("verified Google inviter manages only consenting children, starting passwords, session expiry and recovery",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const host=device(),unrelated=device(),kids=[device(),device(),device()],newBrowser=device()
+ await host.google("scoped-host");await unrelated.google("unrelated")
+ const hostId=(await host.call("profile")).id,other=(await unrelated.call("profile")).id
+ await host.call("nickname",{player:hostId,name:"Cedar Keeper",previous:null})
+ const w=await host.world("create",{name:"Safe Home",seed:"a".repeat(64),confirm:true});await host.world("ready",{world:w.id,seed:w.seed})
+ const children=[]
+ for(const [i,kid] of kids.entries()){
+  const invite=await host.world("invite",{world:w.id});assert.equal(invite.managed,true)
+  assert.equal((await kid.world("preview",{token:invite.token})).managed,true)
+  const request={token:invite.token,claim:"ABC".at(i).repeat(52),name:"Managed Friend "+i,confirm:true,remember:i===0}
+  await kid.world("redeem",request,400)
+  const result=await kid.world("redeem",{...request,manage:true}),profile=await kid.call("profile")
+  assert.ok(!profile.manager&&profile.managed&&profile.canConnect);assert.equal(profile.children.length,0)
+  await kid.world("enroll-ack",request)
+  const child=profile.id;children.push({child,...result,profile})
+  assert.equal((await host.call("starting-words",{id:child})).words,result.words)
+  assert.equal((await host.call("starting-words",{id:child})).words,result.words) // response-loss retry
+  await unrelated.call("starting-words",{id:child},403);await unrelated.call("replace",{id:child,confirm:true},403)
+  await host.call("starting-ack",{id:child,confirm:true});await host.call("starting-words",{id:child},410)
+  assert.equal((await kid.world("authorize",{world:w.id})).role,"helper")
+  assert.equal((await kid.request("/")).status,200)
+ }
+ const roster=await host.call("profile");assert.equal(roster.manager,false);assert.equal(roster.canManagePlayers,true)
+ assert.deepEqual(roster.children.map(p=>p.id).sort(),children.map(p=>p.child).sort());assert.equal(roster.invitations.filter(i=>i.status==="joined").length,3)
+ assert.equal((await unrelated.call("profile")).children.length,0)
+ await host.call("replace",{id:other,confirm:true},403);await host.call("create",{alias:aliases[0],confirm:true},403)
+ const first=children[0],expires=sql("SELECT issued,expires FROM sessions WHERE person=?",first.child)[0];assert.equal(expires.expires-expires.issued,30*86400)
+ const short=sql("SELECT issued,expires FROM sessions WHERE person=?",children[1].child)[0];assert.equal(short.expires-short.issued,8*3600)
+ sql("UPDATE sessions SET expires=0 WHERE person=?",first.child);assert.equal((await kids[0].call("profile")).signed,false)
+ await kids[0].call("words",{words:first.words});assert.equal((await kids[0].call("profile")).id,first.child)
+ await newBrowser.call("words",{words:first.words},403)
+ const replacement=await host.call("replace",{id:first.child,confirm:true});assert.notEqual(replacement.words,first.words)
+ assert.equal((await kids[0].call("profile")).signed,false);await kids[0].call("words",{words:first.words,pass:replacement.pass},403)
+ const pass=await host.call("pass",{id:first.child});await newBrowser.call("words",{words:replacement.words,pass:pass.pass})
+ assert.equal((await newBrowser.call("profile")).id,first.child);assert.equal((await newBrowser.world("authorize",{world:w.id})).id,first.child)
+ await device().call("words",{words:replacement.words,pass:pass.pass},403)
+ assert.equal((await kids[1].call("profile")).id,children[1].child)
+})
+
+test("in-place Google ownership link removes prior manager and words, preserves identity and membership, rejects conflicts and replay",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const host=device(),kid=device(),other=device(),fresh=device()
+ await host.google("link-host");await other.google("already-linked")
+ const owner=(await host.call("profile")).id;await host.call("nickname",{player:owner,name:"Link Leader",previous:null})
+ const w=await host.world("create",{name:"Home link",seed:"b".repeat(64),confirm:true});await host.world("ready",{world:w.id,seed:w.seed})
+ const invite=await host.world("invite",{world:w.id}),request={token:invite.token,claim:"K".repeat(52),name:"Friend Link",confirm:true,manage:true,remember:true}
+ const cred=await kid.world("redeem",request),before=await kid.call("profile")
+ await kid.call("start",{purpose:"connect",confirm:true,words:"wrong very words"},403)
+ await kid.call("google",await kid.signed("already-linked","connect",{},{words:cred.words}),409)
+ assert.equal((await kid.call("profile")).id,before.id);assert.equal((await host.call("profile")).children[0].id,before.id)
+ const proof=await kid.signed("new-owned-subject","connect",{},{words:cred.words})
+ await kid.call("google",proof);assert.equal((await kid.call("profile")).id,before.id)
+ const linked=await kid.call("profile");assert.equal(linked.alias,before.alias);assert.equal(linked.managed,false);assert.equal(linked.canManagePlayers,true);assert.equal(linked.canConnect,false)
+ assert.equal((await kid.world("authorize",{world:w.id})).id,before.id)
+ assert.equal((await host.call("profile")).children.length,0)
+ for(const action of ["replace","pass","pause","resume","forget","starting-words"])await host.call(action,{id:before.id,confirm:true},403)
+ await fresh.call("words",{words:cred.words,pass:cred.pass},403);await fresh.google("new-owned-subject");assert.equal((await fresh.call("profile")).id,before.id)
+ await kid.call("google",proof,403);assert.equal(sql("SELECT count(*) AS n FROM people")[0].n,3)
+ assert.equal(sql("SELECT count(*) AS n FROM lb_guests WHERE person=?",before.id)[0].n,0)
+ await fresh.world("leave",{world:w.id});const own=await fresh.world("create",{name:"Independent home",seed:"c".repeat(64),confirm:true});await fresh.world("ready",{world:own.id,seed:own.seed})
+ const newInvite=await fresh.world("invite",{world:own.id});assert.equal(newInvite.managed,true)
+})
+
+test("legacy invitations and existing account acceptance confer no new reset authority",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const host=device(),oldGuest=device(),existing=device()
+ await host.google("legacy-host");await existing.google("existing-subject")
+ const id=(await host.call("profile")).id;await host.call("nickname",{player:id,name:"Legacy Leader",previous:null})
+ const w=await host.world("create",{name:"Legacy home",seed:"c".repeat(64),confirm:true});await host.world("ready",{world:w.id,seed:w.seed})
+ const old=await host.world("invite",{world:w.id});sql("DELETE FROM lb_invite_management WHERE invite=?",old.id)
+ assert.equal((await oldGuest.world("preview",{token:old.token})).managed,false)
+ await oldGuest.world("redeem",{token:old.token,claim:"A".repeat(52),name:"Legacy Friend",confirm:true})
+ const oldId=(await oldGuest.call("profile")).id;await host.call("replace",{id:oldId,confirm:true},403)
+ const offered=await host.world("invite",{world:w.id});const existingId=(await existing.call("profile")).id
+ await existing.world("redeem",{token:offered.token,claim:"B".repeat(52),confirm:true,existing:true});assert.equal((await existing.call("profile")).id,existingId)
+ assert.equal((await host.call("profile")).children.length,0)
+})

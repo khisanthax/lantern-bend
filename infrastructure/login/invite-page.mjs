@@ -39,13 +39,16 @@ export function inviteBrowser(){
     add("h2","You’re in!")
     add("p","Save these private words. This browser is already approved, so you can play now.")
     add("code",r.words)
-    if(r.pass){add("small","Optional setup pass for a new browser within 24 hours");add("code",r.pass)}
-    add("p","Keep these credentials private. You can create a new setup pass from Account on an approved device.")
+    button("Copy Password",async()=>{try{await navigator.clipboard.writeText(r.words);setStatus("Password copied. Keep it safe.")}catch{setStatus("Select and copy your three words above.")}})
+    if(r.pass){const details=add("details","");add("summary","New device setup pass (optional)",details);add("code",r.pass,details)}
+    add("p","Use these three words to return on this device. On a new device, ask your manager or open Account for a new setup pass.")
     button("Play",async()=>{try{await call("enroll-ack",{claim:pending.claim})}catch{}enter(r.world)})
     setStatus("")
    }else enter(r.world)
   }catch(e){setStatus(e.message);if(!body.querySelector("button[data-retry]")){const b=button("Retry",redeem);b.dataset.retry=""}}
  }
+ window.addEventListener("pagehide",()=>{body.replaceChildren();status.textContent=""})
+ window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()})
  if(!pending?.token){
   body.replaceChildren();add("p","Open the private link your friend sent you.");link("Back to Lantern Bend","/");return
  }
@@ -61,10 +64,12 @@ export function inviteBrowser(){
    const b=button("Join World",()=>{if(!agreed.checked)return setStatus("Confirm permission first.");pending.attempt={existing:true,confirm:true};sessionStorage.setItem(key,JSON.stringify(pending));b.disabled=true;redeem()})
    link("Use another account","/players");return
   }
+  if(preview.managed)consent.append(" I understand that "+preview.inviter+" can help manage this new account and replace its password until I connect my own Google account.")
+  const rememberLabel=add("label","");const remember=document.createElement("input");remember.type="checkbox";rememberLabel.append(remember," Remember me for 30 days")
   const label=add("label","Choose your username")
   const name=document.createElement("input");name.type="text";name.required=true;name.minLength=3;name.maxLength=24;name.autocomplete="off";label.append(name)
   let timer,checked="",sequence=0
-  const b=button("Join World",()=>{if(!agreed.checked||checked!==name.value.trim())return setStatus("Choose an available name and confirm permission.");pending.attempt={existing:false,name:name.value,confirm:true,remember:true};sessionStorage.setItem(key,JSON.stringify(pending));b.disabled=true;redeem()})
+  const b=button("Join World",()=>{if(!agreed.checked||checked!==name.value.trim())return setStatus("Choose an available name and confirm permission.");pending.attempt={existing:false,name:name.value,confirm:true,manage:!!preview.managed,remember:remember.checked};sessionStorage.setItem(key,JSON.stringify(pending));b.disabled=true;redeem()})
   b.disabled=true
   function available(){
    clearTimeout(timer);checked="";b.disabled=true

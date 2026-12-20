@@ -1,4 +1,5 @@
 import { streaming } from "./district"
+import { Group } from "three"
 import { Art, dark, oak, maple, cream, gold, type Style } from "./art"
 import { finish } from "./paint"
 import { rise, walls } from "./content"
@@ -74,6 +75,7 @@ export function exterior(style: Style) {
   return a.mesh()
 }
 export function landscape(style: Style, s: State, local = false) {
+  const group=new Group()
   const a = new Art(style),
     b = a.box
   a.surface = finish.grass
@@ -93,6 +95,7 @@ export function landscape(style: Style, s: State, local = false) {
       t = i.rot ? -1 : 1
     if (local && (x || z)) continue
     if(s.layout&&!x&&!z)continue
+    const a=new Art(style),b=a.box
     a.surface = finish.grass
     b(a.soft ? "#545a40" : k % 2 ? "#70814f" : "#748848", x, -0.133, z, 35.62, 0.121, 28)
     a.surface = finish.slate
@@ -129,6 +132,17 @@ export function landscape(style: Style, s: State, local = false) {
       }
       for (let j = 0; j < 5; j++)
         b(j % 2 ? "#dabe95" : "#f1d29c", x + n * 1.1, -0.009, z + t * (8 + j * 1.26), 0.5, 0.074, 0.98)
+    }
+    const mesh=a.mesh();mesh.castShadow=false;group.add(mesh)
+    if(x||z){
+      const distant=new Art(style),b=distant.box
+      distant.surface=finish.grass;b('#505845',x,-.133,z,35.62,.121,28);distant.surface=null
+      b('#706960',x,2.76,z,19.96,5.6,13.97)
+      for(const side of [-1,1]){distant.surface=finish.shingle;b('#425258',x,6.83,z+side*3.69,21.67,.51,8.75,.389*side);distant.surface=null
+        for(const xx of [-7,-4,4,7])for(const y of [1.5,4.15])b('#b89d71',x+xx,y,z+side*7.1,1.67,1.67,.08)}
+      b(oak,x,1.34,z+t*7.04,2.045,2.67,.287)
+      const low=distant.mesh();low.castShadow=false;low.visible=false;group.add(low)
+      mesh.userData.lod={x,z,low}
     }
   }
   // Cracks, leaf drifts, broken lane markings and gutters remain flat and passable.
@@ -263,7 +277,8 @@ export function landscape(style: Style, s: State, local = false) {
     if ((z < -14 && z > -28) || (Math.abs(z) < 7 && Math.abs(x) < 10)) continue
     b(j % 3 ? "#ddae4b" : "#e88c3a", x, -0.011, z, 0.174, 0.031, 0.11, 0, j)
   }
-  return a.mesh()
+  const terrain=a.mesh();terrain.castShadow=false;group.add(terrain)
+  return group
 }
 export function interior(style: Style, f: number) {
   const a = new Art(style),

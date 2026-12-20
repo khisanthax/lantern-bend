@@ -49,7 +49,13 @@ for (let j = 0; j < 10; j++) {
 }
 const starShape = new THREE.ExtrudeGeometry(pattern, { depth: 0.08, bevelEnabled: false })
 const flat = painted(false),
-  ink = painted(true)
+  ink = painted(true), flatFade=painted(false,true),inkFade=painted(true,true)
+export function fadeScenery(mesh:THREE.Mesh,fade:boolean){
+  mesh.traverse(o=>{
+    if(o instanceof THREE.Mesh){if(o.material===flat||o.material===flatFade)o.material=fade?flatFade:flat;else if(o.material===ink||o.material===inkFade)o.material=fade?inkFade:ink}
+    if(o instanceof THREE.LineSegments)o.visible=!fade
+  })
+}
 const edge = new THREE.LineBasicMaterial({ color: 0x231622, transparent: true, opacity: 0.55 })
 export const oak = "#995136",
   dark = "#613329",
@@ -557,6 +563,14 @@ export function gait(
   limbs[1].rotation.x = sit ? -0.42 : monster ? -0.12 * Math.sin(t * 0.006) : -cycle * 0.76
   limbs[3].rotation.x = sit ? -0.42 : monster ? -0.12 * Math.sin(t * 0.006) : cycle * 0.76 - swing * 1.38
 }
+export function jumpPose(body:THREE.Mesh,height:number,swing:number){
+  const limbs=body.userData.joints as THREE.Mesh[]
+  if(!limbs)return
+  const lift=Math.min(1,height/.35)
+  for(const index of [0,2]){const leg=limbs[index];leg.rotation.x=-.45*lift;leg.children.at(-1)!.rotation.x=.78*lift}
+  limbs[1].rotation.x=-.9*lift
+  limbs[3].rotation.x=-.68*lift-1.38*swing
+}
 // Alternate a planted sole with one swinging to the next tread. Solve in the
 // sagittal plane so stopping, turning or restoring a save needs no animation clock.
 export function climbPose(body: THREE.Mesh, phase: number, facing: number, held: boolean) {
@@ -617,11 +631,11 @@ export class Scenery {
   private readonly templates = new Map<string, THREE.Mesh>()
   private readonly shared = new WeakSet<THREE.Mesh>()
   constructor(private readonly style: Style) {}
-  create(i: Item, day: number) {
+  create(i: Item, day: number, distant=false) {
     let key: string
     switch (i.kind) {
       case "tree":
-        key = "tree:" + treeSize(i, day) + ":" + treeColor(i.id)
+        key = "tree:" + treeSize(i, day) + ":" + treeColor(i.id)+":"+Number(distant)
         break
       case "stone":
       case "fiber":
@@ -634,7 +648,7 @@ export class Scenery {
     }
     let base = this.templates.get(key)
     if (!base) {
-      base = model(i, this.style, day)
+      base = model(i, this.style, day,distant)
       this.templates.set(key, base)
     }
     const copy = base.clone()
@@ -677,7 +691,7 @@ function debris(parent: THREE.Mesh, style: Style, glass = false) {
   parent.add(m)
   return parent
 }
-export function model(i: Item, style: Style, day: number) {
+export function model(i: Item, style: Style, day: number, distant=false) {
   const a = new Art(style),
     b = a.box,
     r = a.round,
@@ -1065,7 +1079,7 @@ export function model(i: Item, style: Style, day: number) {
       a.disc(dark, 0, 0.163, 0, 0.73, 0.33)
       a.disc(maple, 0, 0.34, 0, 0.61, 0.018)
       if (!size) break
-      crown(a, treeColor(i.id), size)
+      crown(a, treeColor(i.id), size,distant)
       return a.mesh()
     }
     case "board": {

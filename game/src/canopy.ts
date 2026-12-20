@@ -75,7 +75,7 @@ function spray(kind: number) {
 const fork = new THREE.CylinderGeometry(0.265, 0.5, 1, 7)
 const bark = new THREE.CylinderGeometry(0.39, 0.5, 1, 9)
 const plane = new THREE.PlaneGeometry().rotateX(-0.61).rotateY(Math.PI / 4)
-export function crown(a: Art, variant: number, size: number) {
+export function crown(a: Art, variant: number, size: number, distant=false) {
   const rand = dice(271 + variant),
     kind = variant % 3,
     birch = kind === 1,
@@ -113,7 +113,7 @@ export function crown(a: Art, variant: number, size: number) {
   for (let j = 0; j < 8; j++) {
     const theta = 2.41 * j
     limb(v(0, 0.47, 0), v(Math.sin(theta) * (0.5 + rand() * 0.47), 0, Math.cos(theta) * 0.82), 0.29)
-    if (birch)
+    if (birch && !distant)
       limb(
         v(0.02 - j * 0.024, 0.41 + j * 0.196, 0.213),
         v(-0.108 - j * 0.026, 0.43 + j * 0.196, 0.21),
@@ -128,17 +128,17 @@ export function crown(a: Art, variant: number, size: number) {
       y = 2.64 + j * (pine ? 0.56 : 0.62)
     last = v(pine ? 0 : (rand() - 0.5) * 0.67, y, (rand() - 0.5) * 0.35)
     limb(p, last, 0.45 - j * 0.047)
-    for (let k = 0; k < (pine ? 4 : 3); k++) {
+    for (let k = 0; k < (distant?2:pine ? 4 : 3); k++) {
       const t = j * 2.42 + (k * 6.283) / (pine ? 4 : 3),
         r = (pine ? 1.8 - j * 0.225 : birch ? 1.35 : 2.14) * (0.61 + rand() * 0.55)
       const end = v(Math.cos(t) * r, y + (pine ? -0.89 : rand() * 0.64), Math.sin(t) * r)
       const joint = p.clone().lerp(end, 0.56)
       joint.y -= 0.12 + rand() * 0.39
-      limb(p, joint, 0.227 - j * 0.014)
-      limb(joint, end, 0.127 - j * 0.011)
+      if(distant)limb(p,end,.17-j*.009)
+      else{limb(p, joint, 0.227 - j * 0.014);limb(joint, end, 0.127 - j * 0.011)}
       for (const sign of [-1, 1]) {
         const tip = end.clone().add(v((rand() - 0.5) * 0.81, pine ? 0.08 : 0.23 + rand() * 0.54, sign * 0.44))
-        limb(end, tip, 0.06)
+        if(!distant)limb(end, tip, 0.06)
         if (!pine && rand() < 0.13) continue
         const w = (pine ? 1.91 - j * 0.125 : 1.27 + rand() * 0.91) * size
         a.surface = 11 + kind

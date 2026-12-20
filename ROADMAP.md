@@ -64,3 +64,7 @@ Preserve all Milestone A features and [private build inputs](docs/private-build.
 ### Moonlight House and independent housing upgrades · live on development
 
 [Milestone A outstanding-requirements matrix](docs/playtesting/milestone-a-outstanding.md) records the complete approved base, all four independent additive modules, basement and grounds, furniture and opening regressions, preservation, shared authority and release gates. Existing layouts remain playable until explicit safe conversion. No approved build prices are defined; explicit free build is the handoff's fallback. Local implementation, both browser engines' four-player module synchronization, hosted disposable conversion and rollback rehearsal are recorded in the matrix. Physical-device and simultaneous hosted shared-house acceptance remain open.
+
+### Account management, invitations, movement and camera · authorized
+
+Track the [53-item acceptance matrix](docs/playtesting/account-movement-camera.md), scoped invitation recovery, in-place Google linking, real authoritative jumping and camera improvements. Preserve all existing Moonlight and Milestone A behavior, and keep previously outstanding acceptance open until individually verified.

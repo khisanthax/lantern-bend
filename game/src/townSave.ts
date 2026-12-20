@@ -19,7 +19,7 @@ export function laneView(source: State): State {
   if (s.undo) s.undo.items = laneItems(s.undo.items)
   delete s.discovered
   const away = !walkable(s.p)
-  if (away) Object.assign(s.p, home, { f: 0, seat: "" })
+  if (away){Object.assign(s.p,home,{f:0,seat:""});delete s.p.jump}
   if (away || s.p.path.some((q) => !walkable(q)) || s.p.intent.startsWith("grove_")) {
     s.p.path = []
     s.p.intent = ""
