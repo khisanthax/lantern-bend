@@ -888,3 +888,7 @@ Tested the existing hosted disposable player against the active receipt. Persona
 ## 2026-12-20 12:21 -05:00 · P0 four-player sustained result
 
 PR #32 cf04c66, [acceptance matrix](docs/playtesting/room-recovery.md). 30 minutes of rotating joystick movement, attacks and jumps in four authenticated Chrome contexts produced 135,658 movements, rolling peak 20/s, 10,792/10,792 acknowledged commands, p95 191–284 ms, zero closes, duplicates, identity mismatches or unexpected mode screens. Separate recovery checks passed on final handshake and failure paths. Account and save regressions passed. External provider and physical devices unavailable. Exact independent review, merge and live verification pending. Development e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec.
+
+## 2026-12-20 12:23 -05:00 · Clean checkout correction
+
+Independent source review approved 2983498. PR #32 merged as dede39a with identical tree. New room lifecycle tests passed at runtime but exposed TS7016 during fresh build after merge. Added the missing SharedRoom declaration on codex/room-qa-types. Strict TypeScript and 5/5 room storage and lifecycle tests now pass. Runtime, authentication, saved data and performance paths unchanged. No activation. Prior verified development e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec. Repeat review and clean build before deployment.
