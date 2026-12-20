@@ -791,3 +791,7 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 ## 2026-12-19 20:07:43 -05:00 · Verify active compatible multiplayer fallback
 
 - 2026-12-19 20:07 Eastern, guarded activation confirmed fallback `42abae99-038f-4152-8de5-69f7f656907d` serving 100% with the same original directory and newly provisioned separate room namespace. Returning live synthetic managed session had unchanged identity, personal save loaded with continued in-world clock, shared feature disabled. Original manager browser remained signed in with management/backup/devices. This fallback contains the guest-aware login implementation and identical game runtime, and is the verified compatible rollback target after enabling multiplayer. Anonymous gate verification and candidate staging follow. No modification to family data, production or other resources.
+
+## 2026-12-19 20:08:40 -05:00 · Record staged independently approved multiplayer candidate
+
+- 2026-12-19 20:09 Eastern, anonymous root/index/road access denied HTTP 401 on the active compatible fallback. The guarded operator staged enabled candidate `4d0411b3-1566-4a80-8a5c-8c78f8103fe8`, verifying the exact runtime fingerprint, preserved original directory, same isolated room namespace, Worker-first authentication/private route and approval proof for merged main `d63f08f`. Candidate activation now proceeding under exact staged version guard; fallback `42abae99-038f-4152-8de5-69f7f656907d` remains the recovery target. Actual hosted multiplayer enrollment and movement still pending.
