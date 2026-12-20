@@ -52,6 +52,8 @@ test("wire deletion and incremental updates preserve exact player projection",()
  const from=compactView(g.view(owner));from.state.p.stair={direction:1,progress:.5}
  const to=compactView(g.view(owner));to.state.p.stair=undefined
  to.state.p.gold=13;to.state.items=to.state.items.slice(1)
+ to.state.items[0].rot=(to.state.items[0].rot+1)%4
+ to.state.items.push({...to.state.items[0],id:"fixture_new"})
  const wire=JSON.parse(JSON.stringify(diffView(from,to)))
  applyRoomDelta(from.state,wire)
  assert.equal(from.state.p.stair,undefined);assert.equal(from.state.p.gold,13)

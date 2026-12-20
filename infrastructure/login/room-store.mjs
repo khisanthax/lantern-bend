@@ -1,6 +1,7 @@
 import { readArchive } from "../../game/src/room.ts"
 
 const bytes=new TextEncoder()
+const maximumBytes=6_000_000
 export async function digest(text){
  const result=await crypto.subtle.digest("SHA-256",bytes.encode(text))
  return Array.from(new Uint8Array(result),n=>n.toString(16).padStart(2,"0")).join("")
@@ -36,7 +37,7 @@ export class RoomStore{
   const archive=readArchive(value)
   if(!/^[a-f0-9]{64}$/.test(seed))throw Error("Invalid seed")
   const body=JSON.stringify(archive),checksum=await digest(body)
-  if(bytes.encode(body).byteLength>1800000)throw Error("World storage limit")
+  if(bytes.encode(body).byteLength>maximumBytes)throw Error("World storage limit")
   this.storage.transactionSync(()=>{
    if(this.meta()||this.one("SELECT 1 FROM room_head"))throw Error("Restore requires empty isolated storage")
    this.sql.exec("INSERT INTO room_meta VALUES(?,?,?)",archive.id,archive.owner,seed)
@@ -46,10 +47,11 @@ export class RoomStore{
   })
  }
  async commit(archive,expected,receipt,initial){
+  readArchive(archive)
   const next=archive.revision
   if(next!==expected+1)throw Error("Room sequence mismatch")
   const body=JSON.stringify(archive)
-  if(bytes.encode(body).byteLength>1800000)throw Error("World storage limit")
+  if(bytes.encode(body).byteLength>maximumBytes)throw Error("World storage limit")
   const checksum=await digest(body)
   this.storage.transactionSync(()=>{
    const current=this.one("SELECT revision FROM room_head WHERE id=1")

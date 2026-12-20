@@ -1,9 +1,9 @@
 import type { Action, Input, State } from "./sim"
-import type { RoomView } from "./room"
+import type { RoomView,Presence } from "./room"
 import { applyRoomDelta, type RoomDelta } from "./room-wire"
 
 type Snapshot = RoomView & {type:"snapshot";revision:number}
-type Delta = Omit<Snapshot,"state"|"type"> & {type:"delta";patch:RoomDelta}
+type Delta = Omit<Snapshot,"state"|"type"|"players"> & {type:"delta";patch:RoomDelta;players?:Presence[]}
 type Command = {type:"action";seq:number;action:Action}
 
 /** A shared client never advances the simulation or persists its projection to a local save. */
@@ -19,6 +19,7 @@ export class RoomClient {
   private lastInput=""
   private lastAt=0
   state?:State
+  private players:Presence[]=[]
   constructor(readonly id:string,readonly player:string,private update:(message:RoomView)=>void,private status:(message:string,fatal?:boolean)=>void){}
   connect(){
     if(this.stopped||this.socket||document.hidden)return
@@ -28,10 +29,12 @@ export class RoomClient {
       if(this.socket!==socket)return
       try{
         const message=JSON.parse(event.data)
+        if((message.type==="snapshot"||message.type==="delta")&&message.wire!==1){this.close();this.status("Shared world updated. Reload the game to connect.",true);return}
         if(message.type==="snapshot"){
           const m=message as Snapshot
           if(m.state.id!==this.id||m.state.p.id!==this.player)throw Error("Wrong room")
           this.state=m.state
+          this.players=m.players
           this.connected=true
           this.delay=500
           this.seq=Math.max(this.seq,m.ack)
@@ -42,7 +45,8 @@ export class RoomClient {
         }else if(message.type==="delta"&&this.state){
           const m=message as Delta
           applyRoomDelta(this.state,m.patch)
-          this.update({...m,state:this.state})
+          if(m.players)this.players=m.players
+          this.update({...m,state:this.state,players:this.players})
         }else if(message.type==="ack"){
           if(Number.isSafeInteger(message.seq))this.pending=this.pending.filter(c=>c.seq>message.seq)
         }else if(message.type==="error")this.status("Action rejected")
@@ -61,7 +65,8 @@ export class RoomClient {
         this.status(event.code===4009?"Your world is open on another device.":"Your shared world access changed.",true)
         return
       }
-      this.status("Connection interrupted · Reconnecting…")
+      if(event.code===1008){this.delay=Math.max(this.delay,2000);this.status("Too many actions · Reconnecting…")}
+      else this.status("Connection interrupted · Reconnecting…")
       this.reconnect()
     }
   }

@@ -25,7 +25,7 @@ export function inviteBrowser(){
  }
  function enter(world){
   sessionStorage.removeItem(key)
-  sessionStorage.setItem("lb-enter-shared",world)
+  if(world)sessionStorage.setItem("lb-enter-shared",world)
   location.replace("/")
  }
  async function redeem(){

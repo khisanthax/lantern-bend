@@ -129,3 +129,37 @@ test("shared wardrobe cannot change during a wave even if previously paused",()=
  assert.deepEqual(g.archive.people[ids[0]].p.look,before)
  steps(g,1);assert.equal(g.archive.people[ids[0]].paused,false)
 })
+
+test("all four distinct safe spawns can navigate the established stair route",()=>{
+ const g=room(4)
+ const positions=ids.slice(0,4).map(id=>g.archive.people[id].p)
+ for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++)assert(dist(positions[i],positions[j])>=.85)
+ for(let i=0;i<4;i++)send(g,i,{type:"use",id:"stairs-up"})
+ steps(g,500)
+ for(const p of positions)assert.equal(p.f,0)
+})
+test("a newly placed obstacle stops an existing shared click-to-walk route",()=>{
+ const g=room(2),s=g.game.s
+ stage(g,0,60,90)
+ send(g,0,{type:"walk",to:pos(65,90)})
+ assert(g.archive.people[ids[0]].p.path.length>0)
+ s.items.push({...get(s,"table"),id:"fixture_new",x:62,z:90,w:1.5,d:2,rot:0,f:0})
+ steps(g,120)
+ assert(g.archive.people[ids[0]].p.x<62)
+ assert.equal(g.archive.people[ids[0]].p.path.length,0)
+})
+
+test("shared death pauses only the defeated player, retains possessions and resumes safely after five seconds",()=>{
+ const g=room(2),p=g.archive.people[ids[0]].p,other=g.archive.people[ids[1]].p
+ stage(g,0,60,90);p.hp=1;p.gold=18;p.bag.fiber=4;p.xp.crafting=15
+ send(g,0,{type:"make",id:"thread"})
+ const possessions=structuredClone(p.bag),otherHp=other.hp,baseTick=g.game.s.tick
+ assert(g.archive.people[ids[0]].craft>0)
+ g.game.hitPlayer()
+ assert.equal(p.dead,100);assert.equal(other.hp,otherHp)
+ steps(g,99);assert.equal(p.dead,1)
+ steps(g,1);assert.equal(p.dead,0);assert.equal(p.hp,100);assert.equal(p.shield,200);assert.equal(p.f,1)
+ assert.equal(g.game.s.tick,baseTick+100)
+ assert.deepEqual(p.bag,possessions);assert.equal(p.gold,18);assert.equal(p.xp.crafting,15)
+ assert.equal(g.archive.people[ids[0]].craft,0);assert.equal(other.hp,otherHp)
+})

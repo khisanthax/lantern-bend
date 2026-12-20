@@ -2,7 +2,7 @@ import type { State } from "./sim"
 import type { RoomView } from "./room"
 
 type ID = {id:string}
-type RecordDelta<T extends ID> = {upsert:T[];remove:string[]}
+type RecordDelta<T extends ID> = {insert:T[];update:{id:string;patch:FieldDelta<T>}[];remove:string[]}
 type FieldDelta<T extends object>={set:Partial<T>;remove:(keyof T)[]}
 export type RoomDelta = {
   fields: FieldDelta<State>
@@ -26,7 +26,15 @@ const fields=<T extends object>(old:T,next:T):FieldDelta<T>=>{
 }
 function records<T extends ID>(old:T[],next:T[]):RecordDelta<T>{
  const previous=new Map(old.map(value=>[value.id,value])),present=new Set(next.map(value=>value.id))
- return {upsert:next.filter(value=>!same(previous.get(value.id),value)),remove:old.filter(value=>!present.has(value.id)).map(value=>value.id)}
+ const insert:T[]=[],update:RecordDelta<T>["update"]=[]
+ for(const value of next){
+  const before=previous.get(value.id)
+  if(!before){insert.push(value);continue}
+  if(same(before,value))continue
+  const patch=fields(before,value)
+  if(Object.keys(patch.set).length||patch.remove.length)update.push({id:value.id,patch})
+ }
+ return {insert,update,remove:old.filter(value=>!present.has(value.id)).map(value=>value.id)}
 }
 export function compactView(view:RoomView):RoomView {
  const s=view.state
@@ -41,20 +49,20 @@ export function diffView(old:RoomView,next:RoomView):RoomDelta{
  const {p:np,work:nw,items:ni,units:nu,...b}=next.state
  return {fields:fields(a,b),player:fields(op,np),work:fields(ow!,nw!),items:records(oi,ni),units:records(ou,nu)}
 }
+function apply<T extends object>(target:T,part:FieldDelta<T>){
+ for(const key of part.remove)delete target[key]
+ Object.assign(target,part.set)
+}
 function applyRecords<T extends ID>(rows:T[],delta:RecordDelta<T>){
- const removed=new Set(delta.remove),updates=new Map(delta.upsert.map(x=>[x.id,x]))
- const result=rows.filter(x=>!removed.has(x.id)).map(x=>{
-  const replacement=updates.get(x.id)
-  updates.delete(x.id)
-  return replacement??x
- })
- return [...result,...updates.values()]
+ const removed=new Set(delta.remove),updates=new Map(delta.update.map(x=>[x.id,x.patch]))
+ const result=rows.filter(row=>!removed.has(row.id))
+ for(const row of result){const patch=updates.get(row.id);if(patch)apply(row,patch)}
+ return [...result,...delta.insert]
 }
 export function applyRoomDelta(state:State,delta:RoomDelta){
- const apply=<T extends object>(target:T,part:FieldDelta<T>)=>{for(const key of part.remove)delete target[key];Object.assign(target,part.set)}
  apply(state,delta.fields)
  apply(state.p,delta.player)
  apply(state.work!,delta.work)
- if(delta.items.upsert.length||delta.items.remove.length)state.items=applyRecords(state.items,delta.items)
- if(delta.units.upsert.length||delta.units.remove.length)state.units=applyRecords(state.units,delta.units)
+ if(delta.items.insert.length||delta.items.update.length||delta.items.remove.length)state.items=applyRecords(state.items,delta.items)
+ if(delta.units.insert.length||delta.units.update.length||delta.units.remove.length)state.units=applyRecords(state.units,delta.units)
 }

@@ -2,7 +2,7 @@
 
 The owner requested continuity with an existing private system. This independent specification carries forward the approved behavior. No source, player records, provider clients, sessions, keys, account links or service dependencies cross the project boundary. The owner authorized live multiplayer in Milestone A on 2026-12-19. This contract is being implemented under the [shared worlds decision](../decisions/shared-worlds.md).
 
-The [player access implementation](../../infrastructure/login/README.md) brings sign-in and recovery forward. The development site now requires an individual account. The shared gate is retired. Browser worlds remain device-local. The directory contains authentication records only. Server world creation, membership and live rooms are now authorized additions. The existing personal and practice save formats remain local.
+The [player access implementation](../../infrastructure/login/README.md) brings sign-in and recovery forward. The development site now requires an individual account. The shared gate is retired. Browser worlds remain device-local. The directory preserves authentication records and adds serialized world creation, membership and invitation metadata in the candidate. Live gameplay belongs to a separate room namespace. The existing personal and practice save formats remain local.
 
 ## Sign-in and recovery
 

@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { Game, action, fresh, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
 import { type Floor, type Box, type Item, pos, near, spawn, landing, dist, day } from "./content"
-import { obstacles, valid } from "./nav"
+import { obstacles, valid, route } from "./nav"
 import { kit, newKit, workshop } from "./workshop"
 import { heavyKinds } from "./defense"
 import { storageKinds } from "./mechanisms"
@@ -59,7 +59,7 @@ export type Presence={
   id:string;name:string;x:number;z:number;f:Floor;angle:number;look:Player["look"];stair:Player["stair"];dead:number;cool:number;seat:string;carry:string;held:string;wear:Work["wear"];pack:string;shot?:Shot
 }
 export type RoomView={
-  state:State;players:Presence[];station:string;ack:number;events:Event[];sprinting:boolean;exhausted:boolean;
+  state:State;players:Presence[];role:RoomRole;station:string;ack:number;events:Event[];sprinting:boolean;exhausted:boolean;
   shot?:Shot
 }
 
@@ -81,7 +81,7 @@ export function createArchive(id:string,owner:string,copy?:unknown):RoomArchive 
 }
 export function readArchive(value:unknown):RoomArchive {
   const a=archiveSchema.parse(value)
-  if(a.state.id!==a.id||a.state.slot!=="normal"||!a.people[a.owner]||Object.keys(a.people).length>256)throw Error("Invalid room archive")
+  if(a.state.id!==a.id||a.state.slot!=="normal"||!a.people[a.owner])throw Error("Invalid room archive")
   for(const [id,p] of Object.entries(a.people)){
     if(p.p.id!==id||p.carry&&!a.state.items.some(i=>i.id===p.carry))throw Error("Invalid personal record")
   }
@@ -205,10 +205,17 @@ export class SharedGame {
     if(this.online.size>=4&&!this.online.has(id))throw Error("Room is full")
     if(!this.archive.people[id]){
       const seed=fresh("normal",this.archive.id,id)
-      const point=[spawn,landing[1],pos(-3,-1.2),pos(-5,-1.2),pos(-4,-2)].find(q=>valid(1,q,obstacles(this.game.s,1))&&!Object.values(this.archive.people).some(({p})=>p.f&&dist(p,q)<.85))??spawn
+      const boxes=obstacles(this.game.s,1)
+      const candidates=[spawn,pos(-3,-1.2),pos(-5,-1.2),pos(-4,-2),...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))]
+      const point=candidates.find(q=>valid(1,q,boxes)&&!Object.values(this.archive.people).some(({p})=>p.f&&dist(p,q)<.85)&&!!route(1,q,landing[1],boxes,.26))
+      if(!point)throw Error("No safe spawn position")
       Object.assign(seed.p,point)
       this.archive.people[id]=takePersonal(seed)
     }
+    const p=this.archive.people[id].p
+    this.game.clearRoomRoute(id)
+    p.path=[];p.intent=""
+    if(p.stair)p.stair.direction=0
     this.online.set(id,{name,role,input:noInput,inputAt:0,number:-1,events:[],sprinting:false,exhausted:false})
     this.syncPresence()
     this.changed=true
@@ -227,6 +234,7 @@ export class SharedGame {
       if(s.carry&&!s.p.dead)this.game.command({type:"cancel"})
     })
     this.online.delete(id)
+    this.game.clearRoomRoute(id)
     this.shots.delete(id)
     this.sleepVotes.delete(id)
     this.syncPresence()
@@ -310,6 +318,8 @@ export class SharedGame {
   }
   snapshot(){
     this.collect()
+    const ids=new Set(this.game.s.items.map(i=>i.id))
+    for(const id of Object.keys(this.archive.itemOwners))if(!ids.has(id))delete this.archive.itemOwners[id]
     const {roomCarried,roomPlayers,...state}=this.game.s
     return structuredClone({...this.archive,state})
   }
@@ -330,7 +340,8 @@ export class SharedGame {
       const state=structuredClone({...s,work,undo:null,roomPlayers:undefined,
         items:s.items.filter(i=>i.f||Math.abs(i.x)<12&&Math.abs(i.z)<16||dist(i,s.p)<=160||i.id===s.carry),
         units:s.units.filter(u=>dist(u,s.p)<=110||u.wave&&home(s.p))})
-      return {state,players,station:this.game.station,ack:this.archive.people[id].ack,events:c.events.splice(0),sprinting:c.sprinting,exhausted:c.exhausted,shot:this.shots.get(id)}
+      const shot=this.shots.get(id)
+      return {state,players,role:c.role,station:this.game.station,ack:this.archive.people[id].ack,events:c.events.splice(0),sprinting:c.sprinting,exhausted:c.exhausted,...(shot&&s.tick-shot.tick<5?{shot}:{})}
     })!
   }
 }

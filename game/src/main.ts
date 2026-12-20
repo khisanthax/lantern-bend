@@ -273,6 +273,7 @@ const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
 const g = new Game(s)
 let port = localSession(g)
 let sharedClient:RoomClient|undefined
+let sharedRole:"owner"|"builder"|"helper"="helper"
 let pendingSharedPanel=""
 const sharedEnabled=!!player&&document.querySelector<HTMLMetaElement>('meta[name="lb-shared"]')?.content==="enabled"
 const sharedKey=prefix+"lb-active-shared"
@@ -408,11 +409,12 @@ async function enterShared(id:string){
   pad.reset();keys.clear();ghost=null;view.focus=null;view.zoom=gameplaySpan;view.init=true;acc=0;running=false
   sharedStatus.hidden=false
   saving="Shared world · Auto-save"
-  let panelReceipt=0
+  let panelReceipt=0,previousCarry=""
   const client=new RoomClient(id,player,message=>{
     if(sharedClient!==client)return
     if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
     view.remotePlayers=message.players
+    sharedRole=message.role
     g.station=message.station
     g.isSprinting=message.sprinting
     g.sprintExhausted=message.exhausted
@@ -425,8 +427,13 @@ async function enterShared(id:string){
     const changed=message.ack!==panelReceipt
     if(changed&&pendingSharedPanel&&!s.paused)pendingSharedPanel=""
     panelReceipt=message.ack
+    if(s.carry&&!previousCarry&&panel==="move"){
+      rot=get(s,s.carry).rot;ghost=null;close(false);say("Tap a spot, rotate, then Place")
+    }
+    if(previousCarry&&!s.carry){ghost=null;if(s.paused&&panel!=="look")open("room")}
+    previousCarry=s.carry
     events()
-    if(changed&&panel&&!["username","account","worlds","look","room"].includes(panel)&&!aside.matches(":active"))renderPanel()
+    if(changed&&panel&&!["username","account","worlds","look"].includes(panel)&&!aside.matches(":active"))renderPanel()
   },(message,fatal)=>{
     sharedStatus.textContent=message
     sharedStatus.hidden=message==="Connected"
@@ -465,6 +472,7 @@ function itemSourceCount(key:string,n:number){return `${friendly(key)} ${s.p.bag
 let journalSelected=""
 let journalTab="Active"
 function open(name: string) {
+  if(sharedClient&&sharedRole==="helper"&&(name==="room"||name==="move"))return say("Ask the world owner for construction permission.")
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
   if (panel === "look" && name !== "look") close(false)
@@ -633,7 +641,7 @@ function renderPanel() {
   if (panel === "look")
     html =
       heading("Wardrobe") +
-      "<p>Paused</p><strong>Skin tone</strong>" +
+      (sharedClient?"<p>Your movement is paused. Friends keep playing.</p>":"<p>Paused</p>")+"<strong>Skin tone</strong>" +
       swatches("skin", skins) +
       choices("hair", "Hair") +
       swatches("dye", hairColors) +
@@ -676,8 +684,8 @@ function renderPanel() {
       "</footer>"
   if (panel === "room")
     html =
-      heading("My room") +
-      "<p>Paused</p>" +
+      heading(sharedClient?"Shared room":"My room") +
+      (sharedClient?"<p>Your movement is paused. Friends keep playing.</p>":"<p>Paused</p>") +
       ["moon", "stars", "lamp", "rug"]
         .map((id) =>
           row(
@@ -693,7 +701,7 @@ function renderPanel() {
         )
         .join("") +
       btn("move", "Move a piece", "Armchair") +
-      btn("undo", "Undo last edit", "Undo2") +
+      (sharedClient?"":btn("undo", "Undo last edit", "Undo2")) +
       btn("close", "Done", "Play", "primary")
   if (panel === "move")
     html =
@@ -841,9 +849,9 @@ function renderPanel() {
     const enough = (r: typeof active) => !missing(r)
     html =
       heading(station==="hands"?"Craft":friendly(station)+" · "+rank)+
- (site?'<section class="improve">'+btn("shiftstation","Move","Armchair")+(up?
+ (site?'<section class="improve">'+(sharedClient&&sharedRole==="helper"?"<p>Ask the owner for construction permission to move or upgrade this station.</p>":btn("shiftstation","Move","Armchair"))+(up?
  '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+(p.bag[k]||0)+'/'+n+((p.bag[k]||0)>=n?" ✓":"")+'</span>').join("")+'</div>'+
- btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft?"<button disabled":"<button")+
+ btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft||!!sharedClient&&sharedRole==="helper"?"<button disabled":"<button")+
  '<b>'+missing(up)+'</b><details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
  '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+
       '<div class="plans">' +

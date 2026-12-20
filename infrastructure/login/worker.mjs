@@ -101,7 +101,7 @@ function signInPage(google, status = 200) {
     : csp
   return reply(status, page(google, nonce), "text/html; charset=utf-8", { "Content-Security-Policy": policy })
 }
-const worldTasks=new Set(["list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","leave","grant"])
+const worldTasks=new Set(["list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","leave","grant","offer-owner","cancel-owner","accept-owner"])
 function roomsEnabled(env){return env.LB_MODE==="players"&&env.LB_SHARED_MODE==="enabled"&&!!env.ROOMS}
 function roomFor(env,id){return env.ROOMS.get(env.ROOMS.idFromName(id))}
 async function worldRoute(request,env,url){
@@ -159,10 +159,12 @@ async function worldRoute(request,env,url){
     const presence=online.ok?(await online.json()).online:[]
     return reply(200,JSON.stringify({...value,online:presence}),"application/json")
   }
-  if(["role","remove","leave","grant"].includes(task)){
+  if(["role","remove","leave","grant","accept-owner"].includes(task)){
     const value=await result.clone().json(),id=value.world||data.world
     if(id&&worldId.safeParse(id).success&&value.changed){
-      await roomFor(env,id).fetch("https://room.invalid/member-change",{method:"POST",body:JSON.stringify({id:value.changed})}).catch(()=>{})
+      for(const changed of Array.isArray(value.changed)?value.changed:[value.changed]){
+        await roomFor(env,id).fetch("https://room.invalid/member-change",{method:"POST",body:JSON.stringify({id:changed})}).catch(()=>{})
+      }
     }
   }
   return result

@@ -42,7 +42,10 @@ export class View {
     this.remotes.clear()
   }
   private drawRemotes(s:State,dt:number,t:number){
+    if(!this.remotePlayers.length){if(this.remotes.size)this.clearRemotes();return}
     const present=new Set(this.remotePlayers.map(p=>p.id))
+    const own=this.screen(this.hero.position,this.hero.position.y-this.height+2.14)
+    const labels=[{x:own.x,y:own.y}]
     for(const [id,a] of this.remotes)if(!present.has(id)){dispose(a.body);if(a.carry)dispose(a.carry);this.removeShot(a.shot);a.tag.remove();this.remotes.delete(id)}
     for(const p of this.remotePlayers){
       const seat=get(s,p.seat),key=JSON.stringify([p.look,p.wear,p.pack,p.held,!!seat,!!p.carry])
@@ -82,7 +85,12 @@ export class View {
       if(a.tag.textContent!==p.name)a.tag.textContent=p.name
       const point=this.screen(a.body.position,a.body.position.y-this.height+2.14)
       a.tag.hidden=!a.body.visible||!!p.dead||!!this.preview||this.span>50||point.x<0||point.x>innerWidth||point.y<24||point.y>innerHeight
-      if(!a.tag.hidden)a.tag.style.transform="translate3d("+Math.round(point.x)+"px,"+Math.round(point.y-5)+"px,0) translate(-50%,-100%)"
+      if(!a.tag.hidden){
+        let y=point.y-5
+        for(let n=0;n<4&&labels.some(label=>Math.abs(label.x-point.x)<100&&Math.abs(label.y-y)<20);n++)y-=22
+        labels.push({x:point.x,y})
+        a.tag.style.transform="translate3d("+Math.round(point.x)+"px,"+Math.round(y)+"px,0) translate(-50%,-100%)"
+      }
     }
   }
   yaw = initialYaw

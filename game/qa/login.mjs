@@ -23,7 +23,7 @@ const { outputFiles } = await build({
   target: "es2022",
   write: false,
 })
-const mode = process.argv.includes("webkit") ? "webkit" : "chromium"
+const mode = process.argv.includes("webkit") ? "webkit" : process.argv.includes("edge")?"edge":"chromium"
 // Generate an ephemeral loopback certificate entirely in memory. Only the
 // disposable, outbound-blocked context below accepts this test certificate.
 const bin = join(process.env.ProgramFiles || "", "Git", "usr", "bin", "openssl.exe")
@@ -78,6 +78,7 @@ const host = "127.0.0.1:" + server.address().port,
   origin = "https://" + host
 const dual = process.argv.includes("verify")
 const multiplayer = process.argv.includes("multiplayer")
+const combat = multiplayer&&process.argv.includes("combat")
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",async(req,socket,head)=>{
  socket.on("error",()=>{})
@@ -219,7 +220,7 @@ try {
     mode === "webkit"
       ? await webkit.launch()
       : await chromium.launch({
-          channel: process.platform === "win32" && !process.argv.includes("software") ? "chrome" : undefined,
+          channel: process.platform === "win32" && !process.argv.includes("software") ? mode==="edge"?"msedge":"chrome" : undefined,
           args: ["--enable-unsafe-swiftshader"],
         })
   const a = await newPlayer()
@@ -252,16 +253,63 @@ try {
   if(multiplayer){
     const clients=[a]
     const actions=new Map()
+    const frameSample=p=>p.evaluate(()=>new Promise(resolve=>{
+      const samples=[];let previous=performance.now(),until=previous+3000
+      const frame=t=>{samples.push(t-previous);previous=t;if(t<until)requestAnimationFrame(frame);else{samples.sort((a,b)=>a-b);resolve({fps:1000*samples.length/samples.reduce((a,b)=>a+b,0),p50:samples[Math.floor(samples.length*.5)],p95:samples[Math.floor(samples.length*.95)],p99:samples[Math.floor(samples.length*.99)]})}}
+      requestAnimationFrame(frame)
+    }))
+    console.log(mode,"solo frame sample",await frameSample(a))
+    const until=async(fn,description,timeout=30000)=>{
+      const end=Date.now()+timeout
+      while(Date.now()<end){if(fn())return;await new Promise(resolve=>setTimeout(resolve,100))}
+      for(let i=0;i<clients.length;i++){
+        const value=actions.get(clients[i])?.state?.p
+        if(value){
+          console.error("Fixture actor",i,JSON.stringify({x:value.x,z:value.z,f:value.f,stair:value.stair,path:value.path,intent:value.intent,paused:actions.get(clients[i]).state.paused,toast:await clients[i].locator("#toast").textContent().catch(()=>null)}))
+          await clients[i].screenshot({path:"evidence/shared-failure-"+mode+"-"+i+".png"}).catch(()=>{})
+        }
+      }
+      throw Error(description)
+    }
     const observe=p=>{p.on("websocket",ws=>{if(ws.url().includes("/world/socket/"))ws.on("framereceived",event=>{
-      try{const m=JSON.parse(event.payload);if(m.type==="snapshot"||m.type==="delta"){const previous=actions.get(p);actions.set(p,{...m,state:m.state||previous?.state,frames:(previous?.frames||0)+1,bytes:(previous?.bytes||0)+event.payload.length})}}catch{}
+      try{const m=JSON.parse(event.payload);if(m.type==="snapshot"||m.type==="delta"){
+       const previous=actions.get(p)
+       let state=m.state||previous?.state
+       if(m.patch&&state){
+        for(const [target,delta] of [[state,m.patch.fields],[state.p,m.patch.player],[state.work,m.patch.work]]){for(const k of delta.remove)delete target[k];Object.assign(target,delta.set)}
+        for(const key of ["items","units"]){const delta=m.patch[key],rows=new Map(state[key].map(row=>[row.id,row]));for(const id of delta.remove)rows.delete(id);for(const row of delta.insert)rows.set(row.id,row);for(const {id,patch} of delta.update){const row=rows.get(id);for(const k of patch.remove)delete row[k];Object.assign(row,patch.set)}state[key]=[...rows.values()]}
+       }
+       actions.set(p,{...m,state,players:m.players||previous?.players,frames:(previous?.frames||0)+1,bytes:(previous?.bytes||0)+event.payload.length})
+      }}catch{}
     })})}
     observe(a)
     await a.waitForFunction(()=>document.querySelector("#player-tag")?.textContent!=="Player")
     a.on("dialog",d=>d.accept())
+    if(combat){
+      const fixtureModule=await build({entryPoints:["game/src/sim.ts"],bundle:true,format:"esm",platform:"node",target:"node24",write:false})
+      const {fresh}=await import("data:text/javascript;base64,"+Buffer.from(fixtureModule.outputFiles[0].contents).toString("base64"))
+      const fixture=fresh("normal")
+      Object.assign(fixture,{day:3,time:(1800-75)*20})
+      Object.assign(fixture.p,{x:-8.5,z:3.5,f:0,gold:20})
+      fixture.p.bag.crossbow=1;fixture.p.bag.wood=15
+      fixture.work.quick[6]="crossbow"
+      await button(a,"menu").click()
+      const chooser=a.waitForEvent("filechooser")
+      await button(a,"import").click()
+      await (await chooser).setFiles({name:"fixture-world.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))})
+      await a.locator(".time.pane").filter({hasText:"Day 3"}).waitFor()
+    }else{
+      await button(a,"look").click()
+      await button(a,"cycle-top").click()
+      await button(a,"wear").click()
+    }
+    await button(a,"menu").click()
+    await button(a,"save").click()
+    await a.locator(".menu small").filter({hasText:"Saved"}).waitFor()
     await button(a,"menu").click()
     await button(a,"account").click()
     await click(a,"Invite Player")
-    await click(a,"New shared world")
+    await click(a,"Copy my personal world")
     const invites=[]
     for(let i=1;i<=3;i++){
       await a.getByAltText("Private invitation QR code").waitFor()
@@ -270,12 +318,32 @@ try {
       const decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height)
       assert(decoded?.data.startsWith(origin+"/invite#"))
       invites.push(decoded.data)
+      if(i===1){
+        const download=a.waitForEvent("download")
+        await click(a,"Save QR Image")
+        assert.equal((await download).suggestedFilename(),"Lantern-Bend-Invitation.png")
+        if(mode!=="webkit"){
+          await a.context().grantPermissions(["clipboard-read","clipboard-write"],{origin})
+          await click(a,"Copy Invitation Link")
+          assert.equal(await a.evaluate(()=>navigator.clipboard.readText()),decoded.data)
+        }
+      }
       const p=await newPlayer("guest-"+i);observe(p);clients.push(p)
+      if(i===1)await p.route("**/world/redeem",async route=>{
+        const response=await route.fetch()
+        assert.equal(response.status(),200)
+        await route.abort()
+      },{times:1})
       await p.goto(decoded.data)
       await p.getByRole("textbox",{name:"Choose your username"}).fill("Forest Friend "+i)
       await p.getByText("Name available",{exact:true}).waitFor()
       await p.locator('input[type=checkbox]').check()
       await click(p,"Join World")
+      if(i===1){
+        await p.getByRole("button",{name:"Retry",exact:true}).waitFor()
+        await p.reload()
+        await click(p,"Retry")
+      }
       await p.getByText("You’re in!",{exact:true}).waitFor()
       assert.equal(await p.locator("code").first().textContent().then(x=>x.split(" ").length),3)
       await click(p,"Play")
@@ -288,12 +356,106 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
+    if(combat){
+      const state=p=>actions.get(p).state
+      const visit=async(p,key)=>{await button(p,"map").click();await button(p,"nearby").click();await button(p,key).click()}
+      await button(a,"quick-6").click()
+      await Promise.all(clients.slice(1).map(p=>button(p,"stairs").click()))
+      await until(()=>clients.every(p=>state(p).p.f===0&&!state(p).p.stair),"all four descend",45000)
+      await Promise.all(clients.slice(1).map(p=>visit(p,"window")))
+      await until(()=>state(a).wave>0,"scheduled wave begins",100000)
+      const total=state(a).reserve+state(a).units.filter(u=>u.wave).length
+      assert(total>=12,"one scaled wave")
+      const initial=clients.map(p=>state(p).p.gold),house=state(a).house
+      const start=Date.now(),untilWave=start+220000
+      await until(()=>state(a).items.find(i=>i.id==="window")?.hp<60,"zombies visibly damage shared kitchen window",65000)
+      let damaged=true,kills=0
+      while(Date.now()<untilWave&&state(a).wave>0){
+        await Promise.all(clients.map(async p=>{
+          const actor=state(p).p
+          if(actor.dead)return
+          if(actor.f&&!actor.stair&&!actor.path.length){await button(p,"stairs").click({timeout:4000}).catch(()=>{});return}
+          if(!actor.f&&await button(p,"swing").isVisible())await button(p,"swing").click({timeout:4000}).catch(()=>{})
+        }))
+        if(state(a).items.find(i=>i.id==="window")?.hp<60)damaged=true
+        kills=Math.max(kills,Math.floor((clients.reduce((sum,p,i)=>sum+state(p).p.gold-initial[i],0)+state(a).house-house-(state(a).wave===0?18:0))/10))
+        await new Promise(resolve=>setTimeout(resolve,760))
+      }
+      assert.equal(state(a).wave,0,"wave complete")
+      assert(damaged,"shared window visibly damaged")
+      assert(kills>=1,"cooperative action defeated at least one actual zombie")
+      assert.equal(state(a).paid.filter(key=>key.endsWith("-3")).length,1)
+      await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-defense-"+mode+"-"+i+".png"})))
+      console.log(mode,"shared Night 3 complete",JSON.stringify({initialWaveTotal:total,kills,house:state(a).house,durationMs:Date.now()-start,paid:state(a).paid.length}))
+      for(const p of clients){
+        await until(()=>!state(p).p.dead,"safe respawn")
+        if(!state(p).p.f)await button(p,"stairs").click()
+      }
+      await until(()=>clients.every(p=>state(p).p.f===1&&!state(p).p.stair),"all return upstairs",45000)
+      await Promise.all(clients.map(p=>visit(p,"bed")))
+      await until(()=>clients.every(p=>state(p).day===4),"coordinated sleep and dawn",45000)
+      assert.deepEqual(errors,[])
+    }else{
+    assert.equal(actions.get(a).state.p.look.top,1)
+    const frames=await Promise.all(clients.map(frameSample))
+    console.log(mode,"four-player frame samples",frames)
+    const person=clients[2]
+    await button(person,"bag").click()
+    await button(person,"item-bat").click()
+    await button(person,"close").click()
+    await until(()=>actions.get(person).state.p.xp.quest_bag||actions.get(person).state.p.xp.done_bag||actions.get(person).state.p.xp.survivor>0,"shared journal inspection")
+    await button(person,"look").click()
+    await button(person,"cycle-top").click()
+    await button(person,"wear").click()
+    await until(()=>actions.get(clients[1]).players.find(p=>p.name==="Forest Friend 2")?.look.top===1,"remote wardrobe appearance")
+    const stick=await person.locator("#stick").boundingBox()
+    const previous=actions.get(person).state.p
+    const prior={x:previous.x,z:previous.z}
+    await person.mouse.move(stick.x+stick.width/2,stick.y+stick.height/2)
+    await person.mouse.down()
+    await person.mouse.move(stick.x+stick.width*.8,stick.y+stick.height*.5)
+    await new Promise(resolve=>setTimeout(resolve,700))
+    await person.mouse.up()
+    await until(()=>Math.hypot(actions.get(person).state.p.x-prior.x,actions.get(person).state.p.z-prior.z)>.05,"virtual joystick movement")
     const before=actions.get(clients[1]).players.find(p=>p.name==="Forest Friend 2")
     await clients[2].keyboard.down("KeyD")
     await new Promise(resolve=>setTimeout(resolve,1400))
     await clients[2].keyboard.up("KeyD")
     const after=actions.get(clients[1]).players.find(p=>p.name==="Forest Friend 2")
     assert(Math.hypot(before.x-after.x,before.z-after.z)>.1,"remote position must change through actual keyboard input")
+    await button(clients[2],"stairs").click()
+    await until(()=>actions.get(clients[2]).state.p.f===0&&!actions.get(clients[2]).state.p.stair,"continuous shared stair descent")
+    await until(()=>actions.get(a).players.find(p=>p.name==="Forest Friend 2")?.f===0,"remote stairs floor change")
+    const visit=async(p,key)=>{await button(p,"map").click();await button(p,"nearby").click();await button(p,key).click()}
+    await visit(person,"fiber")
+    await until(()=>actions.get(person).state.p.bag.fiber>=2,"shared harvesting through normal gathering interface")
+    await until(()=>actions.get(a).state.items.find(i=>i.id==="fiber")?.gone>=0,"resource depletion is visible in other clients")
+    await button(person,"craftMenu").click()
+    await button(person,"plan-thread").click()
+    await button(person,"make-thread").click()
+    await until(()=>actions.get(person).state.p.bag.thread>0,"shared crafting consumes resources and yields thread")
+    await visit(person,"cupboard")
+    await button(person,"store-thread").waitFor({timeout:30000})
+    await button(person,"store-thread").click()
+    await until(()=>actions.get(person).state.storage.thread>0,"shared cupboard receives crafted item")
+    await button(person,"close").click()
+    await button(clients[3],"stairs").click()
+    await until(()=>actions.get(clients[3]).state.p.f===0&&!actions.get(clients[3]).state.p.stair,"second player downstairs")
+    await visit(clients[3],"cupboard")
+    await button(clients[3],"take-thread").waitFor({timeout:30000})
+    await button(clients[3],"take-thread").click()
+    await until(()=>actions.get(clients[3]).state.p.bag.thread>0,"other player retrieves same crafted item")
+    await button(clients[3],"close").click()
+    await button(clients[2],"stairs").click()
+    await until(()=>actions.get(clients[2]).state.p.f===1&&!actions.get(clients[2]).state.p.stair,"continuous shared stair ascent")
+    await button(a,"menu").click();await button(a,"return").click()
+    await a.getByText("Shared World · 4/4",{exact:true}).waitFor({state:"hidden"})
+    await button(a,"look").click()
+    assert.match(await button(a,"cycle-top").getAttribute("aria-label"),/star/i)
+    await button(a,"close").click()
+    await until(()=>actions.get(clients[1]).players.length===2,"owner may leave while friends remain")
+    await button(a,"menu").click();await button(a,"worlds").click();await click(a,"Enter shared world")
+    await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     const guest=clients[1],id=actions.get(guest).state.p.id
     await guest.reload()
     await signed(guest)
@@ -312,10 +474,32 @@ try {
     assert.equal(actions.get(guest).state.id,sharedId)
     assert.equal(actions.get(guest).state.p.id,id)
     console.log(mode,"compatible rollback disabled room entry, preserved invited identity; re-upgrade recovered room and player")
+    await a.reload();await signed(a)
+    await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+    await button(guest,"menu").click();await button(guest,"account").click();await button(guest,"username").click()
+    await guest.getByRole("textbox",{name:"Choose username"}).fill("Forest Scout 1")
+    await guest.getByText("Available",{exact:true}).waitFor()
+    await guest.getByRole("button",{name:"Save username"}).click()
+    await guest.getByText("Saved",{exact:true}).waitFor()
+    await button(guest,"close").click()
+    await until(()=>actions.get(a).players.some(p=>p.name==="Forest Scout 1"),"custom username synchronized across sockets")
+    await button(a,"menu").click();await button(a,"account").click()
+    const member=a.locator(".shared-member").filter({hasText:"Forest Friend 3"})
+    await member.getByRole("button",{name:"Allow construction"}).click()
+    await member.getByRole("button",{name:"Restrict construction"}).waitFor()
+    await member.getByRole("button",{name:"Remove",exact:true}).click()
+    await until(()=>!actions.get(guest).players.some(p=>p.name==="Forest Friend 3"),"revoked member removed from live world")
+    const removed=clients[3]
+    await removed.waitForFunction(()=>document.querySelector("#shared-status")?.hidden===true)
+    const remaining=await removed.evaluate(()=>fetch("/world/list",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json()))
+    assert.equal(remaining.world,null)
+    assert.match(await removed.locator('meta[name="lb-player"]').getAttribute("content"),/^[A-Z2-9]{26}$/)
+    console.log(mode,"live alias change, independent construction grant and member removal passed")
     console.log(mode,"four active authenticated players; three private QR invitations decoded and enrolled; remote keyboard movement and reconnect passed")
     console.log("Received frames and bytes",clients.map(p=>{const {frames,bytes}=actions.get(p);return {frames,bytes}}))
     assert.deepEqual(errors,[])
     process.exitCode=0
+    }
   }else{
   await button(a,"map").click()
   await a.locator(".district-map").waitFor()

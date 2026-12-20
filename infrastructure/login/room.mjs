@@ -14,7 +14,7 @@ async function authority(env,attachment){
 export class SharedRoom {
  constructor(ctx,env){
   this.ctx=ctx;this.env=env;this.store=new RoomStore(ctx.storage)
-  this.tail=Promise.resolve();this.sockets=new Map();this.views=new Map()
+  this.tail=Promise.resolve();this.sockets=new Map();this.views=new Map();this.rates=new Map()
   this.timer=null;this.busy=false;this.last=0;this.lastSave=0;this.failed=false
  }
  queue(work){
@@ -80,7 +80,7 @@ export class SharedRoom {
     server.serializeAttachment(info)
     this.game.connect(a.id,a.name,a.role)
     this.sockets.set(a.id,{ws:server,info,lastCheck:Date.now(),window:0,hits:0})
-    await this.persist()
+    try{await this.persist()}catch{this.fail();return reply(503)}
     this.sendSnapshot(a.id)
     if(this.sockets.size===1)this.start()
     return new Response(null,{status:101,webSocket:client})
@@ -95,15 +95,16 @@ export class SharedRoom {
  sendSnapshot(id){
   const view=compactView(this.game.view(id))
   this.views.set(id,view)
-  this.send(id,{type:"snapshot",revision:this.game.archive.revision,...view})
+  this.send(id,{wire:1,type:"snapshot",revision:this.game.archive.revision,...view})
  }
  broadcast(){
   for(const id of this.sockets.keys()){
    const previous=this.views.get(id)
    if(!previous){this.sendSnapshot(id);continue}
    const next=compactView(this.game.view(id))
-   const {state,...rest}=next
-   this.send(id,{type:"delta",revision:this.game.archive.revision,patch:diffView(previous,next),...rest})
+   const {state,players,...rest}=next
+   const presence=JSON.stringify(previous.players)===JSON.stringify(players)?{}:{players}
+   this.send(id,{wire:1,type:"delta",revision:this.game.archive.revision,patch:diffView(previous,next),...rest,...presence})
    this.views.set(id,next)
   }
  }
@@ -113,6 +114,27 @@ export class SharedRoom {
   await this.store.commit(archive,expected,receipt)
   this.game.markSaved(archive.revision)
   this.lastSave=Date.now()
+ }
+ async checkBatch(ids){
+  if(!ids.length)return
+  const entries=ids.map(id=>{const {info}=this.sockets.get(id);return {player:id,verifier:info.verifier}})
+  const result=await directory(this.env).fetch("https://directory.invalid/",{method:"POST",body:JSON.stringify({task:"world-lease-batch",data:{world:this.game.archive.id,entries}})})
+  if(!result.ok)throw Error("Room authorization unavailable")
+  const {body}=await result.json()
+  if(!Array.isArray(body?.leases)||body.leases.length!==entries.length)throw Error("Room authorization response")
+  let revoked=false
+  for(let n=0;n<ids.length;n++){
+   const id=ids[n],connection=this.sockets.get(id),a=body.leases[n]
+   if(a&&a.id===id&&a.world===this.game.archive.id&&roomRole.safeParse(a.role).success){
+    this.game.updateMember(id,a.name,a.role);connection.lastCheck=Date.now()
+   }else{
+    this.sockets.delete(id);this.views.delete(id);this.game.disconnect(id)
+    connection.ws.close(4003,"World access changed")
+    revoked=true
+   }
+  }
+  if(revoked)await this.persist()
+  if(!this.sockets.size)this.stop()
  }
  async check(id){
   const c=this.sockets.get(id)
@@ -138,7 +160,7 @@ export class SharedRoom {
    this.queue(async()=>{
     if(!this.sockets.size){this.stop();return}
     const now=Date.now()
-    for(const id of [...this.sockets.keys()])if(now-this.sockets.get(id).lastCheck>5000)await this.check(id)
+    await this.checkBatch([...this.sockets.keys()].filter(id=>now-this.sockets.get(id).lastCheck>5000))
     if(!this.sockets.size)return
     const elapsed=Math.max(0,now-this.last)
     const steps=Math.min(5,Math.floor(elapsed/50))
@@ -178,6 +200,10 @@ export class SharedRoom {
     if(now-c.lastCheck>5000&&!await this.check(id))return
     this.game.receive(id,msg,now)
    }else{
+    const rate=this.rates.get(id)||{tokens:8,at:now}
+    const tokens=Math.min(8,rate.tokens+(now-rate.at)*.002)
+    this.rates.set(id,{tokens:Math.max(0,tokens-1),at:now})
+    if(tokens<1)return ws.close(1008,"Action limit")
     if(!await this.check(id))return
     const previous=this.game.archive.people[id].ack
     const receipt=this.game.receive(id,msg,now)

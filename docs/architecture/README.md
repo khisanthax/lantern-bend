@@ -1,6 +1,6 @@
 # Architecture for the family preview
 
-The [local preview](../../game/README.md) implements a single-player version of these boundaries. The approved Milestone A shared-world service must enforce authority and durable revisions across clients.
+The [local preview](../../game/README.md) implements single-player boundaries. The [Milestone A shared-room candidate](shared-room-runtime.md) adds authoritative gameplay and durable revisions across authenticated clients, with independent verification and deployment still pending.
 
 | Component | Owns | Boundary |
 | --- | --- | --- |

@@ -76,7 +76,13 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
       if (partner) g.course = partner.course
     }
   const ids = new Set<string>()
-  const budget = s.wave || s.day % 3 === 0 ? 24 : 30
+  const localBudget = s.wave || s.day % 3 === 0 ? 24 : 30
+  const centers=players.filter(p=>!p.f&&!p.dead).reduce<Point[]>((areas,p)=>{
+    if(!areas.some(area=>dist(area,p)<75))areas.push(p)
+    return areas
+  },[])
+  const cluster=(q:Point)=>centers.reduce((best,center,i)=>best<0||dist(center,q)<dist(centers[best],q)?i:best,-1)
+  const budget=localBudget*Math.max(1,centers.length)
   s.units = s.units.filter((u) => {
     if (!u.id.startsWith("mob_")) return true
     if (players.some(p=>dist(u,p)<75) || visible(u) || u.investigate > s.tick) {
@@ -87,6 +93,8 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
     if (groups[+i]) groups[+i].injuries[j] = u.hp
     return false
   })
+  const active=centers.map(()=>0)
+  if(centers.length>1)for(const u of s.units){const index=cluster(u);if(index>=0)active[index]++}
   for (const [i, g] of groups.entries()) {
     site(g, boxes)
     const player=players.filter(p=>!p.f&&!p.dead).sort((a,b)=>dist(g,a)-dist(g,b))[0]
@@ -96,8 +104,9 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
     if (yard(next) || !valid(0, next, boxes)) g.course += 1.74
     else Object.assign(g, next)
     if ((Math.floor(s.tick / T) + i) % 24 === 0) g.course += g.size >= 16 ? 0.18 : 1.43
-    if (distance > 53 || !player || s.units.length >= budget) continue
-    for (let j = 0; j < g.size && s.units.length < budget; j++) {
+    const region=cluster(g)
+    if (distance > 53 || !player || s.units.length >= budget || centers.length>1&&active[region]>=localBudget) continue
+    for (let j = 0; j < g.size && s.units.length < budget && (centers.length<=1||active[region]<localBudget); j++) {
       const id = "mob_" + i + "_" + j
       if (ids.has(id) || g.rest[j] > s.tick) continue
       const angle = j * 2.4,
@@ -145,6 +154,7 @@ export function stream(s: State, boxes: Box[], visible: (point: Point) => boolea
         investigate: 0,
         noise: q,
       })
+      if(centers.length>1)active[region]++
       delete g.rest[j]
     }
   }

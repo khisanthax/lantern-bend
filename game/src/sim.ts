@@ -383,6 +383,9 @@ export class Game {
   sprintExhausted=false
  station=""
   room?: RoomHooks
+  private plannedBoxes=new Map<string,Set<string>>()
+  clearRoomRoute(id:string){this.plannedBoxes.delete(id)}
+  private boxKey(b:ReturnType<typeof bounds>){return [b.x,b.z,b.w,b.d].join(":")}
   constructor(public s: State) {strengthen(s)}
   participants(): Player[] {return this.room?.players() ?? [this.s.p]}
   withPlayer<T>(id: string, visit: () => T): T | undefined {
@@ -400,6 +403,7 @@ export class Game {
     return (this.s.seed = (Math.imul(this.s.seed, 1664525) + 1013904223) >>> 0) / 4294967296
   }
   remember() {
+    if(this.room)return
     const s = this.s
     const held=get(s,s.carry)
     s.undo = { items: structuredClone(s.items), look: { ...s.p.look },...(held&&!held.on&&held.gone<0&&held.id.startsWith("made_")?{pending:held.id}:{}) }
@@ -443,6 +447,7 @@ export class Game {
     }
     p.path = path
     p.intent = id
+    if(this.room)this.plannedBoxes.set(p.id,new Set(boxes.map(b=>this.boxKey(b))))
     if (!path.length && id) this.arrive()
   }
   private openStairs() {
@@ -946,7 +951,7 @@ export class Game {
     const s = this.s
     if(!s.reserve||kit(s).nextBurst>s.tick)return
     let count=0
-    while (s.reserve && s.units.filter((u) => u.wave).length < 6&&s.units.length<36&&count++<6) {
+    while (s.reserve && s.units.filter((u) => u.wave).length < 6&&(this.room?s.units.filter(u=>u.wave||dist(u,pos(0,0))<75).length:s.units.length)<36&&count++<6) {
       kit(s).nextBurst=s.tick+3*T
       const n = s.units.filter((u) => u.wave && u.lane === "window").length,
         lane = n < 3 ? "window" : "back"
@@ -1039,13 +1044,22 @@ export class Game {
     s.units.splice(s.units.indexOf(u), 1)
     const credit = u.credit.length ? 7 : 0
     s.house += 10 - credit
+    const receipts=new Map<string,number>()
     for (let j = 0; j < credit; j++) {
       const receiver=u.credit[s.cursor++ % u.credit.length]
       this.withPlayer(receiver,()=>this.s.p.gold++)
+      receipts.set(receiver,(receipts.get(receiver)||0)+1)
     }
-    if(this.room){for(const id of u.credit)this.withPlayer(id,()=>{this.s.p.xp.combat=(this.s.p.xp.combat||0)+1})}
-    else s.p.xp.combat = (s.p.xp.combat || 0) + 1
-    this.note(credit ? "+7 My Gold · +3 House Gold" : "+10 House Gold")
+    if(this.room){
+      for(const id of u.credit)this.withPlayer(id,()=>{
+        this.s.p.xp.combat=(this.s.p.xp.combat||0)+1
+        this.note("+"+(receipts.get(id)||0)+" My Gold · +"+(10-credit)+" House Gold")
+      })
+      if(!credit)this.note("+10 House Gold")
+    }else{
+      s.p.xp.combat = (s.p.xp.combat || 0) + 1
+      this.note(credit ? "+7 My Gold · +3 House Gold" : "+10 House Gold")
+    }
     this.changed = true
   }
   finish() {
@@ -1098,7 +1112,7 @@ export class Game {
     if (p.dead) {
       if (!--p.dead) {
         const boxes=obstacles(s,1)
-        const safe=[spawn,landing[1],...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))].find(q=>valid(1,q,boxes))
+        const safe=[spawn,landing[1],...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))].find(q=>valid(1,q,boxes)&&(!this.room||!this.participants().some(other=>other.id!==p.id&&!other.dead&&other.f===1&&dist(other,q)<.85)))
         if(!safe){p.dead=T;this.note("Waiting for a safe place");return false}
         Object.assign(p,safe,{f:1,hp:100,shield:200})
         this.note("Home safe · Protected for 10 s")
@@ -1125,6 +1139,7 @@ export class Game {
         this.stand()
         p.path = []
         p.intent = ""
+        if(this.room)this.clearRoomRoute(p.id)
         p.angle = Math.atan2(input.x, input.z)
         const boxes = obstacles(s, p.f)
         const gate = landing[p.f]
@@ -1149,15 +1164,18 @@ export class Game {
       } else if (p.path.length) {
         const a = p.path[0]
         if(this.room){
+          const planned=this.plannedBoxes.get(p.id)
           const fraction=Math.min(1,speed/Math.max(.0001,dist(p,a)))
           const next=pos(p.x+(a.x-p.x)*fraction,p.z+(a.z-p.z)*fraction)
-          if(!valid(p.f,next,obstacles(s,p.f))){
-            p.path=[];p.intent="";this.note("Path changed · Choose another route");return
+          // Preserve the existing route's corner tolerances. A newly placed
+          // obstruction was not part of that route and must stop travel.
+          if(planned&&obstacles(s,p.f).some(box=>!planned.has(this.boxKey(box))&&near(next,box))){
+            p.path=[];p.intent="";this.plannedBoxes.delete(p.id);this.note("Path changed · Choose another route");return
           }
         }
         p.angle = Math.atan2(a.x - p.x, a.z - p.z)
         follow(p, p.path, speed)
-        if (!p.path.length && p.intent) this.arrive()
+        if (!p.path.length){if(this.room)this.clearRoomRoute(p.id);if(p.intent)this.arrive()}
       } else if (p.intent && !p.cool) this.arrive()
     }
     if(!p.dead&&!p.stair&&s.tick%T===0){
@@ -1311,6 +1329,8 @@ export class Game {
             }
           }else forget(s)
           p.dead = 100
+          s.paused=false
+          s.undo=null
           if(s.wave)s.p.xp.quest_wave_death=1
           p.path = []
           p.intent = ""

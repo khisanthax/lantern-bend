@@ -9,6 +9,7 @@ export const worldSchema = [
  "CREATE INDEX IF NOT EXISTS lb_invites_world ON lb_invites(world)",
  "CREATE TABLE IF NOT EXISTS lb_guests(person TEXT PRIMARY KEY,inviter TEXT NOT NULL,created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS lb_world_grants(person TEXT PRIMARY KEY,manager TEXT NOT NULL,host INTEGER NOT NULL,other_join INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS lb_world_transfer(world TEXT PRIMARY KEY,sender TEXT NOT NULL,recipient TEXT NOT NULL,expires INTEGER NOT NULL)",
 ]
 const idPattern=/^[A-Z2-9]{26}$/
 const tokenPattern=/^[A-Z2-9]{52}$/
@@ -60,11 +61,15 @@ export async function worldAction(ctx){
   const p=signed(),result=authority(p,a.world)
   return out({...result,verifier:sid})
  }
- if(task==="world-lease"){
-  // Internal method, never exposed as a public access task. The room retains
-  // only the lookup verifier, not a session cookie or the permanent credentials.
-  const p=one("SELECT p.*,s.handle FROM sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.person=? AND s.expires>?",a.verifier,a.player,now())
-  return out(authority(p,a.world))
+ if(task==="world-lease"||task==="world-lease-batch"){
+  // Internal methods, never exposed as public access tasks.
+  const lease=(entry)=>{
+   const p=one("SELECT p.*,s.handle FROM sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.person=? AND s.expires>?",entry.verifier,entry.player,now())
+   return authority(p,a.world)
+  }
+  if(task==="world-lease")return out(lease(a))
+  requireTrue(Array.isArray(a.entries)&&a.entries.length<=4&&idPattern.test(a.world),400)
+  return out({leases:a.entries.map(entry=>{try{return lease(entry)}catch{return null}})})
  }
  if(task==="world-list"){
   const p=signed(),m=membership(p.id),w=m&&world(m.world)
@@ -111,7 +116,8 @@ export async function worldAction(ctx){
   const p=signed(),auth=authority(p,a.world)
   const rows=sql("SELECT m.person AS id,m.role,p.alias AS name,p.paused FROM lb_members m JOIN people p ON p.id=m.person WHERE m.world=? ORDER BY m.joined,m.person",auth.world)
   const invites=auth.role==="owner"?sql("SELECT id,expires,status,redeemed FROM lb_invites WHERE world=? AND issued>? ORDER BY issued DESC LIMIT 32",auth.world,now()-7*86400).map(i=>({ ...i,status:i.status==="waiting"&&i.expires<=now()?"expired":i.status })): []
-  return out({members:rows,invites,owner:auth.role==="owner"})
+  const transfer=one("SELECT sender,recipient,expires FROM lb_world_transfer WHERE world=? AND expires>?",auth.world,now())
+  return out({members:rows.map(member=>({...member,canOwn:!!canHost(person(member.id))})),invites,owner:auth.role==="owner",transfer:transfer&&(auth.role==="owner"||transfer.recipient===p.id)?transfer:null})
  }
  if(task==="world-invite"){
   const p=signed(),w=ownerOf(p,a.world)
@@ -132,6 +138,31 @@ export async function worldAction(ctx){
   const p=signed();ownerOf(p,a.world)
   requireTrue(one("UPDATE lb_invites SET status='revoked' WHERE id=? AND world=? AND status='waiting' AND expires>? RETURNING id",a.id,a.world,now()),409)
   return out()
+ }
+ if(task==="world-offer-owner"||task==="world-cancel-owner"||task==="world-accept-owner"){
+  signed()
+  return atomic(()=>{
+   const self=signed(),w=world(a.world)
+   requireTrue(a.confirm===true&&w?.ready===1,400)
+   if(task==="world-offer-owner"){
+    ownerOf(self,w.id)
+    requireTrue(idPattern.test(a.id)&&a.id!==self.id&&membership(a.id)?.world===w.id&&canHost(person(a.id)),403)
+    sql("INSERT OR REPLACE INTO lb_world_transfer VALUES(?,?,?,?)",w.id,self.id,a.id,now()+86400)
+    return out()
+   }
+   if(task==="world-cancel-owner"){
+    ownerOf(self,w.id);sql("DELETE FROM lb_world_transfer WHERE world=?",w.id);return out()
+   }
+   const offer=one("SELECT * FROM lb_world_transfer WHERE world=?",w.id)
+   requireTrue(offer?.recipient===self.id&&offer.sender===w.owner&&offer.expires>now()&&membership(self.id)?.world===w.id&&canHost(self)&&canHost(person(w.owner)),403)
+   requireTrue(!one("SELECT 1 FROM lb_worlds WHERE owner=?",self.id),409)
+   sql("UPDATE lb_worlds SET owner=? WHERE id=?",self.id,w.id)
+   sql("UPDATE lb_members SET role='builder' WHERE person=? AND world=?",w.owner,w.id)
+   sql("UPDATE lb_members SET role='owner' WHERE person=? AND world=?",self.id,w.id)
+   sql("UPDATE lb_invites SET status='revoked' WHERE world=? AND status='waiting'",w.id)
+   sql("DELETE FROM lb_world_transfer WHERE world=?",w.id)
+   return out({changed:[self.id,w.owner],world:w.id})
+  })
  }
  if(task==="world-role"||task==="world-remove"){
   const p=signed();ownerOf(p,a.world)
@@ -158,7 +189,8 @@ export async function worldAction(ctx){
   requireTrue(tokenPattern.test(a.token),400)
   const digest=await hash("invite",a.token)
   const row=one("SELECT * FROM lb_invites WHERE digest=?",digest)
-  const w=safeInvite(row)
+  const w=row?.status==="waiting"?safeInvite(row):row&&world(row.world)
+  requireTrue(row&&w?.ready===1,404)
   const p=current()
   if(task==="world-preview"||task==="world-name-check"){
    requireTrue(row.status==="waiting"&&row.expires>now(),410)
@@ -186,9 +218,9 @@ export async function worldAction(ctx){
     const prior=one("SELECT * FROM lb_invites WHERE id=?",row.id),existing=current()
     requireTrue(prior.status==="joined"&&prior.claim===claim&&prior.sealed===row.sealed&&prior.redeemed===saved.id&&prior.expires>now(),410)
     requireTrue(!existing||existing.id===saved.id,409)
-    requireTrue(active(person(saved.id))&&membership(saved.id)?.world===w.id,403)
+    requireTrue(active(person(saved.id)),403)
     const result=addSession(person(saved.id),"words",proof,[cookie("browser",saved.browser,365*86400)])
-    return out({...result.body,world:w.id,words:saved.words,pass:saved.pass},result.set)
+    return out({...result.body,world:membership(saved.id)?.world===w.id?w.id:null,words:saved.words,pass:saved.pass},result.set)
    })
   }
   requireTrue(row.status==="waiting"&&row.expires>now(),410)
