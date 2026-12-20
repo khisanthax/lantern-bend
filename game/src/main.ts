@@ -48,6 +48,7 @@ import {
   Sun,
   Moon,
   Menu,
+  Grid2X2,
   Map as MapIcon,
   Plus,
   Minus,
@@ -68,7 +69,7 @@ import {
   UsersRound,
 } from "lucide"
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
-import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
+import { day, ticksUntilDawn, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
 import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
 import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError, exportDeviceWorldCopy, importDeviceWorldCopy } from "./store"
@@ -113,6 +114,7 @@ const icons = {
   Sun,
   Moon,
   Menu,
+  Grid2X2,
   Map: MapIcon,
   Plus,
   Minus,
@@ -148,6 +150,7 @@ readout.hidden = true
 document.body.append(readout)
 import "./minimal.css"
 import "./workshop.css"
+import { radialControls } from "./radial-controls"
 import { picture } from "./pictures"
 const actionWords: Record<string, string> = {
   wear: "Wear",
@@ -256,11 +259,12 @@ const say = (msg: string) => {
   )
     return
   toast.classList.toggle("reason", msg.includes("\n") || msg.startsWith("GO INSIDE"))
+  const carryingNotice=document.body.classList.contains("mobile-radial")&&msg.startsWith("Walking with ")
   toast.setAttribute("aria-label", msg)
-  toast.textContent = brief(msg)
+  toast.textContent = carryingNotice?"Carrying":brief(msg)
   toast.hidden = false
   clearTimeout(timeout)
-  timeout = window.setTimeout(() => (toast.hidden = true), 3200)
+  timeout = window.setTimeout(() => (toast.hidden = true), carryingNotice?1100:3200)
 }
 let timeout = 0,
   panel = "",
@@ -804,6 +808,8 @@ function renderPanel() {
       setting("tips", "Hints", toggle(tips), "Star") +
       setting("fps", "Performance", toggle(!readout.hidden)) +
       setting("reduced", "Motion", view.reduced ? "Reduced" : "Full") +
+      setting("touchHUD", "Touch HUD", radial.mode) +
+      setting("touchOpacity", "Touch opacity", radial.opacity) +
       (player&&!standalone?btn("install","Add to Home Screen","ArrowUpFromLine","","Add to Home Screen"):"")+
       (player ? btn("account", "Account", "House") : "") +
       (sharedClient?"<p>Shared progress saves automatically.</p>"+btn("transfer","Copy Saves","Package","","Copy Saves"):'<div class="actions">' +
@@ -961,6 +967,7 @@ function renderPanel() {
       ico("Droplet") +
       Math.ceil(p.water) +
       "</div>" +
+      '<div class="radial-money">'+ico("Coins")+" My Gold "+p.gold+" "+ico("House")+" House Gold "+s.house+"</div>" +
       '<div class="tiles">' +
       items
         .map(
@@ -1472,6 +1479,14 @@ function doAction(key: string) {
       localStorage[streamPrefix + "lbReduced"] = +view.reduced
       renderPanel()
       break
+    case "touchHUD":
+      radial.cycleMode()
+      renderPanel()
+      break
+    case "touchOpacity":
+      radial.cycleOpacity()
+      renderPanel()
+      break
     case "swap":
       view.swap(s)
       localStorage[streamPrefix + "lbStyle"] = view.style
@@ -1682,6 +1697,9 @@ deck.innerHTML =
   '<div id="stick" aria-label="Movement joystick"><i></i></div><div id="tools"></div>' +
   '<div id="combat-controls">'+btn("jump","Jump","ArrowUpFromLine","jump-action")+btn("swing", "Attack", "Swords", "attack")+'</div>'
 document.body.append(deck)
+const radial=radialControls(streamPrefix+prefix,doAction,{
+  main:ico("Grid2X2"),equipment:ico("Swords"),context:ico("ChevronRight"),furniture:ico("Armchair"),close:ico("X"),
+})
 const journalTracker=document.createElement("section")
 journalTracker.id="quest-tracker"
 journalTracker.setAttribute("aria-label","Quest tracker")
@@ -1975,7 +1993,7 @@ function update() {
     ? "Paused"
     : s.wave
       ? "Wave · " + (s.units.filter((u) => u.wave).length + s.reserve) + " · " + clock(s.wave)
-      : (night ? "Night · Dawn " : "Dusk ") + clock((night ? cycle : day) - s.time) + " · Wave " + next
+      : (night ? "Night · Dawn " : "Dusk ") + clock(night ? ticksUntilDawn(s.time) : day - s.time) + " · Wave " + next
   const task =
     !tips || slot !== "practice" || s.carry || s.wave || s.paused || p.seat
       ? ""
@@ -2059,6 +2077,7 @@ function update() {
           : streaming && dist(p, pos(0, 0)) > 95
             ? (stops.find((d) => dist(p, d) < 18)?.name ?? "Town")
             : "Bluebell Lane") +
+    (sharedClient||slot==="practice"?'<span class="radial-world-mode"> · '+(sharedClient?"Shared":"Practice")+"</span>":"")+
     "</div><small>" +
     status +
     "</small></div>" +
@@ -2127,6 +2146,54 @@ function update() {
       hudTemplates[i] = content
     })
     html = h
+  }
+  if(document.body.classList.contains("mobile-radial")){
+    // Derive touch actions from the same contextual decisions as the desktop
+    // HUD. The wheel dispatches those existing gameplay actions by ID.
+    const hintButtons=Array.from(hud.querySelectorAll<HTMLButtonElement>(".hint button"))
+    const travelButtons=Array.from(hud.querySelectorAll<HTMLButtonElement>(".travel button"))
+    const choice=s.carry?hintButtons.find(b=>b.dataset.do==="confirm"):hintButtons.find(b=>!b.disabled)||travelButtons[0]
+    const contextual=new Map<string,string>()
+    for(const b of [...hintButtons,...travelButtons,...hud.querySelectorAll<HTMLButtonElement>(".slot [data-do=dusk]")]){
+      if(b===choice)continue
+      contextual.set(b.dataset.do!,b.outerHTML)
+    }
+    if(!s.carry){
+      if(smash)contextual.set("smash",btn("smash","Strike glass","Hammer"))
+      if(!p.f&&!s.craft)contextual.set("nearby",btn("nearby","Nearby gathering and places","TreePine"))
+      if(near&&(ordinaryFurniture(near.kind)||stations.has(near.kind)))contextual.set("move",btn("move","Manage furniture","Armchair"))
+      contextual.set("run",btn("run",running?"Walk":"Run","Footprints"))
+    }
+    const camera=[
+      btn("homeView","Recenter camera","RotateCw","", "Center"),
+      btn("plus","Zoom in","Plus","", "Closer"),
+      btn("minus","Zoom out","Minus","", "Wider"),
+      btn("swap","Switch art style","Palette","", "Art"),
+      btn("floor","View whole floor","House","", "Floor"),
+      btn("block","View the block","Map","", "District"),
+    ].join("")
+    const mainWheel=s.carry
+      ? [btn("rotate","Rotate furniture","RotateCw"),btn("confirm","Place furniture","Armchair","primary","Place"),
+          ...(contextual.has("barricade")?[contextual.get("barricade")!]:[]),
+          btn("cancel","Cancel placement","X","", "Cancel"),btn("radial-camera","Camera","Map"),
+          ...travelButtons.filter(b=>b.dataset.do!=="barricade").map(b=>b.outerHTML)].join("")
+      : [btn("bag","Bag","Backpack"),btn("craftMenu","Craft","Hammer"),btn("room","Build and furnish room","Armchair","", "Room"),
+          btn("look","Dress","Shirt"),btn("journal","Journal","Star"),btn("radial-camera","Camera","Map")].join("")
+    const equipmentMarkup=Array.from($("#tools").querySelectorAll<HTMLButtonElement>("button:not([data-do=smash])")).map(b=>b.outerHTML).join("")
+    const qty=bag[equipped]||0
+    radial.update({
+      hidden:!!panel||recovery||startPending||worldLoading||accountPaused||graphicsPaused,
+      carrying:!!s.carry,
+      main:mainWheel,
+      equipment:equipmentMarkup,
+      equipped:picture(equipped,ico(supplyIcon(equipped)))+"<b>"+(/sling|bow/.test(equipped)?"∞":qty)+"</b>",
+      equippedTitle:"Equipment · "+friendly(equipped),
+      protectedPoints:[view.screen(p,.84),...(s.carry&&ghost?[view.screen(ghost,.5)]:[])],
+      context:s.carry?"":Array.from(contextual.values()).join(""),
+      camera,
+      primary:choice?.outerHTML||"",
+      progress:hud.querySelector(".hint .making")?.outerHTML||"",
+    })
   }
   // A save can finish between pointerdown and click. Keep Menu and Map mounted.
   const statusNode = hud.querySelector("#save-status")

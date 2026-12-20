@@ -3,7 +3,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import { Game, freshLegacy as fresh, get, boost, deployed, validate, apply, type Action, type State } from "../src/sim"
-import { T, day, cycle, landing, pos, dist, firstLook } from "../src/content"
+import { T, day, cycle, nightTicks, nightClockRate, ticksUntilDawn, landing, pos, dist, firstLook } from "../src/content"
 import { route, obstacles, valid } from "../src/nav"
 import { model, avatar, type Style } from "../src/art"
 const ticks = (g: Game, n: number) => {
@@ -77,10 +77,10 @@ test("day schedule with and without sleep, early wave and reserve timeout", () =
       if (i < 2) {
         assert.equal(s.wave, 0)
         if (sleep) g.command({ type: "sleep" })
-        else ticks(g, cycle - day)
+        else ticks(g, nightTicks)
       }
     }
-    assert.equal(s.tick, (sleep ? 90 : 130) * 60 * T)
+    assert.equal(s.tick, (sleep ? 90 : 110) * 60 * T)
     assert.equal(s.units.length, 6)
     const t = s.tick
     assert.equal(s.reserve,6)
@@ -97,10 +97,10 @@ test("day schedule with and without sleep, early wave and reserve timeout", () =
     assert.equal(s.house, 138)
     for (let j = 0; j < 3; j++) {
       if (sleep) g.command({ type: "sleep" })
-      else ticks(g, cycle - s.time)
+      else ticks(g, ticksUntilDawn(s.time))
       ticks(g, day)
     }
-    assert.equal(s.tick - t, (sleep ? 92 : 150) * 60 * T)
+    assert.equal(s.tick - t, (sleep ? 92 : 120) * 60 * T)
     s.reserve = 10
     s.units.push({ ...s.units[0], id: "roamer", wave: false })
     ticks(g, s.wave)
@@ -109,6 +109,25 @@ test("day schedule with and without sleep, early wave and reserve timeout", () =
     assert.equal(s.units[0].id, "roamer")
     assert.equal(s.house, 156)
   }
+})
+test("ten real minutes of night retain the original save clock and wave duration",()=>{
+  assert.equal(nightTicks,600*T)
+  assert.equal(day,1800*T)
+  const legacy=fresh("normal")
+  legacy.time=day+Math.floor((cycle-day)/2)
+  const restored=validate(JSON.parse(JSON.stringify(legacy)),"normal")
+  assert.equal(restored.time,legacy.time)
+  assert.equal(ticksUntilDawn(restored.time),300*T)
+  const g=new Game(restored),start=restored.tick
+  for(let i=0;i<300*T-1;i++)g.advanceClock()
+  assert.equal(restored.day,1)
+  g.advanceClock()
+  assert.equal(restored.tick-start,300*T)
+  assert.equal(restored.day,2)
+  assert.equal(restored.time,0)
+  const late=fresh("practice")
+  late.time=cycle-1
+  assert.equal(ticksUntilDawn(validate(late,"practice").time),1)
 })
 test("seated fixtures leave access from landing to desk around seats and fourth seat", () => {
   const g = new Game(fresh("normal")),
@@ -216,7 +235,10 @@ test("seeded replay with both art adapters, switch mid-wave then reload", () => 
             model(get(g.s, id), style, g.s.day).geometry.dispose()
           avatar(style, g.s.p.look).geometry.dispose()
         }
-        hashes.push(hash(legacy?laneView(g.s):g.s))
+        const checkpoint=legacy?laneView(g.s):g.s
+        // The replay ends before dawn. Normalize only the saved night
+        // coordinate to compare all other simulation fields to the approved replay.
+        hashes.push(hash(legacy&&checkpoint.time>=day?{...checkpoint,time:day+(checkpoint.time-day)/nightClockRate}:checkpoint))
       }
       g.tick()
     }

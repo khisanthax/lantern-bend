@@ -9,8 +9,8 @@ export function movement(x: number, z: number, yaw: number) {
 }
 export function stickVector(x: number, z: number) {
   const n = Math.hypot(x, z)
-  if (n <= 0.13) return pos(0, 0)
-  const k = Math.min(1, (n - 0.13) / 0.87) / n
+  if (n <= 0.05) return pos(0, 0)
+  const k = Math.min(1, (n - 0.05) / 0.95) / n
   return pos(x * k, z * k)
 }
 export function controls(
@@ -26,35 +26,46 @@ export function controls(
     drag = false
   const vector = pos(0, 0),
     touches = new Map<number, Point>()
+  let stickCenter = pos(0, 0), radius = 1
   function resetStick() {
+    const captured = id
     id = undefined
     vector.x = vector.z = 0
     stick.firstElementChild!.removeAttribute("style")
+    if(captured!==undefined&&stick.hasPointerCapture(captured))stick.releasePointerCapture(captured)
   }
   function steer(e: PointerEvent) {
     if (e.pointerId !== id) return
-    const r = stick.getBoundingClientRect(),
-      radius = r.width * 0.34
+    e.preventDefault()
     Object.assign(
       vector,
-      stickVector((e.clientX - r.left - r.width / 2) / radius, (e.clientY - r.top - r.height / 2) / radius),
+      stickVector((e.clientX - stickCenter.x) / radius, (e.clientY - stickCenter.z) / radius),
     )
     ;(stick.firstElementChild as HTMLElement).style.transform =
       "translate(" + vector.x * radius + "px," + vector.z * radius + "px)"
   }
   stick.onpointerdown = (e) => {
-    if (id !== undefined) return
+    if (id !== undefined || e.button !== 0) return
+    e.preventDefault()
+    const r=stick.getBoundingClientRect()
+    radius=Math.max(1,r.width*0.34)
+    stickCenter=pos(r.left+r.width/2,r.top+r.height/2)
     id = e.pointerId
     stick.setPointerCapture(id)
     steer(e)
   }
-  stick.onpointermove = steer
-  stick.onpointercancel =
-    stick.onlostpointercapture =
-    stick.onpointerup =
-      (e) => {
-        if (e.pointerId === id) resetStick()
-      }
+  // A pointer remains owned by the joystick even while outside its rectangle
+  // or crossing another control. Never transfer ownership to a second touch.
+  window.addEventListener("pointermove",steer,{passive:false,capture:true})
+  const endStick=(e:PointerEvent)=>{
+    if(e.pointerId!==id)return
+    e.preventDefault()
+    resetStick()
+  }
+  window.addEventListener("pointerup",endStick,true)
+  window.addEventListener("pointercancel",endStick,true)
+  stick.onlostpointercapture=endStick
+  stick.onclick=e=>{e.preventDefault();e.stopPropagation()}
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId)
     origin = pos(e.clientX, e.clientY)
@@ -87,6 +98,7 @@ export function controls(
     drag = false
   }
   window.addEventListener("blur", reset)
-  window.addEventListener("resize", reset)
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)reset()})
+  window.addEventListener("pagehide",reset)
   return { vector, reset }
 }

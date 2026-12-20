@@ -7,7 +7,10 @@ import { obstacles, valid } from "../src/nav"
 import { avatar, model, releaseGeometry } from "../src/art"
 
 test("dead zone, diagonal clamping and camera-relative travel at all headings", () => {
-  assert.deepEqual(stickVector(0.1, 0.01), { x: 0, z: 0 })
+  assert.deepEqual(stickVector(0.04, 0.01), { x: 0, z: 0 })
+  assert.ok(stickVector(0.051,0).x>0)
+  assert.ok(stickVector(0.1,0).x>stickVector(0.051,0).x)
+  assert.equal(Math.hypot(stickVector(200,0).x,stickVector(200,0).z),1)
   for (let j = 0; j < 32; j++) {
     const yaw = (j * Math.PI) / 16
     const { x, z, pressure } = movement(0, -1, yaw)

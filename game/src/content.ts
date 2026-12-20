@@ -30,7 +30,15 @@ export const plans = z
   .parse(recipes)
 export const T = 20,
   day = B.clock.day * T,
-  cycle = day + B.clock.night * T
+  // Keep the original saved night coordinate range. Older versions can read
+  // new saves and both versions interpret the same relative night progress.
+  storedNight = 1200 * T,
+  cycle = day + storedNight,
+  nightTicks = B.clock.night * T,
+  nightClockRate = storedNight / nightTicks
+export function ticksUntilDawn(time: number) {
+  return Math.ceil(Math.max(0, day-time) + (cycle-Math.max(day,time))/nightClockRate)
+}
 export const pos = (x: number, z: number) => ({ x, z })
 export type Point = ReturnType<typeof pos>
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)

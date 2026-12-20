@@ -34,7 +34,10 @@ try {
   const tap = async (id) => {
     const button = p.locator(id === "stairs" ? '[data-do="stairs"]:visible, [data-do="stairs-main"]:visible' : '[data-do="' + id + '"]:visible').first()
     try {
-      await button.tap()
+      if(!await button.isVisible()&&await p.locator("#touch-layer").isVisible()&&["look","room","craftMenu","bag","journal"].includes(id)){
+        await p.getByRole("button",{name:"Actions",exact:true}).tap()
+        await p.locator('.wheel-options [data-radial-action="'+id+'"]').tap()
+      }else await button.tap()
       if(id==="map")await p.locator('aside:is([data-panel="town"],[data-panel="map"]):not([hidden])').waitFor()
       if(id==="nearby")await p.locator('aside[data-panel="nearby"]:not([hidden])').waitFor()
     } catch(e) { console.log('UI state',id,await p.locator('aside').innerText(),await p.evaluate(()=>({p:lb.g.s.p,carry:lb.g.s.carry})));throw e }

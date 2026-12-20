@@ -1,0 +1,84 @@
+#touch-layer{display:none;position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none;z-index:7;--idle-alpha:.15}
+.mobile-radial #touch-layer:not([hidden]){display:block}
+body:has(aside:not([hidden])) #touch-layer{display:none!important}
+#touch-layer [hidden]{display:none!important}
+#touch-layer button{touch-action:none;pointer-events:auto;color:#fff3d2}
+.touch-launchers{position:absolute;right:12px;bottom:8px;display:flex;gap:6px;align-items:center;pointer-events:none}
+#touch-layer .touch-launch,.touch-wheel button{display:grid;place-items:center;min-height:48px;min-width:48px;border-radius:50%;border:1px solid #ecd5acaa;padding:5px;color:#fff1d4;text-shadow:0 1px 3px #050e10;box-shadow:none;background:rgba(16,39,47,var(--idle-alpha));font-size:10px;font-weight:800}
+#touch-layer .touch-launch{width:54px;height:54px}
+#touch-layer .touch-launch svg{width:25px;height:25px;stroke-width:2.2;filter:drop-shadow(0 1px 2px #17202a)}
+#touch-layer .touch-launch[data-stage="active"]{background:rgba(16,39,47,.45)}
+#touch-layer .touch-launch[data-stage="expanded"]{background:rgba(16,39,47,.75)}
+.equipped-launch .pic{background:#ead296c7;padding:2px;border-radius:50%;width:34px;height:34px;display:grid;place-items:center}
+#touch-layer .equipped-launch .pic svg{width:29px;height:29px}
+.equipped-launch b{font-size:10px;line-height:1}
+.touch-context{position:absolute;right:9px;bottom:144px;display:flex;align-items:center;gap:5px;max-width:calc(100% - 20px);pointer-events:none}
+#touch-layer .touch-primary button{height:48px;min-width:48px;max-width:145px;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 9px;font-size:12px;background:#173840c7;border:1px solid #e4cc9b9c}
+#touch-layer .touch-primary button svg{width:19px;height:19px}
+#touch-layer .secondary-launch{width:48px;height:48px}
+.touch-progress{max-width:128px;font-size:11px;color:#fff0d8;text-shadow:0 1px 3px #000}
+.touch-progress .making{display:flex;flex-wrap:wrap;gap:3px;line-height:1.1;background:#162d38a8;border-radius:7px;padding:4px}
+.touch-progress progress{width:75px;height:4px}
+.touch-wheel{position:absolute;border-radius:50%;background:rgba(20,40,47,.75);border:1px solid #d6c19a80;box-shadow:0 4px 16px #0005;pointer-events:auto;touch-action:none;box-sizing:border-box}
+.touch-wheel[data-stage="active"]{background:rgba(20,40,47,.45)}
+.wheel-options{position:absolute;inset:0;pointer-events:none}
+#touch-layer .wheel-options button{position:absolute;left:50%;top:50%;width:52px;height:52px;transform:translate(calc(-50% + var(--wheel-x)),calc(-50% + var(--wheel-y)));border-radius:13px;background:rgba(22,67,69,.75);display:flex;flex-direction:column;justify-content:center;gap:0;font-size:10px;line-height:1.05;text-align:center;overflow:hidden}
+#touch-layer .wheel-options button svg{width:23px;height:23px;flex-shrink:0}
+#touch-layer .wheel-options button .pic{background:#ead296c7;border-radius:9px;width:31px;height:31px;padding:2px;display:grid;place-items:center}
+#touch-layer .wheel-options button .pic svg{width:25px;height:25px}
+#touch-layer .pic svg.art{fill:none;stroke:#382a26;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#touch-layer .pic svg:not(.art){color:#473323;stroke:#473323}
+#touch-layer .wheel-options button:has([data-count]){font-size:10px}
+#touch-layer .wheel-options button small{position:absolute;left:3px;top:3px;color:#fff1d4;font-size:10px}
+#touch-layer .wheel-options button b{position:absolute;right:3px;bottom:3px;font-size:10px}
+#touch-layer .wheel-options button .pic{color:#f8d396}
+#touch-layer .wheel-options button.wheel-selected,#touch-layer .wheel-options button:focus-visible,#touch-layer .wheel-options button.held{background:#914e2d;border:2px solid #ffdd8b;outline:2px solid #ffe1ad}
+#touch-layer .wheel-options button:disabled{opacity:.65}
+#touch-layer .wheel-center{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:52px;height:52px;background:#24464b}
+#touch-layer .wheel-center svg{width:24px;height:24px}
+#touch-layer .wheel-list{border-radius:14px;display:grid;grid-template-rows:48px 1fr;overflow:auto}
+#touch-layer .wheel-list .wheel-center{position:static;transform:none;justify-self:center}
+#touch-layer .wheel-list .wheel-options{position:static;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;overflow:auto;pointer-events:auto}
+#touch-layer .wheel-list .wheel-options button{position:relative;transform:none;left:auto;top:auto}
+.mobile-radial #hud .bottom,.mobile-radial #hud .side,.mobile-radial #hud .travel,.mobile-radial #deck #tools,.mobile-radial #quest-tracker,.mobile-radial #hud .money,.mobile-radial #hud .slot button,.mobile-radial #hud #save-status{display:none!important}
+.mobile-radial #hud .stats{left:calc(7px + env(safe-area-inset-left));top:calc(7px + env(safe-area-inset-top));padding:4px 6px;background:#112b35a8;border-radius:9px;width:106px;font-size:11px;gap:2px}
+.mobile-radial #hud .stats .meter{gap:3px;font-size:11px}
+.mobile-radial #hud .stats .meter svg{width:14px;height:14px;flex-shrink:0}
+.mobile-radial #hud .stats .meter i{width:50px;height:7px}
+.mobile-radial #hud .stats .low{font-size:10px;display:inline-flex}
+.mobile-radial #hud .time{left:50%;transform:translateX(-50%);top:calc(7px + env(safe-area-inset-top));max-width:calc(100vw - 225px);font-size:11px;padding:5px 7px;background:#112b35aa;text-align:center;border-radius:9px;white-space:normal}
+.mobile-radial #hud .time small{font-size:10px;color:#ffe4af}
+.mobile-radial #hud .time svg{width:14px;height:14px}
+.mobile-radial #hud .menu{right:calc(7px + env(safe-area-inset-right));top:calc(7px + env(safe-area-inset-top));gap:4px}
+.mobile-radial #hud .menu button{width:48px;height:48px;min-width:48px;min-height:48px;font-size:0;padding:7px;background:#173844b3}
+.mobile-radial #hud .menu button svg{width:24px;height:24px}
+.mobile-radial #hud .slot{left:calc(8px + env(safe-area-inset-left));bottom:auto;top:calc(58px + env(safe-area-inset-top));padding:0;pointer-events:none}
+.mobile-radial #hud .slot small{display:none}
+.mobile-radial #hud .slot:has(small){display:none}
+.radial-world-mode{display:none}
+.mobile-radial #hud .radial-world-mode{display:inline;color:#f4c477;font-size:10px}
+.mobile-radial #deck #stick{left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));width:clamp(92px,22vmin,126px);background:rgba(16,39,47,var(--idle-alpha,.15));border-color:#efd7a78a;touch-action:none}
+.mobile-radial #stick i{background:#deba7baa;border-color:#fff0c78a;box-shadow:none}
+.mobile-radial #deck #combat-controls{right:calc(10px + env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom));gap:5px}
+.mobile-radial #deck #combat-controls button{width:58px;height:58px;min-width:48px;min-height:48px;background:#183c46b0}
+.mobile-radial #deck #combat-controls .attack{background:#8d412dc4}
+.mobile-radial:has(#touch-layer.placing) #deck #combat-controls,.mobile-radial #touch-layer.placing .equipped-launch{display:none}
+.mobile-radial #touch-layer.placing .touch-context{bottom:72px}
+.mobile-radial #touch-layer.placing .touch-launchers{bottom:8px}
+.mobile-radial #toast:not(.reason){top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:4px 8px;font-size:11px;background:#142d36bd;box-shadow:none;line-height:1.2}
+.mobile-radial #quest-reward{top:calc(90px + env(safe-area-inset-top));padding:4px 8px;font-size:12px}
+.radial-money{display:none}
+.mobile-radial .radial-money{display:flex;gap:12px;flex-wrap:wrap;padding:6px;color:inherit}
+@media(max-width:500px){
+ .mobile-radial #hud .time{left:calc(7px + env(safe-area-inset-left));top:calc(65px + env(safe-area-inset-top));transform:none;max-width:calc(100vw - 20px);display:flex;align-items:center;gap:5px}
+ .mobile-radial #toast:not(.reason){top:calc(101px + env(safe-area-inset-top))}
+ .mobile-radial #quest-reward{top:calc(121px + env(safe-area-inset-top))}
+}
+@media(max-height:460px){
+ .mobile-radial #hud .time{max-width:calc(100vw - 260px)}
+ .touch-context{bottom:126px}
+ .mobile-radial #deck #combat-controls{bottom:calc(63px + env(safe-area-inset-bottom))}
+ .mobile-radial #deck #combat-controls button{width:52px;height:52px}
+ .mobile-radial #deck #stick{width:90px}
+}
+@media(prefers-reduced-motion:reduce){#touch-layer *{transition:none!important;animation:none!important}}
