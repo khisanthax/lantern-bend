@@ -1,5 +1,6 @@
 // Offline browser fixture. Only the simulated test origin and a local stand-in for
 // the Google SDK are reachable. No production test path, secrets or family IDs.
+import { instrumentRoom, runEndurance } from "./endurance.mjs"
 import { chromium, webkit } from "playwright"
 import { generateKeyPair, exportJWK, SignJWT } from "jose"
 import { createServer } from "node:https"
@@ -80,6 +81,7 @@ const host = "127.0.0.1:" + server.address().port,
 const dual = process.argv.includes("verify")
 const multiplayer = process.argv.includes("multiplayer")
 const installation=process.argv.includes("install")
+const endurance=process.argv.includes("endurance")
 const simplified=process.argv.includes("simplified")
 const combat = multiplayer&&process.argv.includes("combat")
 const switchSafety = combat&&process.argv.includes("switch-safety")
@@ -87,7 +89,7 @@ const furniture = multiplayer&&process.argv.includes("furniture")
 const housing=multiplayer&&process.argv.includes("housing")
 const accountExpansion=multiplayer&&process.argv.includes("account-expansion")
 const bridge=accountExpansion&&process.argv.includes('bridge')
-let assetDirectory='game/dist',workerCode=outputFiles[0].text
+let assetDirectory=process.env.LB_QA_ASSETS||'game/dist',workerCode=outputFiles[0].text
 const rollbackAssets=process.env.LB_QA_ROLLBACK_ASSETS,rollbackSource=process.env.LB_QA_ROLLBACK_SOURCE
 if(bridge)assert(rollbackAssets&&existsSync(join(rollbackAssets,'index.html'))&&rollbackSource&&existsSync(join(rollbackSource,'infrastructure/login/room.mjs')),'verified local rollback assets and source required')
 const bridgeCode=bridge?await bundleLoginWorker(process.cwd(),rollbackSource):null
@@ -100,6 +102,7 @@ server.on("upgrade",async(req,socket,head)=>{
    const result=await mf.dispatchFetch(origin+req.url,{method:"GET",headers:req.headers})
    if(result.status!==101||!result.webSocket){console.log("Fixture WebSocket status",result.status);socket.end("HTTP/1.1 "+result.status+" Denied\r\n\r\n");return}
    const worker=result.webSocket
+   assert.equal(result.headers.get("Sec-WebSocket-Protocol"),req.headers["sec-websocket-protocol"])
    worker.accept()
    sockets.handleUpgrade(req,socket,head,client=>{
      client.on("message",data=>worker.send(data.toString()))
@@ -175,6 +178,7 @@ async function newPlayer(identity = "fixture",standalone=false) {
     isMobile: mode === "webkit",
   })
   if(standalone)await c.addInitScript(()=>Object.defineProperty(navigator,"standalone",{get:()=>true,configurable:true}))
+  if(endurance)await c.addInitScript(instrumentRoom)
   identities.set(c, identity)
   await c.exposeFunction("fixture", async (nonce) => {
     const sub = identities.get(c)
@@ -316,6 +320,72 @@ try {
     await join(b,firstCode)
     await a.locator('.remote-player-tag').first().waitFor({state:"attached"})
     console.log(mode,"first world created from startup, existing account joined by three-word code")
+    if(endurance){
+      const clients=[a,b]
+      for(const name of ["Cedar Sky","Autumn Lake"]){
+        const code=await invite(a)
+        const guest=await newPlayer(name,clients.length===3)
+        await guest.goto(origin+"/invite")
+        await guest.getByLabel("Three-word world invitation code").fill(code)
+        await guest.getByRole("button",{name:"Join",exact:true}).click()
+        await guest.getByRole("textbox",{name:"Choose your username"}).fill(name)
+        await guest.getByText("Name available",{exact:true}).waitFor()
+        await guest.locator("input[type=checkbox]").first().check()
+        await click(guest,"Join World")
+        await guest.getByText("You’re in!",{exact:true}).waitFor()
+        await click(guest,"Play")
+        await connected(guest,null)
+        clients.push(guest)
+      }
+      if(process.argv.includes("recovery")){
+        const [hostPage,friend,child,sibling]=clients
+        const ready=async()=>Promise.all(clients.map(p=>p.waitForFunction(()=>roomStats.peers===3&&roomStats.frames>0)))
+        await ready()
+        const world=await activeWorld(hostPage)
+        for(let n=0;n<3;n++){
+          await hostPage.evaluate(()=>window.dispatchEvent(new Event("pagehide")))
+          await friend.waitForFunction(()=>roomStats.peers===2)
+          await hostPage.evaluate(()=>window.dispatchEvent(new Event("pageshow")))
+          await ready()
+        }
+        assert.equal(await activeWorld(hostPage),world)
+        const starts=await Promise.all(clients.map(p=>p.evaluate(()=>roomStats.connections)))
+        for(const socket of sockets.clients)socket.terminate()
+        await Promise.all(clients.map((p,i)=>p.waitForFunction(n=>roomStats.connections>n&&roomStats.peers===3,starts[i])))
+        await ready()
+        for(const p of clients){
+          assert.equal(await activeWorld(p),world)
+          assert.equal(await p.evaluate(()=>roomStats.wrong),0)
+        }
+        const previous=await child.evaluate(()=>roomStats.connections)
+        for(const protocol of [undefined,"lb."+"X".repeat(26)]){
+          // Only the authenticated identity may replace an existing connection.
+          const mismatch=await child.evaluate(async ({world,protocol})=>{
+            const url=location.origin.replace(/^http/,"ws")+"/world/socket/"+world+"?wire=3"
+            return new Promise(resolve=>{
+              const socket=new WebSocket(url,protocol)
+              socket.onopen=()=>{socket.close();resolve(true)}
+              socket.onclose=()=>resolve(false)
+            })
+          },{world,protocol})
+          assert.equal(mismatch,false)
+        }
+        assert.equal(await child.evaluate(()=>roomStats.connections),previous)
+        const second=await child.context().newPage()
+        await second.goto(origin+"/")
+        await button(second,"worlds").click()
+        await second.getByRole("button",{name:"Join First Neighborhood",exact:true}).click()
+        await connected(second)
+        await child.waitForFunction(()=>roomStats.closes.includes(4009))
+        await second.waitForFunction(()=>roomStats.peers===3&&roomStats.frames>=15)
+        for(const p of [hostPage,friend,sibling,second]){
+          assert.equal(await activeWorld(p),world)
+          assert.equal(await p.evaluate(()=>roomStats.peers),3)
+        }
+        console.log(mode,"three host suspend/return cycles, simultaneous transport failure, same room recovery, stale identity denial and 4009 same-account replacement verified")
+        assert.deepEqual(errors,[])
+      }else await runEndurance(clients,errors)
+    }else{
     await button(a,"menu").click();await button(a,"worlds").click()
     await a.getByRole("button",{name:"Single Player",exact:true}).click()
     await button(a,"look").waitFor()
@@ -394,6 +464,7 @@ try {
     await button(a,"close").click()
     assert.deepEqual(errors,[])
     console.log(mode,"startup multiplayer choice, two owned worlds and multiple memberships, authenticated three-word joins, previous-world switching, Google-free code enrollment and unchanged personal appearance passed")
+    }
   }else if(installation){
     const readyLocal=async(p,practice=false)=>{
       await p.locator(".slot small").filter({hasText:practice?/^Practice$/:/^Night 3$/}).waitFor()
@@ -659,6 +730,11 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
+    if(!accountExpansion&&!furniture){
+      const climbing=combat?clients.slice(1):clients
+      await Promise.all(climbing.map(p=>button(p,"stairs").click()))
+      await until(()=>climbing.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"upstairs from first floor",45000)
+    }
     if(accountExpansion){
       const state=p=>actions.get(p).state
       for(const jumper of clients){

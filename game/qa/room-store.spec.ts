@@ -1,10 +1,11 @@
+import { SharedRoom } from "../../infrastructure/login/room.mjs"
 import test from "node:test"
 import assert from "node:assert/strict"
 import { DatabaseSync } from "node:sqlite"
 import { SharedGame, createArchive, readArchive } from "../src/room"
 import { compactView, diffView, applyRoomDelta } from "../src/room-wire"
 import { RoomStore, seedDigest } from "../../infrastructure/login/room-store.mjs"
-import { worldResetEpoch } from "../src/world-reset"
+import { worldResetEpoch, sharedWire } from "../src/world-reset"
 function sqlite(){
  const db=new DatabaseSync(":memory:")
  return {sql:{exec(query:string,...args:any[]){
@@ -85,4 +86,40 @@ test("owner-authorized room reset wipes earlier head, revisions and receipts exa
  await store.commit(current!,3)
  assert.equal(await new RoomStore(local).reset(createArchive(world,friend),seed,worldResetEpoch),false)
  assert.equal((await store.load())!.state.p.gold,47)
+})
+
+test("stale messages and delayed closes cannot remove the replacement or another member",async()=>{
+ const storage=sqlite()
+ const room=new SharedRoom({storage},{LB_SHARED_MODE:"enabled"})
+ const game=room.game=new SharedGame(createArchive(world,owner))
+ const info={id:owner,world,wire:sharedWire}
+ const codes:number[]=[]
+ const stale={deserializeAttachment:()=>info,close:(code:number)=>codes.push(code)}
+ for(const id of [owner,friend]){
+  game.connect(id,id,id===owner?"owner":"helper")
+  room.sockets.set(id,{info:{...info,id},ws:{close:()=>assert.fail("live socket closed")}})
+ }
+ await room.webSocketMessage(stale,"{}")
+ assert.deepEqual(codes,[4009])
+ await room.webSocketClose(stale,1000,"")
+ assert.equal(room.sockets.size,2)
+ assert.equal(game.online.size,2)
+ storage.db.close()
+})
+
+test("transient directory failure requests reconnect while revoked membership is fatal",async()=>{
+ for(const status of [503,403]){
+  const storage=sqlite()
+  const directory={fetch:async()=>new Response(null,{status})}
+  const room=new SharedRoom({storage},{LB_SHARED_MODE:"enabled",PLAYERS:{get:()=>directory,idFromName:()=>1}})
+  const game=room.game=new SharedGame(createArchive(world,owner))
+  game.connect(owner,"Owner","owner")
+  const codes:number[]=[]
+  room.sockets.set(owner,{info:{id:owner,world},ws:{close:(code:number)=>codes.push(code)}})
+  room.persist=async()=>{}
+  assert.equal(await room.check(owner),false)
+  assert.deepEqual(codes,[status===503?1012:4003])
+  if(status===403)assert.equal(room.sockets.size,0)
+  storage.db.close()
+ }
 })
