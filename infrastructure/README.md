@@ -9,7 +9,7 @@ Lantern Bend has a standalone Cloudflare account with a dedicated Workers subdom
 
 Each environment has its own Wrangler configuration, variables, secret values and D1 identifier. The dormant Wrangler templates disable all routes and reserve database bindings. The development preview uses a narrower runtime with only the stable development hostname enabled. Do not deploy the templates over it. There is no automatic deployment.
 
-The [live login service](login/README.md) uses a dedicated development Google client and a SQLite-backed Durable Object for authentication. Both live paths have passed verification. Keep the Worker in `players` mode. No database in the table above is used for authentication.
+The [live login service](login/README.md) uses a dedicated development Google client and a SQLite-backed Durable Object for authentication. Both live paths have passed verification. Keep the Worker in `players` mode. No database in the table above is used for authentication. Moonlight housing adds an application-level layout and shared-room archive version. Keep the previously verified housing-aware application and paired assets as the rollback target after any expanded world has been saved. Never restore the earlier furniture-only reader over newer housing data. See the [outstanding requirements and verified rollout record](../docs/playtesting/milestone-a-outstanding.md).
 
 ## Operator checks
 
