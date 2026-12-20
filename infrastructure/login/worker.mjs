@@ -2,6 +2,11 @@ import { act, initialize, Refused } from "./identity.mjs"
 import { page } from "./page.mjs"
 import { browser } from "./client.mjs"
 import family from "../preview/worker.mjs"
+import { invitePage,inviteBrowser } from "./invite-page.mjs"
+import { SharedRoom } from "./room.mjs"
+import { seedDigest } from "./room-store.mjs"
+import { createArchive,worldId } from "../../game/src/room.ts"
+export { SharedRoom }
 
 const base = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -96,6 +101,74 @@ function signInPage(google, status = 200) {
     : csp
   return reply(status, page(google, nonce), "text/html; charset=utf-8", { "Content-Security-Policy": policy })
 }
+const worldTasks=new Set(["list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","leave","grant","offer-owner","cancel-owner","accept-owner"])
+function roomsEnabled(env){return env.LB_MODE==="players"&&env.LB_SHARED_MODE==="enabled"&&!!env.ROOMS}
+function roomFor(env,id){return env.ROOMS.get(env.ROOMS.idFromName(id))}
+async function worldRoute(request,env,url){
+  if(!roomsEnabled(env))return reply(404)
+  const socket=url.pathname.match(/^\/world\/socket\/([A-Z2-9]{26})$/)
+  if(socket){
+    if(request.method!=="GET"||request.headers.get("origin")!==url.origin||request.headers.get("upgrade")?.toLowerCase()!=="websocket")return reply(403)
+    const checked=await access(request,env,"world-authorize",{world:socket[1]})
+    if(!checked.ok)return checked
+    const auth=await checked.json()
+    if(auth.world!==socket[1]||!/^[A-Z2-9]{26}$/.test(auth.id)||!/^[a-f0-9]{64}$/.test(auth.verifier))return reply(503)
+    return roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier}}))
+  }
+  const task=url.pathname.slice(7)
+  if(!worldTasks.has(task))return reply(404)
+  if(request.method!=="POST"||request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json")return reply(403)
+  const size=Number(request.headers.get("Content-Length")),cap=task==="create"?1200000:8192
+  if(!Number.isInteger(size)||size<2||size>cap)return reply(400)
+  let data
+  try{data=await request.json()}catch{return reply(400)}
+  if(!data||typeof data!=="object"||Array.isArray(data))return reply(400)
+  if(task==="create"){
+    const check=await access(request,env,"world-list",{})
+    if(!check.ok)return check
+    const who=await check.json()
+    if(!who.host)return reply(403)
+    if(data.confirm!==true)return reply(400)
+    try{createArchive("A".repeat(26),"B".repeat(26),data.copy)}catch{return reply(400)}
+    const seed=await seedDigest(data.copy)
+    if(who.world?.role==="owner"&&!who.world.ready&&who.world.seed!==seed){
+      const pending=await roomFor(env,who.world.id).fetch("https://room.invalid/init-status")
+      if(!pending.ok)return reply(503)
+      const status=await pending.json()
+      if(status.ready){
+        if(status.id!==who.world.id||status.seed!==who.world.seed)return reply(503)
+        return access(request,env,"world-ready",{world:status.id,seed:status.seed})
+      }
+      const cancelled=await access(request,env,"world-cancel-pending",{world:who.world.id,seed:who.world.seed})
+      if(!cancelled.ok)return cancelled
+    }
+    const reservation=await access(request,env,"world-create",{name:data.name,seed,confirm:true})
+    if(!reservation.ok)return reservation
+    const info=await reservation.json(),profile=await access(request,env,"check",{}),p=await profile.json()
+    if(!worldId.safeParse(info.id).success||info.seed!==seed||!/^[A-Z2-9]{26}$/.test(p.id))return reply(503)
+    const r=await roomFor(env,info.id).fetch("https://room.invalid/init",{method:"POST",body:JSON.stringify({id:info.id,owner:p.id,copy:data.copy,seed})})
+    if(!r.ok)return reply(r.status)
+    return access(request,env,"world-ready",{world:info.id,seed})
+  }
+  const result=await access(request,env,"world-"+task,data)
+  if(!result.ok)return result
+  if(task==="members"){
+    const value=await result.json()
+    if(!worldId.safeParse(data.world).success)return reply(400)
+    const online=await roomFor(env,data.world).fetch("https://room.invalid/online")
+    const presence=online.ok?(await online.json()).online:[]
+    return reply(200,JSON.stringify({...value,online:presence}),"application/json")
+  }
+  if(["role","remove","leave","grant","accept-owner"].includes(task)){
+    const value=await result.clone().json(),id=value.world||data.world
+    if(id&&worldId.safeParse(id).success&&value.changed){
+      for(const changed of Array.isArray(value.changed)?value.changed:[value.changed]){
+        await roomFor(env,id).fetch("https://room.invalid/member-change",{method:"POST",body:JSON.stringify({id:changed})}).catch(()=>{})
+      }
+    }
+  }
+  return result
+}
 async function serve(request, env) {
   const url = new URL(request.url)
   const path = url.pathname
@@ -108,6 +181,11 @@ async function serve(request, env) {
     return reply(404)
   if (!["verify", "players"].includes(env.LB_MODE)) return reply(503)
   const transitional = env.LB_MODE === "verify"
+  if(path.startsWith("/world/"))return worldRoute(request,env,url)
+  if(path==="/invite"&&request.method==="GET"&&roomsEnabled(env))
+    return reply(200,invitePage(),"text/html; charset=utf-8",{"Referrer-Policy":"no-referrer"})
+  if(path==="/invite.js"&&request.method==="GET"&&roomsEnabled(env))
+    return reply(200,"("+inviteBrowser.toString()+")()","text/javascript; charset=utf-8",{"Referrer-Policy":"no-referrer"})
   if (path.startsWith("/access/")) {
     const task = path.slice(8)
     if (!actions.has(task)) return reply(404)
@@ -134,7 +212,7 @@ async function serve(request, env) {
   if (["/google", "/google/replace", "/google/remove"].includes(path) && env.LB_GOOGLE_CLIENT)
     return signInPage(true)
   if (path === "/players.js" || path === "/google.js")
-    return reply(200, "(" + browser.toString() + ")()", "text/javascript; charset=utf-8")
+    return reply(200, "(" + browser.toString() + ")("+roomsEnabled(env)+")", "text/javascript; charset=utf-8")
   const hasCookie = request.headers.get("Cookie")?.includes("__Host-lb-session=")
   let player, previewImport
   if (hasCookie) {
@@ -166,8 +244,9 @@ async function serve(request, env) {
     const html = await asset.text()
     if (!html.includes("<head>")) return reply(503)
     const importer = previewImport ? '<meta name="lb-preview-import" content="allowed">' : ""
-    const head = '<head><meta name="lb-player" content="' + player + '">' + importer
-    return reply(200, html.replace("<head>", head), type)
+    const head = '<head><meta name="lb-player" content="' + player + '">' + importer+(roomsEnabled(env)?'<meta name="lb-shared" content="enabled">':"")
+    const headers=roomsEnabled(env)?{"Content-Security-Policy":base["Content-Security-Policy"]+"; connect-src 'self' wss://"+env.LB_PREVIEW_HOST}:{}
+    return reply(200, html.replace("<head>", head), type,headers)
   }
   return reply(200, asset.body, type)
 }

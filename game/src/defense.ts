@@ -84,7 +84,7 @@ export function alignment(furniture: Item, opening: Item) {
 export function behind(s: State, opening: Item) {
   return s.items.find(
     (i) =>
-      i.id !== s.carry &&
+      i.id !== s.carry && !s.roomCarried?.includes(i.id) &&
       i.hp > 0 &&
       i.on &&
       i.f === opening.f &&
@@ -95,7 +95,7 @@ export function behind(s: State, opening: Item) {
 export function layers(s: State, opening: Item) {
   const exterior = s.items.filter(
     (i) =>
-      i.id !== s.carry &&
+      i.id !== s.carry && !s.roomCarried?.includes(i.id) &&
       i.on &&
       i.hp > 0 &&
       i.f === opening.f &&
@@ -125,7 +125,7 @@ export function repairInfo(s: State, i: Item) {
 }
 export function repairable(s: State) {
   return s.items
-    .filter((i) => i.f === s.p.f && i.id !== s.carry && maximum(i.kind) > i.hp && dist(i, s.p) < 3)
+    .filter((i) => i.f === s.p.f && i.id !== s.carry && !s.roomCarried?.includes(i.id) && maximum(i.kind) > i.hp && dist(i, s.p) < 3)
     .sort((a, b) => dist(a, s.p) - dist(b, s.p))
 }
 export function repairDefense(s: State, i: Item, prepaid = false) {
@@ -133,7 +133,7 @@ export function repairDefense(s: State, i: Item, prepaid = false) {
   if (!max || !cost || !repairable(s).includes(i)) return "Move closer to a damaged defense"
   if (!i.hp) {
     const box = defenseBox(i)
-    if ([s.p, ...s.units.filter(() => i.f === 0)].some((p) => near(p, box)))
+    if ([s.p, ...(s.roomPlayers||[]).filter(p=>p.f===i.f&&!p.dead), ...s.units.filter(() => i.f === 0)].some((p) => near(p, box)))
       return "Wait until the opening is clear"
     const boxes = obstacles({ ...s, items: s.items.filter(other => other.id !== i.id) }, i.f, true)
     if (boxes.some(other => Math.abs(box.x - other.x) < (box.w + other.w) / 2 - .001 && Math.abs(box.z - other.z) < (box.d + other.d) / 2 - .001))
@@ -155,6 +155,6 @@ export function repairDefense(s: State, i: Item, prepaid = false) {
 export function attackBoxes(s: State,vision=false,boxes=obstacles(s,0,true)) {
   // Transparent glass and open metal bars permit sight/projectiles. Closed
   // opaque door panels, shutters and physical furnishings remain obstructions.
-  const passable=new Set(s.items.filter(i=>i.f===0&&i.on&&i.id!==s.carry&&i.hp>0&&(/^(bars|steel_bars|iron_grille)$/.test(i.kind)||vision&&i.kind==="window")).map(i=>`${i.x},${i.z}`))
+  const passable=new Set(s.items.filter(i=>i.f===0&&i.on&&i.id!==s.carry&&!s.roomCarried?.includes(i.id)&&i.hp>0&&(/^(bars|steel_bars|iron_grille)$/.test(i.kind)||vision&&i.kind==="window")).map(i=>`${i.x},${i.z}`))
   return boxes.filter(b=>!passable.has(`${b.x},${b.z}`))
 }

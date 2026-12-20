@@ -60,3 +60,19 @@ test("login rollout admits neither shared storage nor an unexpected Worker", () 
     }
   }
 })
+
+test("shared-room rollout requires separately pinned development namespace and exact access mode",()=>{
+ const target={name:current.name,vars:{LB_ENVIRONMENT:"development",LB_SAVE_NAMESPACE:"local"}}
+ for(const mode of ["enabled","disabled"]){
+  const vars={...target.vars,LB_MODE:"players",LB_PREVIEW_HOST:current.host,LB_SHARED_MODE:mode}
+  const bindings=bindingTypes("players",mode).map(spec=>{const [type,name]=spec.split("/");return {type,name,text:vars[name],class_name:name==="PLAYERS"?"PlayerDirectory":name==="ROOMS"?"SharedRoom":undefined,namespace_id:name==="PLAYERS"?"directory-fixture":name==="ROOMS"?"room-fixture":undefined}})
+  inspectBindings({bindings},"players",current.host,target,mode)
+  assert.throws(()=>inspectBindings({bindings},"players",current.host,target,mode==="enabled"?"disabled":"enabled"))
+  assert.throws(()=>inspectBindings({bindings},"players",current.host,target))
+  for(const change of [{namespace_id:"directory-fixture"},{script_name:"other-worker"},{class_name:"PlayerDirectory"},{environment:"production"},{namespace_id:undefined}]){
+   const wrong=bindings.map(b=>b.name==="ROOMS"?{...b,...change}:b)
+   assert.throws(()=>inspectBindings({bindings:wrong},"players",current.host,target,mode))
+  }
+ }
+ assert.throws(()=>bindingTypes("verify","enabled"))
+})

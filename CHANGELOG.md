@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Milestone A shared worlds and invitations
+
+Owner authorized real-time cooperative shared worlds, single-use QR invitations and customizable usernames. The development candidate adds a separately persisted authoritative simulation, opt-in copies of personal worlds, four-player presence, shared resources and crafting, independent player inventories, custom names, local QR creation and automatic remembered-device friend enrollment. Added explicit compatible application disable/re-enable handling. Local authenticated browser and regression evidence is recorded in the acceptance dashboard. Independent review and Cloudflare activation remain pending.
+
 ### Milestone A consolidation candidate
 
 Keep Menu and Map mounted during saves. Verify attack input during the third touch and require a reviewed private package for the game build. No deployment or save change.

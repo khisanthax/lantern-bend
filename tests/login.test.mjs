@@ -5,7 +5,9 @@ import { generateKeyPair, SignJWT } from "jose"
 import { randomBytes } from "node:crypto"
 import { act, initialize, mac, Refused } from "../infrastructure/login/identity.mjs"
 import { vocabulary, aliases } from "../infrastructure/login/words.mjs"
-import worker from "../infrastructure/login/worker.mjs"
+import { build } from "esbuild"
+const workerBundle=await build({entryPoints:["infrastructure/login/worker.mjs"],bundle:true,format:"esm",target:"es2022",write:false})
+const {default:worker}=await import("data:text/javascript;base64,"+Buffer.from(workerBundle.outputFiles[0].text).toString("base64"))
 
 const { privateKey, publicKey } = await generateKeyPair("RS256")
 const origin = "https://preview.invalid",
@@ -109,7 +111,15 @@ async function fixture() {
       return { credential, nonce, purpose, confirm: true }
     }
     const google = async (who) => call("google", await signed(who))
-    return { call, request, signed, google, jar }
+    async function world(task,data={},status=200){
+      try{
+        const result=await act(db,env,{task:"world-"+task,data,cookies:cookies(),ip},publicKey)
+        assert.equal(status,200,task)
+        for(const row of result.set){const pair=row.split(";")[0];jar.set(pair.split("=")[0],pair)}
+        return result.body
+      }catch(error){if(!(error instanceof Refused))throw error;assert.equal(error.status,status,task);return {}}
+    }
+    return { call, request, signed, google, jar, world }
   }
   return { env, device, sql: db.sql }
 }
@@ -469,3 +479,156 @@ test("game usernames persist across devices without re-keying an account or chan
     renamed.name,
   )
 })
+
+test("private invitation atomically enrolls once, returns existing receipt on interrupted browser, and preserves returning words",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const host=device(),friend=device(),rival=device()
+ await host.google("owner")
+ const owner=(await host.call("profile")).id
+ await host.call("nickname",{player:owner,name:"Oak Leader",previous:null})
+ const created=await host.world("create",{name:"Autumn Home",confirm:true,seed:"a".repeat(64)})
+ await host.world("invite",{world:created.id},403)
+ await host.world("ready",{world:created.id,seed:created.seed})
+ const invite=await host.world("invite",{world:created.id})
+ assert.match(invite.token,/^[A-Z2-9]{52}$/)
+ const preview=await friend.world("preview",{token:invite.token})
+ assert.equal(preview.world,"Autumn Home");assert.equal(preview.inviter,"Oak Leader");assert.equal(preview.seats,1)
+ assert.equal(sql("SELECT status FROM lb_invites")[0].status,"waiting")
+ const a={token:invite.token,claim:"A".repeat(52),name:"Maple Friend",confirm:true,existing:false}
+ const result=await friend.world("redeem",a)
+ assert.equal(result.world,created.id)
+ assert.match(result.words,/^[a-z]+ [a-z]+ [a-z]+$/)
+ const profile=await friend.call("profile")
+ assert.equal(profile.alias,"Maple Friend");assert.equal(profile.manager,false);assert.equal(profile.invited,true)
+ assert.equal((await friend.world("authorize",{world:created.id})).role,"helper")
+ assert.equal(sql("SELECT count(*) AS n FROM lb_members")[0].n,2)
+ await rival.world("redeem",{...a,claim:"B".repeat(52),name:"Visitor"},410)
+ friend.jar.clear()
+ const recovered=await friend.world("redeem",a)
+ assert.equal(recovered.words,result.words)
+ assert.equal((await friend.call("profile")).id,profile.id)
+ assert.equal(sql("SELECT count(*) AS n FROM people")[0].n,2)
+ await friend.world("enroll-ack",a)
+ assert.equal(sql("SELECT sealed FROM lb_invites")[0].sealed,null)
+ const other=device()
+ await other.call("words",{words:result.words,pass:result.pass,remember:true})
+ assert.equal((await other.call("profile")).id,profile.id)
+ await other.call("logout");await other.call("words",{words:result.words})
+ assert.equal((await other.call("profile")).id,profile.id)
+ await friend.world("invite",{world:created.id},403)
+ await friend.world("create",{name:"Other home",confirm:true,seed:"b".repeat(64)},403)
+ await host.world("role",{world:created.id,id:profile.id,role:"builder"})
+ assert.equal((await friend.world("authorize",{world:created.id})).role,"builder")
+ await host.world("remove",{world:created.id,id:profile.id})
+ await friend.world("authorize",{world:created.id},403)
+ assert.equal((await friend.call("profile")).id,profile.id)
+ await rival.google("next-owner")
+ const otherOwner=(await rival.call("profile")).id
+ await rival.call("nickname",{player:otherOwner,name:"Second Leader",previous:null})
+ const newWorld=await rival.world("create",{name:"Second Home",seed:"c".repeat(64),confirm:true})
+ await rival.world("ready",{world:newWorld.id,seed:newWorld.seed})
+ const newInvite=await rival.world("invite",{world:newWorld.id})
+ await friend.world("redeem",{token:newInvite.token,claim:"C".repeat(52),confirm:true,existing:true})
+ assert.equal((await friend.world("authorize",{world:newWorld.id})).id,profile.id)
+ await friend.world("authorize",{world:created.id},403)
+})
+
+test("expired/revoked invites, existing account admission, competing final seat and username uniqueness",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const owner=device(),a=device(),b=device(),rival=device(),extra=device()
+ await owner.google("host");await a.google("existing");await b.google("existing2")
+ const ownerId=(await owner.call("profile")).id,aId=(await a.call("profile")).id
+ await owner.call("nickname",{player:ownerId,name:"Sun Buddy",previous:null})
+ const check=await a.call("nickname",{player:aId,name:"sun buddy",check:true})
+ assert.equal(check.available,false)
+ await a.call("nickname",{player:aId,name:"Admin",previous:null},409)
+ assert.equal((await a.call("nickname",{player:aId,name:"Sky-Robin",previous:null})).name,"Sky-Robin")
+ const w=await owner.world("create",{name:"Autumn Home",confirm:true,seed:"b".repeat(64)})
+ await owner.world("ready",{world:w.id,seed:w.seed})
+ const expired=await owner.world("invite",{world:w.id})
+ sql("UPDATE lb_invites SET expires=0 WHERE id=?",expired.id)
+ await extra.world("preview",{token:expired.token},410)
+ const revoked=await owner.world("invite",{world:w.id})
+ await owner.world("revoke",{world:w.id,id:revoked.id});await extra.world("preview",{token:revoked.token},410)
+ const first=await owner.world("invite",{world:w.id}),second=await owner.world("invite",{world:w.id})
+ await a.world("redeem",{token:first.token,claim:"A".repeat(52),confirm:true,existing:true})
+ await b.world("redeem",{token:second.token,claim:"B".repeat(52),confirm:true,existing:true})
+ assert.equal((await a.call("profile")).id,aId)
+ const i=await owner.world("invite",{world:w.id}),j=await owner.world("invite",{world:w.id})
+ const tries=await Promise.allSettled([
+   rival.world("redeem",{token:i.token,claim:"C".repeat(52),confirm:true,name:"Raccoon"}),
+   extra.world("redeem",{token:j.token,claim:"D".repeat(52),confirm:true,name:"Cedar Tree"})
+ ])
+ assert.equal(tries.filter(t=>t.status==="fulfilled").length,1)
+ assert.equal(sql("SELECT count(*) AS n FROM lb_members")[0].n,4)
+ assert.equal(sql("SELECT count(*) AS n FROM lb_guests")[0].n,1)
+ await owner.world("invite",{world:w.id},409)
+ const list=await owner.world("members",{world:w.id})
+ assert.equal(list.members.length,4)
+ assert.ok(list.invites.some(x=>x.status==="expired")||list.invites.some(x=>x.status==="revoked"))
+})
+
+test("managed player cannot host before explicit manager grant",async()=>{
+ const {env,device}=await fixture(),manager=device(),child=device()
+ await manager.google("manager");const created=await manager.call("create",{alias:aliases[3],confirm:true})
+ const id=(await manager.call("profile")).children[0].id
+ env.LB_MODE="players"
+ await child.call("words",{words:created.words,pass:created.pass})
+ await child.world("create",{name:"Managed home",seed:"c".repeat(64),confirm:true},403)
+ await child.world("grant",{id,host:true,join:true,confirm:true},403)
+ await manager.world("grant",{id,host:true,join:false,confirm:true})
+ const w=await child.world("create",{name:"Managed home",seed:"c".repeat(64),confirm:true})
+ await child.world("ready",{world:w.id,seed:w.seed})
+ const invite=await child.world("invite",{world:w.id});assert.ok(invite.token)
+ await manager.world("grant",{id,host:false,join:false,confirm:true})
+ await child.world("invite",{world:w.id},403)
+})
+
+test("pending world retry and consent-based ownership transfer revoke old invitation authority",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const owner=device(),friend=device(),outsider=device()
+ await owner.google("owner-transfer");await friend.google("friend-transfer");await outsider.google("other-transfer")
+ const original=(await owner.call("profile")).id,recipient=(await friend.call("profile")).id
+ await owner.call("nickname",{player:original,name:"Oak Leader",previous:null})
+ const pending=await owner.world("create",{name:"Pending",seed:"d".repeat(64),confirm:true})
+ await owner.world("cancel-pending",{world:pending.id,seed:"e".repeat(64)},409)
+ await owner.world("cancel-pending",{world:pending.id,seed:pending.seed})
+ const w=await owner.world("create",{name:"Ready",seed:"e".repeat(64),confirm:true})
+ await owner.world("ready",{world:w.id,seed:w.seed})
+ await owner.world("cancel-pending",{world:w.id,seed:w.seed},409)
+ const first=await owner.world("invite",{world:w.id})
+ await friend.world("redeem",{token:first.token,claim:"A".repeat(52),confirm:true,existing:true})
+ const waiting=await owner.world("invite",{world:w.id})
+ await owner.world("offer-owner",{world:w.id,id:recipient,confirm:true})
+ await outsider.world("accept-owner",{world:w.id,confirm:true},403)
+ assert.equal((await owner.world("authorize",{world:w.id})).role,"owner")
+ await friend.world("accept-owner",{world:w.id,confirm:true})
+ assert.equal((await friend.world("authorize",{world:w.id})).role,"owner")
+ assert.equal((await owner.world("authorize",{world:w.id})).role,"builder")
+ assert.equal(sql("SELECT owner FROM lb_worlds WHERE id=?",w.id)[0].owner,recipient)
+ await outsider.world("preview",{token:waiting.token},410)
+ await owner.world("invite",{world:w.id},403)
+})
+
+for(const revoke of ["replace","signout-all","logout","pass","disconnect"]){
+ test("unacknowledged invitation receipt cannot bypass "+revoke,async()=>{
+  const {env,device,sql}=await fixture();env.LB_MODE="players"
+  const owner=device(),guest=device(),attacker=device()
+  await owner.google("receipt-owner");const id=(await owner.call("profile")).id
+  await owner.call("nickname",{player:id,name:"Oak Leader",previous:null})
+  const w=await owner.world("create",{name:"Private World",seed:"f".repeat(64),confirm:true})
+  await owner.world("ready",{world:w.id,seed:w.seed})
+  const invite=await owner.world("invite",{world:w.id})
+  const request={token:invite.token,claim:"Q".repeat(52),confirm:true,name:"Test Guest",remember:true}
+  const first=await guest.world("redeem",request),person=(await guest.call("profile")).id
+  if(revoke==="disconnect"){
+   const other=device();await other.call("words",{words:first.words,pass:first.pass,remember:true})
+   const profile=await other.call("profile"),old=profile.devices.find(row=>!row.current)
+   assert(old);await other.call("disconnect",{handle:old.handle})
+  }else if(revoke==="replace"||revoke==="pass")await guest.call(revoke,{id:person,confirm:true})
+  else await guest.call(revoke)
+  assert.equal(sql("SELECT sealed FROM lb_invites WHERE id=?",invite.id)[0].sealed,null)
+  await attacker.world("redeem",request,410)
+  assert.equal(sql("SELECT count(*) AS n FROM lb_guests")[0].n,1)
+ })
+}

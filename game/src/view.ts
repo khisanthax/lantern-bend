@@ -18,7 +18,8 @@ import {
   type Style,
 } from "./art"
 import { label, pos, dist, day, type Point, type Look } from "./content"
-import { get, home, type State, type Game } from "./sim"
+import { get, home, carriedByAnyone, type State, type Game } from "./sim"
+import type { Presence } from "./room"
 import { interior, exterior, landscape } from "./environment"
 export const gameplaySpan = 13.056
 
@@ -31,6 +32,67 @@ const outsideKinds = new Set(["tree", "stone", "fiber", "berry", "well", "gate",
 export const modes = ["Automatic", "Performance", "Balanced", "High Quality"]
 import { StreetStream } from "./streetStream"
 export class View {
+  remotePlayers:Presence[]=[]
+  private remotes=new Map<string,{body:THREE.Mesh;tag:HTMLDivElement;key:string;carry?:THREE.Mesh;carryId?:string;shot?:THREE.Line}>()
+  private removeShot(line?:THREE.Line){
+    if(line){line.geometry.dispose();(line.material as THREE.Material).dispose();line.removeFromParent()}
+  }
+  private clearRemotes(){
+    for(const avatar of this.remotes.values()){dispose(avatar.body);if(avatar.carry)dispose(avatar.carry);this.removeShot(avatar.shot);avatar.tag.remove()}
+    this.remotes.clear()
+  }
+  private drawRemotes(s:State,dt:number,t:number){
+    if(!this.remotePlayers.length){if(this.remotes.size)this.clearRemotes();return}
+    const present=new Set(this.remotePlayers.map(p=>p.id))
+    const own=this.screen(this.hero.position,this.hero.position.y-this.height+2.14)
+    const labels=[{x:own.x,y:own.y}]
+    for(const [id,a] of this.remotes)if(!present.has(id)){dispose(a.body);if(a.carry)dispose(a.carry);this.removeShot(a.shot);a.tag.remove();this.remotes.delete(id)}
+    for(const p of this.remotePlayers){
+      const seat=get(s,p.seat),key=JSON.stringify([p.look,p.wear,p.pack,p.held,!!seat,!!p.carry])
+      let a=this.remotes.get(p.id)
+      if(!a||a.key!==key){
+        if(a){dispose(a.body);if(a.carry)dispose(a.carry);this.removeShot(a.shot)}
+        const body=avatar(this.style,p.look,!!seat,false,{...p.wear,pack:p.pack})
+        const tag=a?.tag||document.createElement("div")
+        tag.className="remote-player-tag"
+        if(!a)document.body.append(tag)
+        if(p.held&&!seat&&!p.carry){const held=tool(this.style,p.held);held.rotation.set(-.42,.72,0);held.position.z=-.14;body.userData.joints[3].add(held)}
+        body.position.set(p.x,p.f*rise,p.z)
+        this.scene.add(body)
+        this.remotes.set(p.id,a={body,tag,key})
+      }
+      const q=seat||p,altitude=THREE.MathUtils.clamp(((p.stair?.progress??p.f)*4.25-.25)/4,0,1)*rise
+      const walking=dist(q,a.body.position)>.025
+      a.body.position.lerp(new THREE.Vector3(q.x,altitude+.003+(seat?.id?.length? .36:0),q.z),dist(q,a.body.position)>2?1:Math.min(1,dt*15))
+      a.body.rotation.y=p.angle
+      const swing=this.reduced?0:p.cool?Math.sin(Math.PI*(1-p.cool/14)):0
+      a.body.rotation.z=p.dead?1.4:-.155*swing
+      gait(a.body,t,walking&&!this.reduced,swing,!!seat)
+      if(p.stair)climbPose(a.body,(altitude/rise)*treads,p.angle===0?-1:1,!!p.carry)
+      else if(p.carry)for(const i of [1,3])a.body.userData.joints[i].rotation.x=-1.25
+      a.body.visible=(p.f===s.p.f||!!p.stair||!!s.p.stair||(!p.f&&!home(p)))&&dist(q,this.at)<this.span*(innerWidth/innerHeight+1)
+      if(a.carry&&a.carryId!==p.carry){dispose(a.carry);a.carry=undefined}
+      const item=p.carry&&get(s,p.carry)
+      if(item&&!a.carry){a.carry=model(item,this.style,s.day);a.carryId=p.carry;a.carry.scale.setScalar(.46);this.scene.add(a.carry)}
+      if(a.carry){a.carry.visible=a.body.visible;a.carry.position.set(a.body.position.x+.43*Math.sin(p.angle)-.24*Math.cos(p.angle),a.body.position.y+.46,a.body.position.z+.43*Math.cos(p.angle)+.24*Math.sin(p.angle));a.carry.rotation.y=p.angle}
+      if(p.shot&&s.tick-p.shot.tick<5&&!this.reduced&&a.body.visible){
+        if(!a.shot){const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(6),3));a.shot=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xffe19c,transparent:true,opacity:.8}));a.shot.frustumCulled=false;this.scene.add(a.shot)}
+        const {from,to,f,tick}=p.shot,prop=a.shot.geometry.getAttribute("position"),fraction=Math.min(1,(s.tick-tick+1)/5),tail=Math.max(0,fraction-.35)
+        prop.setXYZ(0,from.x+(to.x-from.x)*tail,f*rise+1.1,from.z+(to.z-from.z)*tail)
+        prop.setXYZ(1,from.x+(to.x-from.x)*fraction,f*rise+1.1,from.z+(to.z-from.z)*fraction)
+        prop.needsUpdate=true;a.shot.visible=true
+      }else if(a.shot)a.shot.visible=false
+      if(a.tag.textContent!==p.name)a.tag.textContent=p.name
+      const point=this.screen(a.body.position,a.body.position.y-this.height+2.14)
+      a.tag.hidden=!a.body.visible||!!p.dead||!!this.preview||this.span>50||point.x<0||point.x>innerWidth||point.y<24||point.y>innerHeight
+      if(!a.tag.hidden){
+        let y=point.y-5
+        for(let n=0;n<4&&labels.some(label=>Math.abs(label.x-point.x)<100&&Math.abs(label.y-y)<20);n++)y-=22
+        labels.push({x:point.x,y})
+        a.tag.style.transform="translate3d("+Math.round(point.x)+"px,"+Math.round(y)+"px,0) translate(-50%,-100%)"
+      }
+    }
+  }
   yaw = initialYaw
   pitch = initialPitch
   daylight = false
@@ -213,6 +275,7 @@ export class View {
     if (this.mode === 0 && this.quality.sample(dt)) this.resize()
   }
   swap(s: State) {
+    this.clearRemotes()
     const style = this.style === "Blocky" ? "Storybook" : "Blocky"
     const next = this.alternate ?? {
       border: streaming ? new THREE.Group() : woodland(style),
@@ -516,7 +579,7 @@ export class View {
         (outside || ((i.f === f || (p.stair && i.kind !== "stairs")) && !this.house.visible)) &&
         (i.on || (heavyKinds.has(i.kind)&&!i.hp)) &&
         (i.gone < 0 || i.kind === "tree") &&
-        i.id !== s.carry &&
+        !carriedByAnyone(s,i.id) &&
         Math.abs(dx * sz - dz * sx) < v * asp + 3 &&
         Math.abs(dx * sx + dz * sz) * Math.sin(pitch) < v + (i.kind === "tree" ? 10 : 5)
       if (!visible) {
@@ -639,8 +702,10 @@ export class View {
         })
       }
       gait(m, t, !!u.path.length && !this.reduced, 0, false, true)
-      m.position.set(u.x, !this.reduced && u.path.length ? 0.045 * Math.abs(Math.sin(0.008 * t)) : 0, u.z)
-      const aim = (u.hitAt && get(s, u.focus)) || u.path[0] || p
+      const y=!this.reduced && u.path.length ? 0.045 * Math.abs(Math.sin(0.008 * t)) : 0
+      if(this.remotePlayers.length&&dist(u,m.position)<2)m.position.lerp(new THREE.Vector3(u.x,y,u.z),Math.min(1,dt*15))
+      else m.position.set(u.x,y,u.z)
+      const aim = (u.hitAt && (get(s, u.focus)||this.remotePlayers.find(other=>"player:"+other.id===u.focus))) || u.path[0] || p
       m.rotation.y = Math.atan2(aim.x - u.x, aim.z - u.z)
       if (u.hitAt && !this.reduced) {
         const remaining = u.hitAt - s.tick
@@ -689,6 +754,7 @@ export class View {
       this.border.visible = false
       this.streets.update(this.at.x, this.at.z, Math.hypot(asp, 1 / Math.max(0.22, Math.sin(pitch))) * v + 22)
     }
+    this.drawRemotes(s,dt,t)
     this.renderer.render(this.scene, this.camera)
     this.init = false
   }

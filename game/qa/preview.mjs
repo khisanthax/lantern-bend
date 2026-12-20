@@ -26,7 +26,9 @@ try {
     errors.push(e.message)
     console.error(e.message)
   })
-  await p.goto("http://127.0.0.1:5177")
+  const localOrigin=process.env.LB_QA_ORIGIN||"http://127.0.0.1:5177"
+  assert.match(localOrigin,/^http:\/\/127\.0\.0\.1:\d{4,5}$/)
+  await p.goto(localOrigin)
   await p.waitForFunction(() => window.lb?.view.items.size > 0)
   console.log(engine, width, height, await p.evaluate(() => lb.view.driver))
   const tap = async (id) => {

@@ -13,7 +13,7 @@ The owner controls sequencing and scope. The targets below describe acceptance c
 | A · Illustrated house and stairs | Live on development, art review and physical iPad checks pending | [Review the four changes](docs/playtesting/illustrated-stairs.md), especially the camera cutaway, movement with the shelf, tree silhouettes and sustained frame time. |
 | A · Google player access | Deployed to development, real-account acceptance pending | Protected assets and sign-in pages passed live checks. Verify a previously unlisted Google player twice, the original manager, managed login and separate browser worlds. See [results](docs/playtesting/login.md#verified-google-player-enrollment). |
 | A · Performance | Deployed privately, signed-in hosted retest pending | [Performance comparison and checks](docs/playtesting/performance-deployment.md). Verify hosted login, progress and play with a disposable player. Sustained 30 FPS in physical iPad Safari remains open. |
-| B · Live friends | Planned | Four independent clients, owner away, reconnect and replay without duplicate rewards |
+| A · Shared worlds and invitations | Local candidate, verification in progress | [Acceptance matrix](docs/playtesting/shared-worlds.md). Four authenticated clients, owner away, persistent authoritative gameplay, secure enrollment and reconnect without duplicate rewards. Independent final review, hosted evaluation and physical devices remain open. |
 | C · Town and forest | Planned | Four blocks, eight shops, renewable resources, routes, professions and collections |
 | D · Neighborhood defense | Planned | Rebuild homes with stable floor plans, invite residents, manage upkeep and defend a street |
 | E · Campaign | Planned | Five sites and bosses, fair solo completion, continued play and compatible save upgrades |
@@ -27,7 +27,7 @@ Follow the [guide](game/README.md) and the [local](docs/playtesting/milestone-a.
 3. Run Day 1 and Try Night 3 in isolated slots using one clock and simulation. Verify attacks, damage, gold, respawn, sleep and dawn.
 4. Show both art styles on the same running save. Prove state parity headlessly, during a swap and after reload. Check desktop and touch layouts. Follow the [playtest guide](docs/playtesting/README.md).
 
-The [development Worker](infrastructure/preview/README.md) requires an approved player account. Reverify the target and access controls before every change. No public game endpoint is authorized. The owner brought player authentication forward from B. Live multiplayer and any production release remain separate decisions.
+The [development Worker](infrastructure/preview/README.md) requires an approved player account. Reverify the target and access controls before every change. No public game endpoint is authorized. The owner brought player authentication and live shared-world multiplayer forward into A. Production and unrelated later milestone features require separate authorization.
 
 ## Town and grove
 
@@ -43,11 +43,11 @@ Check badge readability and touch selection on physical Safari. Retain independe
 
 ## Consolidation review
 
-Preserve all Milestone A features and [private build inputs](docs/private-build.md). The Menu fix is a local candidate. Stable designation requires independent acceptance, fresh main verification and matching release evidence. No Milestone B work.
+Preserve all Milestone A features and [private build inputs](docs/private-build.md). The Menu fix is a local candidate. Stable designation requires independent acceptance, fresh main verification and matching release evidence. Only the explicitly approved shared-world multiplayer work is included in A.
 
 ### Crafting v2 expansion · review
 
-[Track C01–C20](docs/playtesting/crafting-v2.md). Verify the 185-action tree, six stations, inventory, world resources, roaming groups, scheduled defenses and no-loss recovery. Keep private activation gated on exact review, reproducibility and protected continuity checks. Milestone B remains deferred.
+[Track C01–C20](docs/playtesting/crafting-v2.md). Verify the 185-action tree, six stations, inventory, world resources, roaming groups, scheduled defenses and no-loss recovery. Keep private activation gated on exact review, reproducibility and protected continuity checks. Unrelated later milestone work remains deferred.
 
 ### Survivor’s Journal and home defense · live on development
 

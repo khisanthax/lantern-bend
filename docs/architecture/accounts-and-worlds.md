@@ -1,8 +1,8 @@
 # Account and world contract
 
-The owner requested continuity with an existing private system. This independent specification carries forward the approved behavior. No source, player records, provider clients, sessions, keys, account links or service dependencies cross the project boundary. The real-time room is a proposed extension.
+The owner requested continuity with an existing private system. This independent specification carries forward the approved behavior. No source, player records, provider clients, sessions, keys, account links or service dependencies cross the project boundary. The owner authorized live multiplayer in Milestone A on 2026-12-19. This contract is being implemented under the [shared worlds decision](../decisions/shared-worlds.md).
 
-The [player access implementation](../../infrastructure/login/README.md) brings sign-in and recovery forward. The development site now requires an individual account. The shared gate is retired. Browser worlds remain device-local. The directory contains authentication records only. World creation on a server, memberships and live rooms remain future work.
+The [player access implementation](../../infrastructure/login/README.md) brings sign-in and recovery forward. The development site now requires an individual account. The shared gate is retired. Browser worlds remain device-local. The directory preserves authentication records and adds serialized world creation, membership and invitation metadata in the candidate. Live gameplay belongs to a separate room namespace. The existing personal and practice save formats remain local.
 
 ## Sign-in and recovery
 
@@ -17,15 +17,15 @@ The [player access implementation](../../infrastructure/login/README.md) brings 
 
 One personal world and at most one active shared membership per account. Four shared seats include the owner. Keep last successful world, saved status, world switcher, menu and sign-out accessible independently.
 
-1. **Create World** assigns one owner. **Copy Code** shares a reusable private join code until disabled or rotated. Owners may view or regenerate it. Existing members retain access when joins close.
-2. **Join World** accepts a code, previews the name and seats, then commits only on confirmation. Recheck access and capacity in the same transaction, including competing claims on the final seat. Allow the owner to be offline.
+1. **Create World** assigns one owner. **Invite Player** generates a single-use private link and QR that expires after 24 hours. This supersedes the reusable code proposal. Existing members retain access when joins close.
+2. **Join World** previews a single-use invitation, then atomically enrolls an invited player or grants membership to the authenticated recipient on confirmation. Recheck access and capacity in the same transaction, including competing claims on the final seat. Allow the owner to be offline.
 3. Friend codes have a different purpose. Require mutual acceptance. Friendship grants no admission. Support blocking, removal, leave and safe ownership transfer. Managed players start with only the assigned manager's world available. Hosting, other joins and friend features need separate grants.
 4. Recheck active account, manager grants, membership, world role and policy version at commit. Invalidate live access on revocation. Owners control property and approvals, builders manage shared structures, helpers use assigned spaces and personal items. Protect other members' belongings. Confirm shared spending and require owner approval above 20 gold for a non-owner. World rank conveys no account authority.
 5. Keep bag, skills, personal gold and equipped look per member per world. Share the clock, house funds, damage, chests and story. Keep account cosmetics separate from earned world furniture.
 
-## Real-time proposal and recovery
+## Real-time authority and recovery
 
-Use an authenticated Worker with one authoritative room per active world, for example a SQLite-backed Durable Object with WebSockets. Keep the same simulation contract as local practice. D1 holds identities, grants, memberships and durable revisions. Select one writer for each record and avoid dual writes across uncoordinated stores. Only a solo game preview is hosted. No room binding is active.
+Use an authenticated Worker with one authoritative room per active world, for example a SQLite-backed Durable Object with WebSockets. Keep the same simulation contract as local practice. Keep identity, membership and invitation redemption metadata in the existing serialized directory so account creation and admission can commit together. A separate purpose-specific room binding owns gameplay revisions. Never reset or replace the directory. No shared-room binding has yet been activated.
 
 Assign a unique command ID and monotonic sequence. Allow one controller per account in a world. Serialize collisions, harvesting, placement, hits, rewards and sleep. Reject invalid actions. Atomically record the state change, receipt and revision conditional on the expected head. A retry returns its existing receipt. Reconnect with the last acknowledged sequence and a snapshot plus ordered tail. Remove stale voters and freeze empty worlds. Advance time once regardless of client count.
 

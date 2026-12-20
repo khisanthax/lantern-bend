@@ -33,3 +33,11 @@ Recheck the development profile and live status before and after activation. Mat
 The [Google audience rules](https://support.google.com/cloud/answer/15549945?hl=en) describe the basic sign-in exception in testing. Use the [verified subject](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) for identity. A third-party email address does not establish entitlement to a grant. The development client uses Google Identity Services sign-in only. No publishing or new scopes are needed for this change.
 
 For this update, restore the exact preceding players-mode Worker **and its matching asset version** from the pinned development receipt. Confirm identical namespace, bindings, route and host before redirecting traffic. The preceding version denies newly enrolled independent profiles. Leave those rows and all browser saves intact for a corrected deployment. Never downgrade to a shared code or verification mode. Recheck asset denial, the manager and managed return after recovery.
+
+## Shared-world candidate (local acceptance)
+
+The existing player directory and login secrets remain in use. The candidate adds directory tables for world invitations, enrollment receipts, membership and role changes, alongside a separate SQLite room binding. The user's display name is changeable without changing account or browser save ownership. Existing recovery, Google enrollment and managed login remain available under Account → Sign-in settings.
+
+Private invitation links use a random single-use fragment with 24-hour expiry. Invited friends choose their own names and explicitly confirm permission. Their first browser is approved as part of atomic enrollment. The response offers three private returning-login words and an optional new-browser setup pass. A signed-in recipient instead accepts using their current account. Room ownership cannot grant account management authority.
+
+See the [room runtime and compatible recovery procedure](../../docs/architecture/shared-room-runtime.md) and [acceptance dashboard](../../docs/playtesting/shared-worlds.md). The prior development release remains active until the exact candidate, compatible disabled version and required review are verified. No account data or browser saves are reset during application rollback.

@@ -1,0 +1,7 @@
+.shared-world-settings{display:grid;gap:.65rem}
+.shared-world-settings img{display:block;max-width:100%;height:auto;margin:auto;background:white;border:4px solid white;border-radius:6px}
+.shared-world-settings input{box-sizing:border-box;width:100%;min-height:48px;padding:8px;border-radius:8px}
+.shared-member{padding:10px;border:1px solid #849692;border-radius:10px;display:grid;gap:5px}
+.shared-member small{display:block}
+#shared-status{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:10;background:#233329ed;color:white;border-radius:8px;padding:6px 12px;pointer-events:none;font-size:14px}
+.remote-player-tag{position:fixed;left:0;top:0;z-index:4;pointer-events:none;font-size:13px;font-weight:800;background:#172631de;color:white;border:1px solid #dfd4a5;border-radius:8px;padding:2px 8px;text-shadow:0 1px 2px #000;white-space:nowrap}

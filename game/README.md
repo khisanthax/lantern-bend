@@ -16,6 +16,17 @@ Use a regular Safari tab in landscape. Keep the same player and browser for your
 - **Try Night 3** opens a separate practice save. Use **Resume Night 3** to continue it. In practice, open **Menu** for **Restart Night 3** or **Return to Personal World**. Restart requires confirmation. Do not clear site data.
 - In **Menu**, tap **Graphics** to cycle through **Automatic**, **Performance**, **Balanced** and **High Quality**. Try Performance on a slower tablet. **Daylight Mode** keeps nights bright. The wave banner and clock still show danger. **Frame rate** shows local three-second readings without sending data.
 
+## Playing together — shared-world candidate
+
+This feature is under local authenticated testing. It will appear on the development site only after approved deployment.
+
+- In **Menu → My World / Play Together**, choose your own device-local world or your shared world. Create a fresh shared world or choose **Copy my personal world** to copy the original once.
+- Open **Account → Invite Player**. Send the private QR image or copy the invitation link to a friend. It expires after 24 hours and works once. You can revoke unused invitations in Account.
+- Your friend opens the link, selects a username, confirms permission and joins. They receive their private three-word login and optional new-device setup pass. Save these securely for later. Existing players can sign in and accept using the same account.
+- Up to four players share one world with its own clock, enemies, resources, storage and house. Your bag, equipment, health, personal gold and quests remain your own. Names above teammates identify them. The room saves on the server and pauses when everyone leaves.
+- The owner manages the roster and construction permissions under Account. A helper can gather, fight, craft and use shared storage. Ask the owner before placing or moving furniture.
+- Choose **Return to My World** in Menu to continue your original device-local save. Practice remains separate. You can change your display name in **Account → Username** without moving your account or saves.
+
 ## Illustrated development preview
 
 This branch starts new players in Storybook. A saved Blocky preference still wins. Try **+**, **−**, the wheel or a two-finger pinch. **Follow player** restores your playing distance after a floor or block view. Dressing up has its own close-up.

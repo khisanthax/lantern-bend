@@ -1,5 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose"
 import { aliases, threeWords } from "./words.mjs"
+import { worldSchema, worldAction, guest } from "./world-directory.mjs"
+import { availableName } from "./player-name.mjs"
 
 const keys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"), {
   timeoutDuration: 4500,
@@ -76,7 +78,7 @@ const schema = [
   "CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,start INTEGER,hits INTEGER,blocked INTEGER)",
 ]
 export function initialize(sql) {
-  for (const ddl of schema) sql(ddl)
+  for (const ddl of [...schema,...worldSchema]) sql(ddl)
 }
 
 // SQLite calls inside a critical section are synchronous. Never hold a transaction
@@ -99,6 +101,7 @@ export async function act(db, env, input, source = keys) {
   const active = (p) => {
     if (!p || p.paused) return false
     if (p.subject) return ["manager", "player"].includes(role(p))
+    if(openPlayers&&guest(sql,p.id))return true
     const parent = one("SELECT * FROM people WHERE id=?", p.manager)
     return !!parent && !parent.paused && role(parent) === "manager"
   }
@@ -126,6 +129,14 @@ export async function act(db, env, input, source = keys) {
     return atomic(() => {
       const p = signed()
       requireTrue(a.player === p.id, 409)
+      if (a.name !== undefined) {
+        requireTrue(a.previous===p.alias||a.check===true,409)
+        const checked=availableName(sql,a.name,p.id)
+        if(a.check===true)return out(checked)
+        requireTrue(checked.available,409)
+        sql("UPDATE people SET alias=? WHERE id=?",checked.name,p.id)
+        return out({name:checked.name,managed:!!p.manager||guest(sql,p.id)})
+      }
       if (a.base !== undefined) {
         requireTrue(!p.manager && !!p.subject && aliases.includes(a.base))
         requireTrue(a.previous === p.alias, 409)
@@ -140,7 +151,7 @@ export async function act(db, env, input, source = keys) {
         for (let i = 0; i < 64; i++) {
           const candidate = base + " " + (start + i)
           if (candidate === name) break
-          if (!one("SELECT 1 FROM people WHERE alias=?", candidate)) {
+          if (!one("SELECT 1 FROM people WHERE lower(alias)=lower(?)", candidate)) {
             sql("UPDATE people SET alias=? WHERE id=?", candidate, p.id)
             name = candidate
             break
@@ -148,7 +159,7 @@ export async function act(db, env, input, source = keys) {
           requireTrue(i < 63, 409)
         }
       }
-      return out({ name, managed: !!p.manager })
+      return out({ name, managed: !!p.manager || guest(sql,p.id) })
     })
   }
   if (task === "profile") {
@@ -161,14 +172,15 @@ export async function act(db, env, input, source = keys) {
       now(),
     )
     const children = manager
-      ? sql("SELECT id,alias,paused FROM people WHERE manager=? ORDER BY alias", p.id)
+      ? sql("SELECT p.id,p.alias,p.paused,COALESCE(g.host,0) AS worldHost,COALESCE(g.other_join,0) AS worldJoin FROM people p LEFT JOIN lb_world_grants g ON g.person=p.id AND g.manager=p.manager WHERE p.manager=? ORDER BY p.alias", p.id)
       : []
     return out({
       signed: true,
       id: p.id,
       manager,
       names: manager ? aliases.filter((n) => !children.some((c) => c.alias === n)) : [],
-      managed: !!p.manager,
+      managed: !!p.manager||guest(sql,p.id),
+      invited: guest(sql,p.id),
       alias: p.alias,
       handle: p.handle,
       backup: !!p.backup,
@@ -199,8 +211,12 @@ export async function act(db, env, input, source = keys) {
     sql("DELETE FROM " + table + " WHERE expires<=?", now())
   sql("DELETE FROM limits WHERE start<? AND blocked<=?", now() - 1800, now())
   if (task === "logout") {
-    sql("DELETE FROM sessions WHERE digest=?", sid)
-    return out({}, [cookie("session", "", 0)])
+    return atomic(()=>{
+      const actor=current()
+      if(actor)sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",actor.id)
+      sql("DELETE FROM sessions WHERE digest=?", sid)
+      return out({}, [cookie("session", "", 0)])
+    })
   }
   const freshToken = token(),
     session = await hash("session", freshToken)
@@ -222,6 +238,10 @@ export async function act(db, env, input, source = keys) {
       kind,
     )
     return out({ ok: true }, [cookie("session", freshToken, remember ? duration : null), ...set])
+  }
+  if (task.startsWith("world-")) {
+    requireTrue(openPlayers,403)
+    return worldAction({sql,atomic,one,task,a,now,hash,random,token,cookie,readCookie,cookies,sid,role,active,current,signed,out,requireTrue,addSession,throttle,sourceKey})
   }
   if (task === "start" || task === "google") {
     const client = env.LB_GOOGLE_CLIENT
@@ -301,7 +321,7 @@ export async function act(db, env, input, source = keys) {
     throttle("browser-" + proof, 8, 600)
     return atomic(() => {
       const person = one("SELECT * FROM people WHERE words=?", digest)
-      requireTrue(active(person) && person.manager)
+      requireTrue(active(person) && (person.manager||guest(sql,person.id)))
       const exists =
         known &&
         one("SELECT 1 FROM browsers WHERE person=? AND proof=? AND expires>?", person.id, proof, now())
@@ -322,6 +342,7 @@ export async function act(db, env, input, source = keys) {
   const actor = signed()
   throttle("account-" + actor.id, 24, 300)
   const revoke = (id) => {
+    sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",id)
     sql("DELETE FROM sessions WHERE person=?", id)
     sql("DELETE FROM browsers WHERE person=?", id)
     sql("DELETE FROM passes WHERE person=?", id)
@@ -334,6 +355,7 @@ export async function act(db, env, input, source = keys) {
     const row = one("SELECT * FROM sessions WHERE person=? AND handle=?", actor.id, clean(a.handle))
     requireTrue(row && row.handle !== actor.handle)
     if (row.proof) {
+      sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",actor.id)
       sql("DELETE FROM browsers WHERE person=? AND proof=?", actor.id, row.proof)
       sql("DELETE FROM sessions WHERE person=? AND proof=?", actor.id, row.proof)
     } else sql("DELETE FROM sessions WHERE person=? AND handle=?", actor.id, row.handle)
@@ -350,14 +372,15 @@ export async function act(db, env, input, source = keys) {
   return atomic(() => {
     const self = signed()
     const manager = role(self) === "manager"
-    requireTrue(manager || (task === "pass" && self.manager && self.id === id))
+    const ownGuest=guest(sql,self.id)&&self.id===id
+    requireTrue(manager || (task === "pass" && (self.manager||ownGuest) && self.id === id) || (task==="replace"&&ownGuest))
     if (create) {
       requireTrue(aliases.includes(a.alias) && a.confirm === true)
-      requireTrue(!one("SELECT 1 FROM people WHERE alias=?", a.alias), 409)
+      requireTrue(!one("SELECT 1 FROM people WHERE lower(alias)=lower(?)", a.alias), 409)
       sql("INSERT INTO people(id,manager,alias) VALUES(?,?,?)", id, self.id, a.alias)
     }
     const p = one("SELECT * FROM people WHERE id=?", id)
-    requireTrue(p?.manager && (manager ? p.manager === self.id : self.id === p.id))
+    requireTrue(p && (p.manager && (manager ? p.manager===self.id : self.id===p.id)||ownGuest))
     if (["pause", "resume", "forget"].includes(task)) {
       requireTrue(a.confirm === true)
       if (task !== "resume") revoke(id)
@@ -371,6 +394,7 @@ export async function act(db, env, input, source = keys) {
       revoke(id)
       sql("UPDATE people SET words=? WHERE id=?", digest, id)
     }
+    sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",id)
     sql("INSERT OR REPLACE INTO passes VALUES(?,?,?)", id, passHash, now() + day)
     return out({ words, pass })
   })

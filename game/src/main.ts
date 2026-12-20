@@ -68,6 +68,8 @@ import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
 import { importPreview, store } from "./store"
 import { placeName, initName, displayName, editName } from "./username"
+import { RoomClient } from "./room-client"
+import { sharedMenu } from "./shared-menu"
 import { guardPlayer, player, prefix } from "./player"
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!
 const hud = $("#hud"),
@@ -270,6 +272,16 @@ let practiceExists = slot === "practice" || !!(await store.load("practice").catc
 const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
 const g = new Game(s)
 let port = localSession(g)
+let sharedClient:RoomClient|undefined
+let sharedRole:"owner"|"builder"|"helper"="helper"
+let pendingSharedPanel=""
+const sharedEnabled=!!player&&document.querySelector<HTMLMetaElement>('meta[name="lb-shared"]')?.content==="enabled"
+const sharedKey=prefix+"lb-active-shared"
+const sharedStatus=document.createElement("div")
+sharedStatus.id="shared-status"
+sharedStatus.hidden=true
+sharedStatus.setAttribute("role","status")
+document.body.append(sharedStatus)
 const sound = new Soundtrack(() => s.wave > 0, prefix)
 document.addEventListener("pointerdown", () => sound.unlock())
 document.addEventListener("pointerup", () => sound.unlock())
@@ -294,6 +306,7 @@ g.entryVisible=q=>view.entryVisible(q,g.s.p)
 view.daylight = localStorage[streamPrefix + prefix + "daylight"] === "1"
 const keys = new Set<string>()
 function cmd(action: Action) {
+  if(sharedClient){if(!sharedClient.action(action))say("Reconnect before performing that action");return}
   dispatch(port, g, action)
   events()
 }
@@ -331,6 +344,7 @@ function events() {
   }
 }
 async function save() {
+  if(sharedClient){saving="Auto-save";return true}
   if (recovery) return
   try {
     saving = "Saving"
@@ -352,6 +366,7 @@ async function switchWorld(to: Slot, reset = false) {
   )
     return
   if (!(await save())) return
+  if(sharedClient){sharedClient.close();sharedClient=undefined;sessionStorage.removeItem(sharedKey);sharedStatus.hidden=true;view.remotePlayers=[];pendingSharedPanel=""}
   if (to === "practice") practiceExists = true
   try {
     const loaded = reset ? undefined : await store.load(to)
@@ -385,7 +400,63 @@ async function switchWorld(to: Slot, reset = false) {
     open("recovery")
   }
 }
+async function enterShared(id:string){
+  if(!player||!sharedEnabled||recovery||!(/^[A-Z2-9]{26}$/.test(id)))return
+  if(sharedClient?.id===id){close();return}
+  if(!(await save()))return
+  sharedClient?.close()
+  close(false)
+  pad.reset();keys.clear();ghost=null;view.focus=null;view.zoom=gameplaySpan;view.init=true;acc=0;running=false
+  sharedStatus.hidden=false
+  saving="Auto-save"
+  let panelReceipt=0,previousCarry="",livePanelKey=""
+  const client=new RoomClient(id,player,message=>{
+    if(sharedClient!==client)return
+    if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
+    view.remotePlayers=message.players
+    sharedRole=message.role
+    g.station=message.station
+    g.isSprinting=message.sprinting
+    g.sprintExhausted=message.exhausted
+    if(message.shot)g.shot={...message.shot,world:s}
+    else g.shot=undefined
+    g.events.push(...message.events)
+    sessionStorage.setItem(sharedKey,id)
+    if(pendingSharedPanel&&s.paused){const next=pendingSharedPanel;pendingSharedPanel="";open(next)}
+    if(!s.paused&&(panel==="look"||panel==="room"))close(false)
+    const changed=message.ack!==panelReceipt
+    if(changed&&pendingSharedPanel&&!s.paused)pendingSharedPanel=""
+    panelReceipt=message.ack
+    if(s.carry&&!previousCarry&&panel==="move"){
+      rot=get(s,s.carry).rot;ghost=null;close(false);say("Tap a spot, rotate, then Place")
+    }
+    if(previousCarry&&!s.carry){ghost=null;if(s.paused&&panel!=="look")open("room")}
+    previousCarry=s.carry
+    events()
+    let data:unknown
+    if(panel==="storage")data=[s.storage,s.p.bag]
+    else if(panel==="bag")data=[s.p.bag,kit(s).quick,kit(s).weapon,kit(s).wear,kit(s).pack]
+    else if(panel==="journal")data=s.p.xp
+    else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.p.xp,!!s.craft,g.station,get(s,g.station)?.charges,get(s,g.station)?.f,get(s,g.station)?.on]
+    else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
+    else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f&&i.on).map(i=>[i.id,i.x,i.z])]
+    const key=panel+JSON.stringify(data)
+    if((changed||key!==livePanelKey)&&panel&&!["username","account","worlds","look"].includes(panel)&&!aside.matches(":active")){
+      const focused=aside.querySelector<HTMLElement>(":focus")?.dataset.do
+      renderPanel()
+      if(focused)Array.from(aside.querySelectorAll<HTMLElement>("[data-do]")).find(el=>el.dataset.do===focused)?.focus({preventScroll:true})
+      livePanelKey=key
+    }else if(!panel||["username","account","worlds","look"].includes(panel))livePanelKey=key
+  },(message,fatal)=>{
+    sharedStatus.textContent=message
+    sharedStatus.hidden=message==="Connected"
+    if(fatal)void switchWorld("normal").then(()=>say(message))
+  })
+  sharedClient=client
+  client.connect()
+}
 function close(resume = true) {
+  pendingSharedPanel=""
   if (panel === "look") {
     view.preview = null
     view.focus = null
@@ -414,6 +485,7 @@ function itemSourceCount(key:string,n:number){return `${friendly(key)} ${s.p.bag
 let journalSelected=""
 let journalTab="Active"
 function open(name: string) {
+  if(sharedClient&&sharedRole==="helper"&&(name==="room"||name==="move"))return say("Ask the world owner for construction permission.")
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
   if (panel === "look" && name !== "look") close(false)
@@ -421,7 +493,10 @@ function open(name: string) {
   if (name === "look" || name === "room") {
     const why = restriction(s, name === "look")
     if (!s.paused && why) return say(why)
-    if (!s.paused) cmd({ type: "pause" })
+    if (!s.paused) {
+      if(sharedClient)pendingSharedPanel=name
+      cmd({type:"pause"})
+    }
     if (!s.paused) return
     if (name === "look" && panel !== "look") {
       zoomBefore = view.zoom
@@ -441,7 +516,7 @@ function open(name: string) {
   pad.reset()
   panel = name
   journalTracker.hidden=true
-  if(name==="bag")g.learn("bag")
+  if(name==="bag"){if(sharedClient)cmd({type:"journal-view",page:"bag"});else g.learn("bag")}
   aside.hidden = false
   keys.clear()
   renderPanel()
@@ -528,7 +603,7 @@ function renderPanel() {
   if(panel==="journal"){
     const group=quests.filter(q=>journalTab==="Completed"?completed(s,q):journalTab==="Upcoming"?!completed(s,q)&&!unlocked(s,q):!completed(s,q)&&unlocked(s,q))
     const selected=quests.find(q=>q.id===journalSelected)
-    html=heading("Survivor’s Journal")+`<p>${quests.filter(q=>completed(s,q)).length}/30 · ${s.p.xp.survivor||0}/775 XP</p><div class="journal-tabs">${["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")}</div>`
+    html=heading("Survivor’s Journal")+(player?"<details><summary>Playing together</summary><p>Open Worlds to create a shared world or copy your personal world. Invite from Account and send your friend the private QR. They choose a username and join. Follow names above teammates, defend the same house, and use the shared cupboard to exchange supplies. Return to My World from Menu; your personal save stays separate.</p></details>":"")+`<p>${quests.filter(q=>completed(s,q)).length}/30 · ${s.p.xp.survivor||0}/775 XP</p><div class="journal-tabs">${["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")}</div>`
     if(selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
     let lastChapter=0
     html+=group.map(q=>{const n=progress(s,q);const chapter=q.chapter!==lastChapter?`<h2 class="quest-chapter">${["Welcome Home","Know Your House","Gather Supplies","Learn to Craft","Fortify Your Home","Survive the Night"][q.chapter-1]}</h2>`:"";lastChapter=q.chapter;return chapter+`<div class="quest-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<span>${completed(s,q)?"✓ ":""}${q.title}<small>${q.location} · ${n.done}/${n.total} · ${q.reward} XP</small></span>${btn("jdetail-"+q.id,"Details")}</div>`}).join("")
@@ -538,14 +613,15 @@ function renderPanel() {
     row(value, btn(id, word + " · " + value, i, "", word))
   const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
   if (panel === "username")
-    html = heading("Username") + '<section id="username-settings"></section>' + btn("menu", "Menu")
+    html = heading("Username") + '<section id="username-settings"></section>' + btn(player?"account":"menu",player?"Account":"Menu")
+  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Worlds")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Sign-in settings","House"):"")+'<section class="shared-world-settings"></section>'+btn("menu","Menu")
   if (panel === "menu") {
     const toggle = (on: boolean) => (on ? "On" : "Off")
     html =
-      heading(slot === "practice" ? "Night 3 · Practice" : "Personal World") +
+      heading(sharedClient?"Shared World":slot === "practice" ? "Night 3 · Practice" : "Personal World") +
       btn("close", "Continue", "Play", "primary") +
-      row("<span data-name-label></span>", btn("username", "Username", "Star")) +
-      (slot === "normal"
+      (sharedEnabled?btn("worlds","My World / Play Together","House"):player?"":row("<span data-name-label></span>", btn("username", "Username", "Star"))) +
+      (sharedClient?row("Personal World",btn("return","Return to My World","House")):slot === "normal"
         ? row(
             "Night 3 · Practice",
             btn("practice", practiceName(), "Moon", "", practiceExists ? "Resume" : "Try"),
@@ -561,12 +637,12 @@ function renderPanel() {
       setting("fps", "Performance", toggle(!readout.hidden)) +
       setting("reduced", "Motion", view.reduced ? "Reduced" : "Full") +
       (player ? btn("account", "Account", "House") : "") +
-      '<div class="actions">' +
+      (sharedClient?"<p>Shared progress saves automatically.</p>":'<div class="actions">' +
       btn("save", "Save", "Save") +
       btn("backup", "Restore previous save", "Undo2") +
       btn("export", "Export") +
       btn("import", "Import") +
-      "</div>" +
+      "</div>") +
       "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag · Look<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>"
   }
   if (panel === "recovery")
@@ -578,7 +654,7 @@ function renderPanel() {
   if (panel === "look")
     html =
       heading("Wardrobe") +
-      "<p>Paused</p><strong>Skin tone</strong>" +
+      (sharedClient?"<p>Your movement is paused. Friends keep playing.</p>":"<p>Paused</p>")+"<strong>Skin tone</strong>" +
       swatches("skin", skins) +
       choices("hair", "Hair") +
       swatches("dye", hairColors) +
@@ -621,8 +697,8 @@ function renderPanel() {
       "</footer>"
   if (panel === "room")
     html =
-      heading("My room") +
-      "<p>Paused</p>" +
+      heading(sharedClient?"Shared room":"My room") +
+      (sharedClient?"<p>Your movement is paused. Friends keep playing.</p>":"<p>Paused</p>") +
       ["moon", "stars", "lamp", "rug"]
         .map((id) =>
           row(
@@ -638,7 +714,7 @@ function renderPanel() {
         )
         .join("") +
       btn("move", "Move a piece", "Armchair") +
-      btn("undo", "Undo last edit", "Undo2") +
+      (sharedClient?"":btn("undo", "Undo last edit", "Undo2")) +
       btn("close", "Done", "Play", "primary")
   if (panel === "move")
     html =
@@ -650,7 +726,7 @@ function renderPanel() {
               i.kind,
             )) &&
             i.f === p.f &&
-            i.on,
+            i.on&&!s.roomCarried?.includes(i.id),
         )
         .map((i) => {
           const title = i.id.startsWith("bag")
@@ -786,9 +862,9 @@ function renderPanel() {
     const enough = (r: typeof active) => !missing(r)
     html =
       heading(station==="hands"?"Craft":friendly(station)+" · "+rank)+
- (site?'<section class="improve">'+btn("shiftstation","Move","Armchair")+(up?
+ (site?'<section class="improve">'+(sharedClient&&sharedRole==="helper"?"<p>Ask the owner for construction permission to move or upgrade this station.</p>":btn("shiftstation","Move","Armchair"))+(up?
  '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+(p.bag[k]||0)+'/'+n+((p.bag[k]||0)>=n?" ✓":"")+'</span>').join("")+'</div>'+
- btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft?"<button disabled":"<button")+
+ btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft||!!sharedClient&&sharedRole==="helper"?"<button disabled":"<button")+
  '<b>'+missing(up)+'</b><details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
  '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+
       '<div class="plans">' +
@@ -872,6 +948,10 @@ function renderPanel() {
   const scroll = aside.scrollTop
   aside.innerHTML = html
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
+  if(sharedEnabled&&(panel==="account"||panel==="worlds"))void sharedMenu(aside.querySelector<HTMLElement>(".shared-world-settings")!,{
+    mode:panel,current:sharedClient?.id||"",enter:id=>void enterShared(id),personal:()=>void switchWorld("normal"),account:()=>open("account"),
+    copy:async()=>{if(!sharedClient&&slot==="normal"){if(!(await save()))throw Error("Personal save unavailable");return structuredClone(s)}const personal=await store.load("normal");if(!personal)throw Error("Open My World and save it first.");return personal}
+  })
   const labelNode = aside.querySelector("[data-name-label]")
   if (labelNode) labelNode.textContent = displayName()
   aside.dataset.panel = panel
@@ -902,13 +982,13 @@ function doAction(key: string) {
  return
 }
   if(key==="journal"){journalTab=["Active","Upcoming","Completed"][s.p.xp.journal_tab||0]||"Active";journalSelected=quests[(s.p.xp.journal_selected||0)-1]?.id||"";open("journal");return}
-  if(key==="jcollapse"){s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true;return}
-  if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true;renderPanel();return}
-  if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true;open("journal")}return}
-  if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){toggleTrack(s,q);g.changed=true;renderPanel()}return}
+  if(key==="jcollapse"){if(sharedClient)cmd({type:"journal-settings",collapsed:!s.p.xp.quest_collapsed});else{s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true}return}
+  if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";if(sharedClient)cmd({type:"journal-settings",tab:Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab)),selected:0});else{s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true}renderPanel();return}
+  if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";if(sharedClient)cmd({type:"journal-settings",selected:q.order+1,tab:["Active","Upcoming","Completed"].indexOf(journalTab)});else{s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true}open("journal")}return}
+  if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){if(sharedClient)cmd({type:"journal-track",id:q.id});else {toggleTrack(s,q);g.changed=true}renderPanel()}return}
   if(parts[0]==="jlocate"){const q=quests.find(q=>q.id===parts[1]);if(q){if(q.location==="Forest"||q.location==="Yard"||q.location==="Outdoors"){pick=q.location==="Forest"?1:0;open("map")}else open("nearby")}return}
   if (parts[0] === "item") {
-    if(panel==="bag"&&s.p.bag[parts[1]])g.learn("inspect")
+    if(panel==="bag"&&s.p.bag[parts[1]]){if(sharedClient)cmd({type:"journal-view",page:"inspect",key:parts[1]});else g.learn("inspect")}
     chosen = parts[1]
     renderPanel()
     return
@@ -1061,11 +1141,11 @@ function doAction(key: string) {
       switchWorld("practice", true)
       break
     case "account":
-      if (player)
-        void save().then(() => {
-          if (saving === "Saved" || recovery || confirm("Save failed. Leave the game anyway?"))
-            location.assign("/players")
-        })
+    case "worlds":
+      if(player){if(recovery)location.assign("/players");else open(key)}
+      break
+    case "signin-settings":
+      if(player)void save().then(ok=>{if(ok||recovery||confirm("Save failed. Leave the game anyway?")){sharedClient?.close();location.assign("/players")}})
       break
     case "save":
       save().then(() => say(saving))
@@ -1306,6 +1386,7 @@ let questRewardUntil=0
 let questRewardWorld:State|undefined
 let journalMarkup=""
 let trackerWorld:State|undefined
+let trackerXp:State["p"]["xp"]|undefined
 let trackerKey=""
 // Mobile browsers suppress compatibility clicks during multi-touch.
 $(".attack").onpointerdown = (e) => {
@@ -1424,6 +1505,7 @@ function suspend() {
   keys.clear()
   pad.reset()
   sound.pause()
+  sharedClient?.suspend()
   void save()
 }
 function resume() {
@@ -1433,6 +1515,7 @@ function resume() {
   view.quality.reset()
   view.resize()
   sound.resume()
+  sharedClient?.resume()
 }
 document.addEventListener("visibilitychange", () => (document.hidden ? suspend() : resume()))
 window.addEventListener("pagehide", suspend)
@@ -1472,11 +1555,11 @@ function update() {
     const parent = panelHeader && !notice.hidden ? panelHeader : document.body
     if (notice.parentElement !== parent) parent.append(notice)
   }
-  const trackerSignature=[journalRevision(s),s.p.xp.quest_collapsed||0,!!s.wave,s.p.f,home(s.p),forestContains(s.p.x,s.p.z)].join(":")
-  if(!journalTracker.hidden&&(trackerWorld!==s||trackerKey!==trackerSignature)){
-    trackerWorld=s;trackerKey=trackerSignature
+  const trackerSignature=[journalRevision(s),s.p.xp.quest_collapsed||0,!!s.wave,s.p.f,home(s.p),forestContains(s.p.x,s.p.z),sharedClient?.id,view.remotePlayers.length].join(":")
+  if(!journalTracker.hidden&&(trackerWorld!==s||trackerXp!==s.p.xp||trackerKey!==trackerSignature)){
+    trackerWorld=s;trackerXp=s.p.xp;trackerKey=trackerSignature
     const list=s.p.xp.quest_collapsed?[]:recommended(s)
-    const markup=`<div class="quest-head">${btn("journal","Journal","Star")}${btn("jcollapse",s.p.xp.quest_collapsed?"Expand":"Collapse",s.p.xp.quest_collapsed?"Plus":"Minus")}</div>`+list.map(q=>{const n=progress(s,q);return `<div class="quest-track-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<div>${btn("jdetail-"+q.id,q.title,undefined,"",q.short)}<small>${n.done}/${n.total}</small><progress max="${n.total}" value="${n.done}"></progress></div></div>`}).join("")
+    const markup=(sharedClient&&!s.p.xp.quest_collapsed?`<small>${view.remotePlayers.length+1} players online</small>`:"")+`<div class="quest-head">${btn("journal","Journal","Star")}${btn("jcollapse",s.p.xp.quest_collapsed?"Expand":"Collapse",s.p.xp.quest_collapsed?"Plus":"Minus")}</div>`+list.map(q=>{const n=progress(s,q);return `<div class="quest-track-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<div>${btn("jdetail-"+q.id,q.title,undefined,"",q.short)}<small>${n.done}/${n.total}</small><progress max="${n.total}" value="${n.done}"></progress></div></div>`}).join("")
     if(markup!==journalMarkup){journalTracker.innerHTML=markup;journalMarkup=markup}
   }
   const bag = s.p.bag,
@@ -1682,13 +1765,13 @@ function update() {
     square("run", running ? "Walk" : "Run", "Footprints") + (running||g.isSprinting||g.sprintExhausted ? `<span class="run-status">${g.sprintExhausted?"Rest · No energy":g.isSprinting?"Running":"Run ready"}</span>` : "") +
     "</div>" +
     '<div class="slot">' +
-    (slot !== "practice"
+    (sharedClient?"":slot !== "practice"
       ? btn("practice", practiceName(), "Moon", "", practiceExists ? "Resume" : "Practice")
       : s.time < day && s.day === 3
         ? btn("dusk", "Ready for dusk", "Moon")
         : "") +
     "<small>" +
-    (slot === "practice" ? "Practice" : "Night 3") +
+    (sharedClient?"Shared World":slot === "practice" ? "Practice" : "Night 3") +
     "</small></div>" +
     '<div class="bottom"><div class="hint">' +
     (p.dead
@@ -1801,7 +1884,7 @@ function update() {
       if(!maximum(i.kind)||i.kind==="door"||i.kind==="window"||i.id==="shelf"||i.f!==p.f||i.id===s.carry)continue
       if(s.units.some(u=>u.focus===i.id&&u.hitAt)||i.hp<maximum(i.kind)&&dist(p,i)<3)tag(i,1.9,`${label[i.kind]||friendly(i.kind)} ${i.hp}/${maximum(i.kind)}<progress max="${maximum(i.kind)}" value="${i.hp}"></progress>`)
     }
-    if (!p.f && (damaged || s.wave || (slot === "practice" && s.day === 3) || get(s, "window").hp < 60)) {
+    if (!p.f && (damaged || s.wave || (!sharedClient&&slot === "practice" && s.day === 3) || get(s, "window").hp < 60)) {
       const gl = get(s, "window"),
         sh = get(s, "shelf")
       tag(
@@ -1887,7 +1970,8 @@ function frame(t: number) {
     dy = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp")
   const input = movement(dx || dy ? dx : pad.vector.x, dx || dy ? dy : pad.vector.z, view.yaw)
   if (input.pressure && !panel) followPlayer()
-  if (!document.hidden && !recovery) {
+  if(sharedClient)sharedClient.input(panel?{x:0,z:0,pressure:0}:{...input,sprint:running||!!down("ShiftLeft","ShiftRight")})
+  else if (!document.hidden && !recovery) {
     acc += dt
     while (acc >= 1 / T) {
       g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
@@ -1896,7 +1980,7 @@ function frame(t: number) {
     }
   }
   events()
-  if (g.changed || (t - lastSave > 5000 && saving !== "Saving")) {
+  if (!sharedClient&&(g.changed || (t - lastSave > 5000 && saving !== "Saving"))) {
     g.changed = false
     save()
   }
@@ -1918,7 +2002,11 @@ function frame(t: number) {
 }
 guardPlayer(async () => {
   await save()
+  sharedClient?.close()
 })
+const invitedWorld=sessionStorage.getItem("lb-enter-shared")||sessionStorage.getItem(sharedKey)
+sessionStorage.removeItem("lb-enter-shared")
+if(sharedEnabled&&invitedWorld&&!recovery)void enterShared(invitedWorld)
 if (recovery) open("recovery")
 else if (s.paused) open("room")
 if (streaming) {

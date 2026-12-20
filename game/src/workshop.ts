@@ -113,7 +113,7 @@ export function bind(s: State, index: number, key: string) {
     !Number.isInteger(index) ||
     index < 0 ||
     index > 9 ||
-    (key && !s.p.bag[key])
+    (key && (!link.safeParse(key).success || Object.hasOwn(Object.prototype,key) || !Object.hasOwn(s.p.bag,key) || !Number.isInteger(s.p.bag[key]) || s.p.bag[key]<=0))
   )
     return "Choose an item in your bag";
   const a = kit(s).quick,
@@ -132,7 +132,7 @@ export function stationFor(s: State, kind: string, id?: string) {
         i.on &&
         i.gone < 0 &&
         i.f === s.p.f &&
-        i.id !== s.carry &&
+        i.id !== s.carry && !s.roomCarried?.includes(i.id) &&
         dist(i, s.p) <= 2.45,
     )
     .sort((a, b) => dist(a, s.p) - dist(b, s.p))[0];
