@@ -2,7 +2,7 @@
 
 ## Permanent completion and release requirements
 
-Every Codex session must read and follow the [Development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md) before work, alongside SECURITY.md, the architecture, current decisions, playtesting and applicable operator instructions. Apply all sixteen sections to development, debugging, design, testing, optimization and deployment. Retain stricter project safeguards.
+Every Codex session must read and follow the [Development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md) before work, alongside SECURITY.md, the architecture, current decisions, playtesting and applicable operator instructions. Apply all sections to development, debugging, design, testing, optimization and deployment. Retain stricter project safeguards.
 
 - Audit the full request, actual implementation, branches, worktrees, risks and baselines before substantial changes. Maintain a numbered matrix, measurable criteria and evidence for each request and example. Cover all locations, states and workflows. Require rendered comparisons for visual work and comparable measurements for performance claims.
 - Exercise applicable positive, negative, interrupted, persistence and regression paths. Never weaken tests. Protect identity, ownership and saves, rehearse migrations and verify recovery. Log findings immediately, fix, retest and resubmit until resolved or genuinely blocked.
@@ -11,7 +11,7 @@ Every Codex session must read and follow the [Development and QA standards](docs
 
 ## Start each session
 
-1. Read this file, [ROADMAP.md](ROADMAP.md), [LOGBOOK.md](LOGBOOK.md), every [approved decision](docs/decisions/README.md), the README and recent changes. Check the current branch, working tree and relevant tests.
+1. Start with [CURRENT-STATE.md](CURRENT-STATE.md) and confirm it against the current branch and recorded deployment. Read this file, [ROADMAP.md](ROADMAP.md), [LOGBOOK.md](LOGBOOK.md), every [approved decision](docs/decisions/README.md), the README and recent changes. Check the current branch, working tree and relevant tests. Use the concise current state to locate relevant details and avoid reconstructing unchanged history.
 2. Identify the authorized milestone, what already works and what remains unverified. Preserve unrelated edits. Work on a dedicated `codex/<topic>` branch from the current `main` unless the owner directs a different development base. Keep main runnable once a playable build exists.
 3. The owner decides product direction, scope, design and releases. Codex implements, tests, debugs and records results. Resolve routine engineering choices within the authorized scope. Ask the owner before changing the design, expanding scope, making a public release or taking on any cost.
 
@@ -66,3 +66,9 @@ Within approved scope choose order and techniques, branch, resolve compatible co
 Continue without routine permission or progress acknowledgments. Investigate failed approaches, try reasonable alternatives and complete independent objectives while blocked. Maintain durable checkpoints with exact revisions, evidence, outstanding IDs and safe resumption instructions across sessions. Never bypass safeguards, weaken tests, hide failures or silently narrow scope.
 
 Stop only for unavailable access, required human or physical acceptance, unresolved material account or save risk, irreversible operations beyond authority, material design decisions outside scope or technical blockers after exhausting reasonable alternatives and independent work. Report the exact blocker, attempts, completed and remaining work and smallest required owner action.
+
+## Permanent development efficiency
+
+Apply [section 17 of the Development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md) during every assignment. Maintain CURRENT-STATE.md with the approved scope, main and deployment identifiers, current objective, outstanding requirements, relevant files, verified evidence and blockers. Resume from that checkpoint.
+
+Use focused implementation and risk-based testing. Retain valid, traceable evidence and rerun affected checks during development. Run broader regression at integration checkpoints and the complete applicable pre-deployment suite. Automate repetitive checks, consolidate reviews and related releases, and keep logbook entries concise with references to evidence. Choose proportionate reasoning and lower-cost model or effort settings for routine work where available. Preserve individual acceptance evidence, exact-candidate independent approval, all account and save protections, security, and deployment safeguards.
