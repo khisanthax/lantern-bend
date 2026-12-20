@@ -7,7 +7,8 @@ const reply=(status,body)=>body===undefined?new Response(null,{status}):Response
 const directory=(env)=>env.PLAYERS.get(env.PLAYERS.idFromName("development-login-v1"))
 async function authority(env,attachment){
  const result=await directory(env).fetch("https://directory.invalid/",{method:"POST",body:JSON.stringify({task:"world-lease",data:{world:attachment.world,player:attachment.id,verifier:attachment.verifier}})})
- if(!result.ok)return null
+ if(result.status===401||result.status===403)return null
+ if(!result.ok)throw Error("Room authorization unavailable")
  const {body:a}=await result.json()
  if(!a||a.id!==attachment.id||a.world!==attachment.world||!roomRole.safeParse(a.role).success)return null
  return a
@@ -41,8 +42,10 @@ export class SharedRoom {
   for(const ws of this.ctx.getWebSockets()){
    if(ws.readyState!==1)continue
    const info=ws.deserializeAttachment()
-   if(info?.wire!==sharedWire||!info.world||info.world!==value.id||this.sockets.has(info.id)){ws.close(4003,"Reconnect");continue}
-   const a=await authority(this.env,info)
+   if(info?.wire!==sharedWire||!info.world||info.world!==value.id){ws.close(1012,"Reconnect");continue}
+   if(this.sockets.has(info.id)){ws.close(4009,"Another device joined");continue}
+   let a
+   try{a=await authority(this.env,info)}catch{ws.close(1012,"Reconnect");continue}
    if(!a){ws.close(4003,"Access changed");continue}
    this.game.connect(a.id,a.name,a.role)
    this.sockets.set(a.id,{ws,info,lastCheck:Date.now(),window:0,hits:0})
@@ -107,7 +110,8 @@ export class SharedRoom {
     try{await this.persist()}catch{this.fail();return reply(503)}
     this.sendSnapshot(a.id)
     if(this.sockets.size===1)this.start()
-    return new Response(null,{status:101,webSocket:client})
+    const protocol=request.headers.get("Sec-WebSocket-Protocol")
+    return new Response(null,{status:101,webSocket:client,headers:protocol?{"Sec-WebSocket-Protocol":protocol}:{}})
    }catch{return reply(503)}
   })
  }
@@ -164,7 +168,11 @@ export class SharedRoom {
  async check(id){
   const c=this.sockets.get(id)
   if(!c)return false
-  const a=await authority(this.env,c.info)
+  let a
+  try{a=await authority(this.env,c.info)}catch{
+   c.ws.close(1012,"Reconnect")
+   return false
+  }
   if(!a){
    this.sockets.delete(id);this.views.delete(id)
    this.game.disconnect(id)
@@ -214,23 +222,37 @@ export class SharedRoom {
    if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return}
    await this.ensure()
    const info=ws.deserializeAttachment(),id=info?.id,c=this.sockets.get(id)
-   if(info?.wire!==sharedWire||!c||c.ws!==ws||!this.game||this.failed)return ws.close(4003,"Reconnect")
+   if(c&&c.ws!==ws)return ws.close(4009,"Another device joined")
+   if(info?.wire!==sharedWire||!c||!this.game||this.failed)return ws.close(1012,"Reconnect")
    if(typeof data!=="string"||data.length>4096)return ws.close(1009,"Message too large")
    const now=Date.now()
    if(now-c.window>=1000){c.window=now;c.hits=0}
-   if(++c.hits>20)return ws.close(1008,"Too many messages")
+   // Bound parsing and protect the room even against malformed traffic.
+   // Normal clients coalesce movement. Tolerate short network bursts and
+   // older frame-driven clients without charging their commands for movement.
+   if(++c.hits>160)return ws.close(1008,"Message flood")
    let raw
    try{raw=JSON.parse(data)}catch{return ws.close(1007,"Invalid data")}
    const parsed=roomMessage.safeParse(raw)
    if(!parsed.success){this.send(id,{type:"error",message:"Invalid action"});return}
    const msg=parsed.data
-   if(msg.type==="resync"){this.sendSnapshot(id);return}
+   if(msg.type==="resync"){
+    if(!c.resyncAt||now-c.resyncAt>=1000){c.resyncAt=now;this.sendSnapshot(id)}
+    return
+   }
    if(msg.type==="input"){
+    const elapsed=Math.max(0,now-(c.inputAt??now))
+    c.inputs=Math.min(5,(c.inputs??5)+elapsed/50)
+    c.inputAt=now
+    if(c.inputs<1&&(msg.input.x||msg.input.z))return
+    if(c.inputs<1&&c.stopped)return
+    c.stopped=!msg.input.x&&!msg.input.z
+    c.inputs=Math.max(0,c.inputs-1)
     if(now-c.lastCheck>5000&&!await this.check(id))return
     this.game.receive(id,msg,now)
    }else{
     const rate=this.rates.get(id)||{tokens:8,at:now}
-    const tokens=Math.min(8,rate.tokens+(now-rate.at)*.002)
+    const tokens=Math.min(8,rate.tokens+Math.max(0,now-rate.at)*.006)
     this.rates.set(id,{tokens:Math.max(0,tokens-1),at:now})
     if(tokens<1)return ws.close(1008,"Action limit")
     if(!await this.check(id))return

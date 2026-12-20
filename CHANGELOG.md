@@ -1,5 +1,9 @@
 # Changelog
 
+### Passive upstairs residents · local candidate
+
+Three idle harmless zombie residents appear upstairs in normal worlds. New personal and shared-world players start downstairs; existing saves retain their positions. See [acceptance and release status](docs/playtesting/passive-upstairs.md).
+
 ### Shorter nights and compact mobile controls
 
 Ten real minutes of night with original saved relative time and existing daylight/wave timing. Five-percent joystick dead zone and continuous captured gestures. Responsive mobile action, equipment, camera and furniture radial menus, compact HUD, adjustable opacity and standard controls alternative. Independently approved PR #29 deployed and live-verified on the existing development site, version `e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61`. Physical iPad acceptance remains pending. See [verification](docs/playtesting/mobile-radials-night.md).

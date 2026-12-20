@@ -19,14 +19,23 @@ export class RoomClient {
   private number=0
   private pending:Command[]=[]
   private lastInput=""
-  private lastAt=0
+  private lastAt=-Infinity
+  private moving=false
+  private movementTimes:number[]=[]
+  private nextInput?:Input
+  private inputTimer?:ReturnType<typeof setTimeout>
+  private actionTimer?:ReturnType<typeof setTimeout>
+  private sentSeq=0
+  private connectedAt=0
+  private resyncAt=-Infinity
   state?:State
   private players:Presence[]=[]
   constructor(readonly id:string,readonly player:string,private update:(message:RoomView)=>void,private status:(message:string,fatal?:boolean)=>void){}
   connect(){
     if(this.stopped||this.socket||document.hidden)return
+    clearTimeout(this.timer)
     this.status(this.attempts?"Reconnecting…":"Connecting…")
-    const socket=this.socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+this.id+"?wire="+sharedWire)
+    const socket=this.socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+this.id+"?wire="+sharedWire,"lb."+this.player)
     socket.onmessage=event=>{
       if(this.socket!==socket)return
       try{
@@ -37,12 +46,14 @@ export class RoomClient {
           if(m.state.id!==this.id||m.state.p.id!==this.player)throw Error("Wrong room")
           this.state=m.state
           this.players=m.players
-          this.connected=true
-          this.delay=500
-          this.attempts=0
+          if(!this.connected){
+            this.connectedAt=performance.now()
+            this.sentSeq=m.ack
+            this.connected=true
+          }
           this.seq=Math.max(this.seq,m.ack)
           this.pending=this.pending.filter(c=>c.seq>m.ack)
-          for(const c of this.pending)this.send(c)
+          this.flushActions()
           this.status("Connected")
           this.update(m)
         }else if(message.type==="delta"&&this.state){
@@ -54,16 +65,17 @@ export class RoomClient {
           if(Number.isSafeInteger(message.seq))this.pending=this.pending.filter(c=>c.seq>message.seq)
         }else if(message.type==="error")this.status("Action rejected")
       }catch{
-        this.send({type:"resync"})
+        const now=performance.now()
+        if(now-this.resyncAt>=1000&&this.send({type:"resync"}))this.resyncAt=now
       }
     }
     socket.onclose=event=>{
       if(this.socket!==socket)return
       this.socket=undefined
-      this.connected=false
-      this.lastInput=""
+      if(this.connected&&performance.now()-this.connectedAt>=10000){this.attempts=0;this.delay=500}
+      this.resetTransport()
       if(this.stopped)return
-      if(event.code===4003||event.code===4009){
+      if((event.code===4003&&event.reason!=="Reconnect")||event.code===4009){
         this.stopped=true
         this.status(event.code===4009?"Your world is open on another device.":"Your shared world access changed.",true)
         return
@@ -82,7 +94,7 @@ export class RoomClient {
   private reconnect(){
     clearTimeout(this.timer)
     if(this.stopped||document.hidden)return
-    this.timer=setTimeout(()=>this.connect(),this.delay)
+    this.timer=setTimeout(()=>this.connect(),this.delay*(.8+Math.random()*.4))
     this.delay=Math.min(8000,this.delay*2)
   }
   private send(value:unknown){
@@ -90,11 +102,21 @@ export class RoomClient {
     this.socket.send(JSON.stringify(value))
     return true
   }
+  private flushActions(){
+    if(!this.connected||this.actionTimer)return
+    const next=this.pending.find(c=>c.seq>this.sentSeq)
+    if(!next)return
+    if(this.send(next))this.sentSeq=next.seq
+    this.actionTimer=setTimeout(()=>{
+      this.actionTimer=undefined
+      this.flushActions()
+    },200)
+  }
   action(action:Action){
     if(!this.connected||!this.state||this.socket?.readyState!==WebSocket.OPEN||this.pending.length>=32)return false
     const message:Command={type:"action",seq:++this.seq,action}
-    if(!this.send(message)){this.seq--;return false}
     this.pending.push(message)
+    this.flushActions()
     return true
   }
   async finishActions(){
@@ -105,16 +127,57 @@ export class RoomClient {
   }
   input(input:Input){
     if(!this.connected||!this.state)return
+    this.nextInput=input
+    const stop=!input.x&&!input.z
+    if(stop&&this.moving){
+      clearTimeout(this.inputTimer)
+      this.inputTimer=undefined
+    }
+    if(!this.inputTimer)this.flushInput()
+  }
+  private flushInput(){
+    const input=this.nextInput
+    if(!input||!this.connected)return
     const data={...input,x:Math.round(input.x*100)/100,z:Math.round(input.z*100)/100,pressure:Math.round((input.pressure??1)*100)/100}
     const sig=JSON.stringify(data),now=performance.now()
-    if(sig===this.lastInput&&now-this.lastAt<250)return
-    if(this.send({type:"input",number:++this.number,input:data})){this.lastInput=sig;this.lastAt=now}
+    const moving=!!(data.x||data.z)
+    // Leave one slot per second for a release. Sample the latest vector on
+    // the network clock even when the display runs at 120 Hz.
+    while(this.movementTimes.length&&now-this.movementTimes[0]>=1002)this.movementTimes.shift()
+    const limit=moving?19:20
+    const budgetAt=this.movementTimes.length>=limit?this.movementTimes[this.movementTimes.length-limit]+1002:0
+    const remaining=Math.max(budgetAt,!moving&&this.moving?0:this.lastAt+50)-now
+    if(remaining<=0){
+      if(sig!==this.lastInput||now-this.lastAt>=250){
+        if(this.send({type:"input",number:++this.number,input:data})){
+          this.movementTimes.push(now)
+          this.lastAt=now
+          this.lastInput=sig
+          this.moving=moving
+        }
+      }
+      this.nextInput=undefined
+      return
+    }
+    this.inputTimer=setTimeout(()=>{
+      this.inputTimer=undefined
+      this.flushInput()
+    },Math.ceil(remaining))
+  }
+  private resetTransport(){
+    clearTimeout(this.inputTimer)
+    clearTimeout(this.actionTimer)
+    this.inputTimer=this.actionTimer=undefined
+    this.nextInput=undefined
+    this.connected=false
+    this.lastInput=""
+    this.moving=false
   }
   suspend(){
     this.input({x:0,z:0,pressure:0})
     const socket=this.socket
     this.socket=undefined
-    this.connected=false
+    this.resetTransport()
     socket?.close(1000,"Suspended")
     clearTimeout(this.timer)
     this.lastInput=""

@@ -85,6 +85,10 @@ try {
   await p.waitForTimeout(500)
   await p.reload()
   await check(() => lb.g.s.p.look.top === 1 && lb.g.s.items.find((i) => i.id === "moon").on)
+  if((await state()).p.f===0){
+    await tap("stairs")
+    await check(()=>lb.g.s.p.f===1&&!lb.g.s.p.stair)
+  }
   await snap(phone ? "phone" : engine === "webkit" ? "tablet" : "bedroom")
   if (!phone && engine === "chromium") {
     const pick = () =>

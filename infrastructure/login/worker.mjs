@@ -151,7 +151,11 @@ async function worldRoute(request,env,url){
     const auth=await checked.json()
     if(url.searchParams.get("wire")!==String(sharedWire))return reply(426)
     if(auth.world!==socket[1]||!/^[A-Z2-9]{26}$/.test(auth.id)||!/^[a-f0-9]{64}$/.test(auth.verifier))return reply(503)
-    const connection=await roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":String(sharedWire)}}))
+    // A stale tab can carry a newly switched browser cookie. Reject it before
+    // it can replace the current session's room connection.
+    const protocol=request.headers.get("Sec-WebSocket-Protocol")
+    if(protocol!=="lb."+auth.id)return reply(403)
+    const connection=await roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":String(sharedWire),"Sec-WebSocket-Protocol":protocol}}))
     if(connection.status===101)await access(request,env,"world-played",{world:auth.world}).catch(()=>{})
     return connection
   }

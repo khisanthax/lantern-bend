@@ -300,8 +300,22 @@ export const freshLegacy = (slot: Slot, id: string = slot, playerId = "local"): 
 }
 export const fresh = (slot:Slot,id:string=slot,playerId="local"):State=>{
  const s=freshLegacy(slot,id,playerId)
- if(!housesEnabled)return s
- s.layout=newLayout();s.items=moonlightItems();s.work!.defenseItems=[];strengthen(s);return s
+ if(housesEnabled){
+  s.layout=newLayout();s.items=moonlightItems();s.work!.defenseItems=[];strengthen(s)
+ }
+ if(slot==="normal"){
+  const point=downstairsStart(s)
+  if(!point)throw Error("No safe starting position")
+  Object.assign(s.p,point,{f:0})
+ }
+ return s
+}
+// Use the same collision and stair access rules for local starts and room joins.
+export function downstairsStart(s:State,occupied:readonly Pick<Player,"x"|"z"|"f">[]=[]){
+ const boxes=obstacles(s,0)
+ const candidates=[pos(-4,-1),pos(-2,-1),pos(4,-1),pos(6,-1),...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))]
+ return candidates.find(q=>insideHouse(s,{...q,f:0})&&valid(0,q,boxes)&&
+  !occupied.some(p=>p.f===0&&dist(p,q)<.85)&&!!route(0,q,landingOn(s,0),boxes,.26))
 }
 export function validate(data: unknown, slot: Slot) {
   const s = schema.parse(data)
