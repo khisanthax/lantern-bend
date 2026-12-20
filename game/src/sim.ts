@@ -517,7 +517,11 @@ export class Game {
     p.path = []
     this.changed = true
     this.note(
-      p.f
+      p.f===2
+        ? "Lookout · Use the stairs to return upstairs"
+        : p.f===-1
+          ? "Basement · Use the rear stairs to return outside"
+        : p.f===1
         ? "Upstairs · Tap your bed to sleep"
         : get(s,s.carry)?.kind==="bookcase"
           ? "Kitchen · Tap Barricade to fit your shelf"

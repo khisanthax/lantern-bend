@@ -80,6 +80,7 @@ test("all three flights walk continuously each way and survive mid-flight save",
    for(let n=0;n<320&&s.p.stair;n++)g.tick()
    assert.equal(s.p.f,goal,a.id+" direction "+f)
    assert.ok(dist(s.p,endpoint(a,goal))<.01)
+   if(goal===2||goal===-1)assert.ok(g.events.some(e=>e.text.startsWith(goal===2?"Lookout ·":"Basement ·")),a.id+" contextual arrival guidance")
   }
  }
 })
@@ -97,13 +98,16 @@ test("shared owner builds authoritative layout once; helper denied, reconnect pr
 
 import {furnishings,inProperty} from "../src/furniture"
 import {alignment,behind,layers,maximum} from "../src/defense"
-import {prop,T, type Floor} from "../src/content"
+import {prop,T,label, type Floor} from "../src/content"
 function fullHouse(){
  let s=fresh("normal")
  for(const id of moduleIds){const result=previewHouse(s,id);if(!result.ok)throw Error(result.reason);s=result.state}
  return s
 }
 const fullyBuilt=fullHouse()
+test("all furnished Moonlight fixtures have player-facing model labels",()=>{
+ for(const i of fullyBuilt.items.filter(i=>i.id.startsWith("mh_")))assert.ok(label[i.kind],i.id+" "+i.kind)
+})
 for(const option of furnishings)for(const floor of (option.outdoor?[0]:[0,1,2,-1]) as Floor[])test("Moonlight free "+option.id+" floor "+floor,()=>{
  const s=structuredClone(fullyBuilt),g=new Game(s),p=s.p,bag=JSON.stringify(p.bag),gold=p.gold
  const candidates:ReturnType<typeof pos>[]=[]

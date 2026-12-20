@@ -217,6 +217,7 @@ export const label: Record<string, string> = {
   stove: "Stove",
   cupboard: "Cupboard",
   sofa: "Couch",
+  armchair: "Armchair",
   table: "Kitchen table",
   sink: "Wash basin",
   chest: "Storage trunk",
