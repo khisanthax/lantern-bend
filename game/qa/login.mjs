@@ -82,6 +82,7 @@ const multiplayer = process.argv.includes("multiplayer")
 const installation=process.argv.includes("install")
 const simplified=process.argv.includes("simplified")
 const combat = multiplayer&&process.argv.includes("combat")
+const switchSafety = combat&&process.argv.includes("switch-safety")
 const furniture = multiplayer&&process.argv.includes("furniture")
 const housing=multiplayer&&process.argv.includes("housing")
 const accountExpansion=multiplayer&&process.argv.includes("account-expansion")
@@ -582,6 +583,7 @@ try {
         Object.assign(fixture,{day:3,time:(1800-75)*20})
         Object.assign(fixture.p,{x:-8.5,z:3.5,f:0,gold:20})
         fixture.p.bag.crossbow=1;fixture.p.bag.slow_mat=1
+        if(switchSafety)fixture.p.bag.fiber=2
         fixture.work.quick[6]="crossbow"
       }
       await button(a,"menu").click()
@@ -768,6 +770,36 @@ try {
     }else if(combat){
       const state=p=>actions.get(p).state
       const visit=async(p,key)=>{await button(p,"map").click();await button(p,"nearby").click();await button(p,key).click()}
+      if(switchSafety){
+        const original=state(a).id
+        const joinAgain=async()=>{
+          await button(a,"menu").click();await button(a,"worlds").click()
+          await a.getByRole("button",{name:"Single Player",exact:true}).click()
+          await a.waitForFunction(()=>{
+            const id=document.querySelector('meta[name="lb-player"]')?.content,aside=document.querySelector("aside")
+            return !sessionStorage.getItem(id+":lb-active-shared")&&(aside?.hidden||aside?.dataset.panel==="room")
+          })
+          if(await a.locator('aside[data-panel="room"]:not([hidden]) [data-do="close"]').isVisible())await button(a,"close").click()
+          await button(a,"menu").click();await button(a,"worlds").click()
+          await a.locator(".world-list-card button").first().click()
+          await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+          await until(()=>state(a).id===original,"same authoritative world after switch")
+        }
+        await button(a,"craftMenu").click();await button(a,"plan-thread").click()
+        await button(a,"make-thread").click()
+        await until(()=>state(a).craft>0||state(a).p.bag.thread===1,"craft accepted exactly once")
+        await joinAgain()
+        await until(()=>state(a).p.bag.thread===1&&!state(a).craft,"shared craft completed once after return")
+        assert.equal(state(a).p.bag.fiber||0,0)
+        await until(()=>state(a).wave>0,"scheduled wave begins",100000)
+        await button(a,"swing").click()
+        await joinAgain()
+        assert(state(a).wave>0,"active wave remains after world switch")
+        assert.equal(state(a).p.bag.thread,1)
+        assert.equal(state(a).p.bag.fiber||0,0)
+        assert.deepEqual(errors,[])
+        console.log(mode,"craft and combat/wave world switches retained exact inventory, authoritative room and clock")
+      }else{
       await button(a,"bag").click();await button(a,"item-slow_mat").click();await button(a,"mat").click()
       await until(()=>state(a).items.some(i=>i.kind==="slow_mat"&&i.on),"owner deploys a real trap")
       await until(()=>state(clients[1]).items.some(i=>i.kind==="slow_mat"&&i.on),"trap is shared")
@@ -817,6 +849,7 @@ try {
       await Promise.all(clients.map(p=>visit(p,"bed")))
       await until(()=>clients.every(p=>state(p).day===4),"coordinated sleep and dawn",45000)
       assert.deepEqual(errors,[])
+      }
     }else{
     const roomId=actions.get(a).state.id
     const anonymous=await mf.dispatchFetch(origin+"/world/socket/"+roomId+"?wire=3",{method:"GET",headers:{Origin:origin,Upgrade:"websocket"}})

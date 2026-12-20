@@ -16,7 +16,7 @@ Baseline before reset: development 25c1dc83-48fc-470b-bb23-896dcc2f47af, main 51
 | MI08 | Last successfully played world remembered | Switch, reconnect, sign-in, reload and device return | TESTED |
 | MI09 | Multiple simultaneous persistent memberships and ownership | Migration with intact old membership, multiple creations and joins | TESTED |
 | MI10 | Joining a world never leaves another | Membership table and actual switch back | TESTED |
-| MI11 | Separate inventory, equipment, XP, skills, quests, gold and progress per shared world | Parallel fixtures, independent mutations and rejoin | IN PROGRESS |
+| MI11 | Separate inventory, equipment, XP, skills, quests, gold and progress per shared world | Parallel fixtures, independent mutations and rejoin | TESTED |
 | MI12 | Four-player limit and authorization per world | Concurrent final-seat claims and unauthorized access | TESTED |
 | MI13 | World code belongs to same invitation as QR and link | Single atomic redemption, expiration and revocation across all methods | TESTED |
 | MI14 | Invitation code is separate from managed credentials | Scope-separated digest, replay, guessing limits and wrong-code rejection | TESTED |
@@ -24,27 +24,27 @@ Baseline before reset: development 25c1dc83-48fc-470b-bb23-896dcc2f47af, main 51
 | MI16 | New child uses current username, private login receipt and automatic entry | Enrollment interruption, recovery and remembered session | TESTED |
 | MI17 | Google delegation, recovery and independent linking remain | Existing and new account suites | TESTED |
 | MI18 | In-game Multiplayer button allows create, join, switch and return | Actual personal/shared menus; no account steps | TESTED |
-| MI19 | Switching saves safely during crafting, combat, waves and offline conditions | Interruption, persistence and idempotent commands | IN PROGRESS |
+| MI19 | Switching saves safely during crafting, combat, waves and offline conditions | Actual craft and wave switching, recovery, idempotent commands | TESTED |
 | MI20 | Simple connecting, joining, reconnecting, unavailable and full messages | Slow/failed network and capacity cases | TESTED |
 | MI21 | Temporary interruption reconnects without duplicated inventory, sessions or membership | Network tests and authoritative state | TESTED |
-| MI22 | Online host not required, shared world persists | Four active clients, host leave, restart, return | IN PROGRESS |
+| MI22 | Online host not required, shared world persists | Four active clients, host leave, restart, return | TESTED |
 | MI23 | Same-origin web manifest and Apple standalone metadata | Exact served headers, start URL, scope and metadata | TESTED |
 | MI24 | Add to Home Screen menu with illustrated instructions | Actual Safari-like menu, accessible controls and dismissal | TESTED |
 | MI25 | Already installed/dismissed players receive no repeated prompt | Standalone and ordinary browser fixtures | TESTED |
 | MI26 | Original lantern icon and 180/192/512 sizes | Inspect private artwork, dimensions, actual served metadata | TESTED |
 | MI27 | Actual iPad Home Screen icon and standalone launch | Physical device acceptance | BLOCKED (physical iPad) |
-| MI28 | Landscape, portrait, safe area, viewport and rotation | Chromium/Edge/WebKit and physical iPad | IN PROGRESS |
-| MI29 | Touch joystick, jump/double jump, attack, camera, hotbar and quest tracker preserved | Actual rendered gameplay across orientations | IN PROGRESS |
-| MI30 | No unwanted scrolling, zoom or overlap; accessibility and system gestures | Actual multi-touch and responsive checks | IN PROGRESS |
+| MI28 | Landscape, portrait, safe area, viewport and rotation | Chromium/Edge/WebKit and physical iPad | TESTED (simulated; physical pending) |
+| MI29 | Touch joystick, jump/double jump, attack, camera, hotbar and quest tracker preserved | Actual rendered gameplay across orientations | TESTED (simulated; physical pending) |
+| MI30 | No unwanted scrolling, zoom or overlap; accessibility and system gestures | Actual multi-touch and responsive checks | TESTED (simulated; physical pending) |
 | MI31 | Existing Safari and installed-app storage behavior measured | Physical device; explicit simulated limitations | BLOCKED (physical iPad) |
 | MI32 | Safe, explicit identity-checked personal/practice save copy without overwrite | Two isolated storage contexts; source and backups intact | TESTED |
 | MI33 | No automatic upload, duplicate account or inconsistent save write | Negative cases, import error, same account and slot isolation | TESTED |
 | MI34 | Shared worlds accessible from browser and standalone under same identity | Real authenticated contexts and server persistence | TESTED |
 | MI35 | Google and managed login remain functional in Safari and standalone | Simulated and physical acceptance, return-to-app guidance | TESTED |
 | MI36 | Update fetches current protected assets without unsafe cache exposure | Anonymous denial, exact revision, offline and app reopen | TESTED |
-| MI37 | All previously approved gameplay retained | Automated and actual gameplay regression | IN PROGRESS |
-| MI38 | Performance measured and no meaningful regression | FPS, frame times, memory, latency, multiplayer sustained runs | IN PROGRESS |
-| MI39 | Login and save identity, migration, rollback and re-upgrade | Disposable representative worlds and permissions | IN PROGRESS |
+| MI37 | All previously approved gameplay retained | Automated and actual gameplay regression | TESTED |
+| MI38 | Performance measured and no meaningful regression | FPS, frame times, memory, latency, multiplayer sustained runs | TESTED (physical pending) |
+| MI39 | Login and save identity, migration, rollback and re-upgrade | Disposable representative worlds and permissions | TESTED (live candidate pending) |
 | MI40 | Approved source and private assets independently reviewed, integrated and deployed | Exact commit, paired fingerprints, existing target and rollback | IN PROGRESS |
 | MI41 | Live hosting verifies account access, invitations, switching and multiplayer | Disposable hosted real sessions, game origin and QR unchanged | IN PROGRESS |
 | MI42 | Progress entries and evidence pushed after each checkpoint | Remote verification and sanitized log | IN PROGRESS |
@@ -71,3 +71,4 @@ The one-time reset is already live at 22797cc6-bd2c-4e61-bb28-42286e30390c. This
 - Chrome, Edge and simulated WebKit completed four-player authenticated gameplay, QR redemption, cooperative movement, stairs, harvesting, crafting, shared storage, barricading, host leave, returning to personal, disconnect/reconnect, disabled compatibility bridge and re-upgrade, membership revocation and existing-account admission. Three-word simplified workflows and isolated signed two-slot copies passed in all three engines, as did responsive layout tests. Chrome and WebKit ordinary and isolated verification-mode authentication suites passed. Local gameplay route passed in Chrome and WebKit after waiting for actual map/nearby panel transitions. Chrome completed mid-wave reload, style change, dawn and independent practice/personal worlds.
 - Comparable sequential Windows Chrome samples under the same desktop conditions: previous solo 120.5 FPS and four clients 109.1–109.5 FPS (p95 16.6–16.7 ms); candidate solo 114.4 FPS and four clients 113.0–113.6 FPS (p95 16.6 ms). Four-client idle traffic previous 3.63–3.64 kB/s, candidate 3.89–3.90 kB/s. These are short hardware-accelerated RTX 4060 Ti samples, with expected run-to-run variation. Earlier concurrent desktop load reduced four-client Chrome to about 44 FPS; Edge under lighter load achieved 87.7–88.2 FPS and acknowledged actions p95 20–59 ms. Simulated WebKit four-client 38.5–39.2 FPS at adaptive 512×384, p95 roughly 36–41 ms. Physical iPad performance, installation and Safari storage isolation require owner device acceptance.
 - Current hosted disposable baseline independently confirmed the post-reset personal appearance, immutable signed identity and existing authorized shared room. Live candidate activation and hosted smoke remain outstanding.
+- Focused Chromium four-client switch-safety check passed. A real hand craft consumed exactly two fiber for one thread; after switching to the personal world and back the craft completed once. Switching during the active wave after a combat action retained the same authoritative world, clock and exact inventory. Initial fixture capacity and a premature hidden-HUD wait were corrected; explicit world-selection state is now awaited. No product runtime change was required.
