@@ -17,6 +17,7 @@ import {
   T,
   day,
   cycle,
+  nightClockRate,
   initial,
   spawn,
   landing,
@@ -1244,7 +1245,7 @@ export class Game {
   advanceClock(): boolean {
     const s=this.s
     s.tick++
-    s.time++
+    s.time = Math.min(cycle, s.time + (s.time >= day ? nightClockRate : 1))
     if (s.time === cycle) this.dawn()
     else if (s.day % 3 === 0) {
       if (s.time === day) {

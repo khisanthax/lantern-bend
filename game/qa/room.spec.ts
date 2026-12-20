@@ -11,6 +11,17 @@ function room(n=2){
  for(let i=0;i<n;i++)g.connect(ids[i],"Player "+i,i===0?"owner":"builder")
  return g
 }
+test("four players share one ten-minute night clock and the stored midpoint survives reload",()=>{
+ const g=room(4),s=g.game.s
+ s.time=day+(cycle-day)/2
+ const prior=s.time,tick=s.tick
+ g.step(1000)
+ assert.equal(s.time-prior,2)
+ assert.equal(s.tick-tick,1)
+ for(const id of ids.slice(0,4))assert.equal(g.view(id).state.time,s.time)
+ const reopened=new SharedGame(readArchive(g.snapshot()))
+ assert.equal(reopened.game.s.time,s.time)
+})
 function stage(g:SharedGame,i:number,x:number,z:number,f:import("../src/content").Floor=0){
  Object.assign(g.archive.people[ids[i]].p,{x,z,f,path:[],intent:"",cool:0})
 }

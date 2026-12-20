@@ -3,7 +3,7 @@
   "units": "Seconds of active world time, meters, integer gold. Rates and counts are first-playtest defaults.",
   "clock": {
     "day": 1800,
-    "night": 1200,
+    "night": 600,
     "waveEveryNights": 3,
     "waveLimit": 180,
     "waveWarningsBeforeDusk": [
