@@ -549,13 +549,13 @@ try {
       assert.deepEqual(errors,[])
     }else{
     const roomId=actions.get(a).state.id
-    const anonymous=await mf.dispatchFetch(origin+"/world/socket/"+roomId+"?wire=2",{method:"GET",headers:{Origin:origin,Upgrade:"websocket"}})
+    const anonymous=await mf.dispatchFetch(origin+"/world/socket/"+roomId+"?wire=3",{method:"GET",headers:{Origin:origin,Upgrade:"websocket"}})
     assert([401,403].includes(anonymous.status)&&!anonymous.webSocket)
     const outsider=await newPlayer("uninvited-existing");observe(outsider)
     await click(outsider,"Continue with Google");await click(outsider,"Fixture Google");await signed(outsider)
     const outsiderId=await outsider.locator('meta[name="lb-player"]').getAttribute("content")
     const opened=await outsider.evaluate(id=>new Promise(resolve=>{
-      const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+id+"?wire=2")
+      const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+id+"?wire=3")
       const timer=setTimeout(()=>{socket.close();resolve(false)},5000)
       socket.onopen=()=>{clearTimeout(timer);socket.close();resolve(true)}
       socket.onclose=()=>{clearTimeout(timer);resolve(false)}

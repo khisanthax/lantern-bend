@@ -1,6 +1,7 @@
 import { availableName } from "./player-name.mjs"
 import { threeWords } from "./words.mjs"
 import { sealStarting } from "./delegation.mjs"
+import { worldResetEpoch } from "../../game/src/world-reset.ts"
 
 export const worldSchema = [
  "CREATE TABLE IF NOT EXISTS lb_worlds(id TEXT PRIMARY KEY,owner TEXT NOT NULL UNIQUE,name TEXT NOT NULL,seed TEXT NOT NULL,ready INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL)",
@@ -11,6 +12,8 @@ export const worldSchema = [
  "CREATE TABLE IF NOT EXISTS lb_guests(person TEXT PRIMARY KEY,inviter TEXT NOT NULL,created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS lb_world_grants(person TEXT PRIMARY KEY,manager TEXT NOT NULL,host INTEGER NOT NULL,other_join INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS lb_world_transfer(world TEXT PRIMARY KEY,sender TEXT NOT NULL,recipient TEXT NOT NULL,expires INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS lb_world_reset(epoch TEXT PRIMARY KEY,finished INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS lb_world_reset_pending(world TEXT PRIMARY KEY,owner TEXT NOT NULL)",
 ]
 const idPattern=/^[A-Z2-9]{26}$/
 const tokenPattern=/^[A-Z2-9]{52}$/
@@ -33,8 +36,40 @@ async function unseal(hash,claim,data){
 }
 export function guest(sql,id){return !!sql("SELECT 1 FROM lb_guests WHERE person=?",id).length}
 
+// Internal Worker operations only. No public route accepts these tasks.
+// Block room actions while a reset is pending; existing account operations
+// remain available. The pending list survives interrupted Worker requests.
+export function resetWorldDirectory({sql,atomic,one,task,a,requireTrue,out}) {
+ requireTrue(a.epoch===worldResetEpoch,403)
+ return atomic(()=>{
+  let reset=one("SELECT finished FROM lb_world_reset WHERE epoch=?",worldResetEpoch)
+  if(task==="world-reset-status")return out({finished:reset?.finished===1})
+  if(task==="world-reset-begin"&&!reset){
+   sql("INSERT INTO lb_world_reset VALUES(?,0)",worldResetEpoch)
+   sql("INSERT INTO lb_world_reset_pending SELECT id,owner FROM lb_worlds")
+   reset={finished:0}
+  }
+  requireTrue(reset,409)
+  if(task==="world-reset-done"&&!reset.finished){
+   requireTrue(idPattern.test(a.world)&&idPattern.test(a.owner)&&/^[a-f0-9]{64}$/.test(a.seed),400)
+   const pending=one("SELECT owner FROM lb_world_reset_pending WHERE world=?",a.world)
+   if(pending){
+    requireTrue(pending.owner===a.owner,409)
+    sql("UPDATE lb_worlds SET seed=?,ready=1 WHERE id=? AND owner=?",a.seed,a.world,a.owner)
+    sql("DELETE FROM lb_world_reset_pending WHERE world=?",a.world)
+   }
+  }
+  if(!one("SELECT 1 FROM lb_world_reset_pending LIMIT 1")){
+   sql("UPDATE lb_world_reset SET finished=1 WHERE epoch=?",worldResetEpoch)
+   return out({finished:true,rooms:[]})
+  }
+  return out({finished:false,rooms:sql("SELECT world,owner FROM lb_world_reset_pending ORDER BY world LIMIT 12")})
+ })
+}
+
 export async function worldAction(ctx){
  const {sql,atomic,one,task,a,now,hash,random,token,cookie,readCookie,cookies,sid,role,active,current,signed,out,requireTrue,addSession,throttle,sourceKey}=ctx
+ requireTrue(one("SELECT finished FROM lb_world_reset WHERE epoch=?",worldResetEpoch)?.finished!==0,503)
  const person=id=>one("SELECT * FROM people WHERE id=?",id)
  const world=id=>one("SELECT * FROM lb_worlds WHERE id=?",id)
  const membership=id=>one("SELECT * FROM lb_members WHERE person=?",id)

@@ -1,4 +1,5 @@
 import { createElement,UserPlus } from "lucide"
+import { worldResetEpoch } from "./world-reset"
 import type { State } from "./sim"
 import { displayName } from "./username"
 import { player } from "./player"
@@ -46,7 +47,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
    async function create(copy:boolean){
      if(name.value.trim().length<3||name.value.trim().length>40||!(/^[A-Za-z0-9 '’-]+$/.test(name.value.trim())))throw Error("Choose a world name with 3–40 letters, numbers, spaces, apostrophes or hyphens.")
      if(!confirm(copy?"Copy your personal world into a shared world? Your original stays on this device.":"Create a new shared world?"))return
-     const world=await worldRequest<{id:string;name:string}>("create",{name:name.value.trim(),confirm:true,...(copy?{copy:await opts.copy()}:{})})
+     const world=await worldRequest<{id:string;name:string}>("create",{name:name.value.trim(),confirm:true,epoch:worldResetEpoch,...(copy?{copy:await opts.copy()}:{})})
      if(inviting)await showInvite({...world,role:"owner",ready:true,allowed:true})
      else opts.enter(world.id)
    }

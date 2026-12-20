@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose"
 import { aliases, threeWords } from "./words.mjs"
-import { worldSchema, worldAction, guest } from "./world-directory.mjs"
+import { worldSchema, worldAction, resetWorldDirectory, guest } from "./world-directory.mjs"
 import { availableName } from "./player-name.mjs"
 import { delegationSchema, delegatedTo, clearStarting, openStarting } from "./delegation.mjs"
 
@@ -248,6 +248,8 @@ export async function act(db, env, input, source = keys) {
   }
   if (task.startsWith("world-")) {
     requireTrue(openPlayers,403)
+    if(["world-reset-begin","world-reset-done","world-reset-status"].includes(task))
+      return resetWorldDirectory({sql,atomic,one,task,a,requireTrue,out})
     return worldAction({sql,atomic,one,task,a,now,hash,random,token,cookie,readCookie,cookies,sid,role,active,current,signed,out,requireTrue,addSession,throttle,sourceKey})
   }
   if (task === "start" || task === "google") {

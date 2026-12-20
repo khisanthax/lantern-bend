@@ -1,6 +1,7 @@
 import type { Action, Input, State } from "./sim"
 import type { RoomView,Presence } from "./room"
 import { applyRoomDelta, type RoomDelta } from "./room-wire"
+import { sharedWire } from "./world-reset"
 
 type Snapshot = RoomView & {type:"snapshot";revision:number}
 type Delta = Omit<Snapshot,"state"|"type"|"players"> & {type:"delta";patch:RoomDelta;players?:Presence[]}
@@ -24,12 +25,12 @@ export class RoomClient {
   connect(){
     if(this.stopped||this.socket||document.hidden)return
     this.status("Connecting to shared world…")
-    const socket=this.socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+this.id+"?wire=2")
+    const socket=this.socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+this.id+"?wire="+sharedWire)
     socket.onmessage=event=>{
       if(this.socket!==socket)return
       try{
         const message=JSON.parse(event.data)
-        if((message.type==="snapshot"||message.type==="delta")&&message.wire!==2){this.close();this.status("Shared world updated. Reload the game to connect.",true);return}
+        if((message.type==="snapshot"||message.type==="delta")&&message.wire!==sharedWire){this.close();this.status("Shared world updated. Reload the game to connect.",true);return}
         if(message.type==="snapshot"){
           const m=message as Snapshot
           if(m.state.id!==this.id||m.state.p.id!==this.player)throw Error("Wrong room")
