@@ -1142,3 +1142,7 @@ Independent deployment review APPROVED exact main 7da2f36, tree a1e2a00, private
 ## 2026-12-20 10:15:24 -05:00 · Migration-compatible bridge activated
 
 Provider verified active bridge 4457f227-4700-4010-99e8-83a3b1adcdb4 after guard checks. It retains composite membership code, reset completion marker, signed device-copy checks and storage generation 3 while shared play is temporarily disabled. Protected asset checks and signed disposable appearance/session continuity are still running; the bridge is not yet declared accepted. Main 7da2f36 remains exact independently approved source. No existing real player data reset, paid or production operation. Candidate staging remains gated on signed bridge verification.
+
+## 2026-12-20 10:16:22 -05:00 · Signed bridge save continuity verified
+
+Bridge 4457f227-4700-4010-99e8-83a3b1adcdb4 verified active with protected assets, login gate, and existing disposable returning session. Actual signed browser confirmed the post-reset personal appearance and storage generation 3 with exact bridge asset hashes. This migration-aware bridge is now the required rollback for the new release; old singular-membership releases must not be restored after migration. Candidate staging and activation authorized by existing owner instruction and exact independent approval. Main 7da2f36; no database reset or account change. Physical iPad pending.
