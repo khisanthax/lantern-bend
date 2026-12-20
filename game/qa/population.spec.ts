@@ -1,6 +1,6 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
-import {Game,fresh,validate,get} from "../src/sim"
+import {Game,freshLegacy as fresh,validate,get} from "../src/sim"
 import {T,B,pos,day,dist} from "../src/content"
 import {stops} from "../src/district"
 import {capped,seedGroups,yard,stream} from "../src/population"

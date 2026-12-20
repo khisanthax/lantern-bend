@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 // A JSON array is a JS expression. Fetch as data, never evaluate or import it.
 // Keep every tile behind the existing Worker-first static asset policy.
 export default {
+  define:{__LB_HOUSES_ENABLED__:JSON.stringify(process.env.LB_HOUSING_BRIDGE!=="1")},
   plugins: [
     {
       name: "district-sections",

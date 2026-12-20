@@ -1,8 +1,13 @@
 import { streaming, inside } from "./district"
+import { layoutWalls, floorAreas, floorVoids, contains, type Property } from "./house"
 import { type Item, type Point, type Floor, near, dist, walls, bounds, defenseBox, pos, type Box } from "./content"
-export type Terrain = { items: Item[]; carry: string; roomCarried?: string[]; work?:{depleted:Record<string,number>} }
+export type Terrain = Property & { items: Item[]; carry: string; roomCarried?: string[]; work?:{depleted:Record<string,number>} }
 export function obstacles(s: Terrain, f: Floor, enemy = false) {
-  const boxes = walls[f].slice()
+  const boxes = layoutWalls(s,f).slice()
+  if(s.layout){
+    if(f!==0) boxes.push(...floorAreas(s,f).map(b=>({...b,terrain:"region" as const})))
+    boxes.push(...floorVoids(s,f).map(b=>({...b,terrain:"void" as const})))
+  }
   for (const i of s.items)
     if (i.f === f && i.id !== s.carry && !s.roomCarried?.includes(i.id) && i.gone < 0 && i.on) {
       if (i.w) boxes.push(bounds(i))
@@ -12,16 +17,17 @@ export function obstacles(s: Terrain, f: Floor, enemy = false) {
     }
   return boxes
 }
-export const valid = (f: Floor, p: Point, boxes: Box[]) =>
-  (f
-    ? Math.abs(p.x) <= 9.5 && Math.abs(p.z) <= 6.5
-    : streaming
-      ? inside(p.x, p.z)
-      : p.x >= -54 && p.x <= 90 && p.z >= -57 && p.z <= 42) && !boxes.some((b) => near(p, b))
+export const valid = (f: Floor, p: Point, boxes: Box[]) => {
+ const regions=boxes.filter(b=>b.terrain==="region")
+ const safe=regions.length?regions.some(b=>contains(p,b)):f!==0
+    ? Math.abs(p.x)<=9.5&&Math.abs(p.z)<=6.5
+    : streaming?inside(p.x,p.z):p.x>=-54&&p.x<=90&&p.z>=-57&&p.z<=42
+ return safe&&!boxes.some(b=>b.terrain==="void"?contains(p,b,.01):near(p,b))
+}
 export function clear(a: Point, b: Point, boxes: Box[], r = 0.38) {
   const n = Math.ceil(dist(a, b) * 5)
   for (let j = 1; j < n; j++)
-    if (boxes.some((box) => near(pos(a.x + ((b.x - a.x) * j) / n, a.z + ((b.z - a.z) * j) / n), box, r)))
+    if (boxes.some((box) => {const q=pos(a.x+((b.x-a.x)*j)/n,a.z+((b.z-a.z)*j)/n);return box.terrain==="void"?contains(q,box,.01):near(q,box,r)}))
       return false
   return true
 }
@@ -61,7 +67,7 @@ export function route(f: Floor, start: Point, end: Point, boxes: Box[], range = 
     let list = tiles.get(key)
     if (!list) {
       const center = pos(tx * 6 + 3, tz * 6 + 3)
-      list = boxes.filter((box) => near(center, box, 4.25))
+      list = boxes.filter((box) => box.terrain||near(center, box, 4.25))
       tiles.set(key, list)
     }
     return list

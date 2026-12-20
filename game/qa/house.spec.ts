@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { Game, fresh, get, validate, apply } from "../src/sim"
+import { Game, freshLegacy as fresh, get, validate, apply } from "../src/sim"
 import { day, pos, landing, T, dist } from "../src/content"
 import { obstacles, valid } from "../src/nav"
 import { localSession, dispatch } from "../src/session"

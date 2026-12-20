@@ -43,7 +43,7 @@ export const furnitureChoice = (id:string)=>byId.get(id)
 export const furnitureCategories = [...new Set(furnishings.map(i=>i.category))]
 export const storedFurniture = 2147483647
 export const pendingFree = -2
-export const ordinaryKinds = new Set(["bed","wardrobe","dresser","nightstand","sofa","armchair","table","long_table","seat","bookcase","desk","cabinet","cupboard","lamp","rug","moon","stars","chest","board","coffee","sink","blanket","thick_quilt","cushion","pennant","bouquet","reading_lamp","candle","curtains","blackout_drapes","crate","large_crate","storage_wall"])
+export const ordinaryKinds = new Set(["bed","wardrobe","dresser","nightstand","sofa","armchair","table","long_table","seat","bookcase","desk","cabinet","cupboard","lamp","rug","moon","stars","chest","board","coffee","sink","blanket","thick_quilt","cushion","pennant","bouquet","reading_lamp","candle","curtains","blackout_drapes","crate","large_crate","storage_wall","plant","planter","bathtub","toilet"])
 export const ordinaryFurniture=(kind:string)=>ordinaryKinds.has(kind)||catalog.has(kind)
 export const furnitureName=(i:Item,fallback:string)=>furnishing(i.kind)?.name||({bed:"Bed",wardrobe:"Wardrobe",sink:"Wash basin"} as Record<string,string>)[i.kind]||fallback
 export const inProperty=(p:Point)=>Math.abs(p.x)<=13&&p.z>=-11&&p.z<=12.6

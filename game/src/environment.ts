@@ -92,6 +92,7 @@ export function landscape(style: Style, s: State, local = false) {
     const { x, z } = i,
       t = i.rot ? -1 : 1
     if (local && (x || z)) continue
+    if(s.layout&&!x&&!z)continue
     a.surface = finish.grass
     b(a.soft ? "#545a40" : k % 2 ? "#70814f" : "#748848", x, -0.133, z, 35.62, 0.121, 28)
     a.surface = finish.slate

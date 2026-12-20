@@ -12,7 +12,7 @@ import { furnishings,furnitureCategories,ordinaryFurniture,furnitureName,storedF
 import "./furniture.css"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
-import {maximum,repairInfo,repairable,heavyKinds,alignment,openings,exteriorKinds,exteriorAlignment} from "./defense"
+import {strengthen,maximum,repairInfo,repairable,heavyKinds,alignment,openings,exteriorKinds,exteriorAlignment} from "./defense"
 import {quests,recommended,progress,completed,unlocked,toggleTrack,journalRevision} from "./journal"
 import "./journal.css"
 import {combatRules} from "./combat"
@@ -74,6 +74,9 @@ import { placeName, initName, displayName, editName } from "./username"
 import { RoomClient } from "./room-client"
 import { sharedMenu } from "./shared-menu"
 import { guardPlayer, player, prefix } from "./player"
+import { flightAt,endpoint,insideHouse,moduleIds,moduleNames,moduleDescriptions,hasModule,layoutKey,findFlight } from "./house"
+import { previewHouse,type HouseChoice } from "./housing"
+import { housesEnabled } from "./house-release"
 const $ = (id: string) => document.querySelector<HTMLElement>(id)!
 const hud = $("#hud"),
   aside = $("aside"),
@@ -127,6 +130,7 @@ type Icon = keyof typeof icons
 const iconMarkup: Partial<Record<Icon, string>> = {}
 const ico = (i: Icon) => (iconMarkup[i] ??= createElement(icons[i]).outerHTML)
 let category:string="Bedroom",managedFurniture=""
+let houseChoice:HouseChoice="base",houseRevision=0,housePreview:ReturnType<typeof previewHouse>|undefined,houseBefore=false,houseFloor:import("./content").Floor=0,houseRender:State|undefined,houseBusy=false
 function furnitureIcon(shape:string){const iconsByShape:Record<string,Icon>={bed:"BedDouble",wardrobe:"DoorClosed",dresser:"Archive",nightstand:"Archive",sofa:"Sofa",armchair:"Armchair",table:"Table",chair:"Armchair",bookcase:"BookOpen",desk:"Laptop",cabinet:"Archive",lamp:"Lamp",rug:"Circle",curtain:"DoorClosed",painting:"Image",plant:"Flower2",mirror:"Square",cushion:"Circle",clock:"Clock",bench:"Armchair",planter:"Flower2",fence:"Fence"};return ico(iconsByShape[shape]||"Armchair")}
 const labels = $("#labels")
 initName()
@@ -312,6 +316,7 @@ g.entryVisible=q=>view.entryVisible(q,g.s.p)
 view.daylight = localStorage[streamPrefix + prefix + "daylight"] === "1"
 const keys = new Set<string>()
 function cmd(action: Action) {
+  if(houseBusy)return
   if(sharedClient){if(!sharedClient.action(action))say("Reconnect before performing that action");return}
   dispatch(port, g, action)
   events()
@@ -349,7 +354,8 @@ function events() {
     if (ev.panel) open(ev.panel)
   }
 }
-async function save() {
+async function save(building=false) {
+  if(houseBusy&&!building)return false
   if(sharedClient){saving="Auto-save";return true}
   if (recovery) return
   try {
@@ -399,7 +405,7 @@ async function switchWorld(to: Slot, reset = false) {
           : "Practice only · Bring the shelf downstairs"
         : "Day " + s.day + " · Welcome home",
     )
-    if (!loaded) await save()
+    if (!loaded){if(reset)await store.save(s,{resetPractice:true});else await save()}
   } catch {
     slot = to
     recovery = true
@@ -463,6 +469,7 @@ async function enterShared(id:string){
   client.connect()
 }
 function close(resume = true) {
+  if(houseRender){houseRender=undefined;housePreview=undefined;view.focus=null;view.zoom=gameplaySpan;view.init=true}
   pendingSharedPanel=""
   if (panel === "look") {
     view.preview = null
@@ -492,6 +499,7 @@ function itemSourceCount(key:string,n:number){return `${friendly(key)} ${s.p.bag
 let journalSelected=""
 let journalTab="Active"
 function open(name: string) {
+  if(name!=="house-preview"&&houseRender){houseRender=undefined;housePreview=undefined;view.focus=null;view.zoom=gameplaySpan;view.init=true}
   if(sharedClient&&sharedRole==="helper"&&["room","move","catalog"].includes(name))return say("Ask the world owner for construction permission.")
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
@@ -572,6 +580,12 @@ const iconFor: Record<string, Icon> = {
   raw_water: "GlassWater",
   slow_mat: "Shield",
   chair: "Armchair",
+}
+function stairName(f:number){return f===-1?"Basement":f===2?"Lookout":f===1?"Upstairs":"Downstairs"}
+function stairButtons(){
+ const p=s.p
+ if(!s.layout)return btn("stairs",p.f?"Downstairs":"Upstairs","House",s.carry?"primary":"")
+ return flightAt(s,p.f).map(a=>btn("stairs-"+a.id,stairName(p.f===a.low?a.high:a.low),"House",s.carry?"primary":"")).join("")
 }
 function renderPanel() {
   const p = s.p,
@@ -721,9 +735,25 @@ function renderPanel() {
         )
         .join("") +
       btn("catalog", "Free furniture", "Armchair", "primary") +
+      btn("house", "House", "House") +
       btn("move", "Move or manage a piece", "Armchair") +
       (sharedClient?"":btn("undo", "Undo last edit", "Undo2")) +
       btn("close", "Done", "Play", "primary")
+  if(panel==="house"){
+    html=heading("House")+btn("room","Back to Room","Armchair")
+    if(!housesEnabled)html+="<p>House construction is temporarily paused. Existing rooms remain playable.</p>"
+    else if(sharedClient&&sharedRole!=="owner")html+="<p>Your world owner can build house additions.</p>"
+    else if(!s.layout)html+='<p>Moonlight House · Two furnished floors, porch and garden. Keep your existing furnishings and possessions.</p>'+btn("hpreview-base","Preview Moonlight House","House","primary","Preview")
+    else html+=moduleIds.map(id=>row(ico(id==="basement"?"Footprints":"House")+"<strong>"+moduleNames[id]+"</strong><p>"+moduleDescriptions[id]+"</p>",hasModule(s,id)?"<strong>Built</strong>":btn("hpreview-"+id,"Preview "+moduleNames[id]+" · Free","House","","Preview")+"<small>Free</small>")).join("")
+  }
+  if(panel==="house-preview"){
+    const choice=houseChoice==="base"?"Moonlight House":moduleNames[houseChoice]
+    const result=housePreview
+    const levels:import("./content").Floor[]=[0,1,...(result?.ok&&hasModule(result.state,"lookout")?[2 as const]:[]),...(result?.ok&&hasModule(result.state,"basement")?[-1 as const]:[])]
+    html=heading(choice)+"<p>Free · Preview the changes</p>"+btn("hcompare",houseBefore?"Show proposed house":"Show current house","House","",houseBefore?"After":"Before")+
+      levels.map(f=>btn("hfloor-"+f,f===-1?"Basement":f===2?"Lookout":f===1?"Upstairs":"Ground",undefined,houseFloor===f?"primary":"")).join("")+
+      (result?.ok?'<p>Your existing work is preserved. Only verified untouched starter fixtures and new space may change.</p>'+btn("hbuild",houseChoice==="base"?"Apply Moonlight House":"Build "+choice,"Hammer","primary",houseChoice==="base"?"Apply":"Build"):'<p role="alert">'+(result?.reason||"Preview unavailable")+'</p>')+btn("house","Cancel","X","","Cancel")
+  }
   if(panel==="catalog"){
     html=heading("Free furniture")+btn("room","Back to Room","Armchair")+
       '<div class="furnishing-categories" aria-label="Furniture categories">'+furnitureCategories.map((name,index)=>btn("fcat-"+index,name,undefined,category===name?"primary":"")).join("")+'</div>'+
@@ -930,7 +960,7 @@ function renderPanel() {
   if (panel === "map" || panel === "nearby")
     html =
       heading("Bluebell Lane") +
-      btn("stairs", p.f ? "Downstairs" : "Upstairs", "House") +
+      stairButtons() +
       (p.f
         ? btn("bed", "Go to bed", "Moon") + btn("shelf", "Carry bookcase", "Armchair")
         : btn("window", "Kitchen window", "Star") +
@@ -982,16 +1012,53 @@ function nearest(kind?: string) {
   }
   return best
 }
+function updateHousePreview(){
+ const result=housePreview
+ const source=houseBefore||!result?.ok?s:result.state
+ houseRender=structuredClone(source)
+ if(houseFloor===2&&!hasModule(houseRender,"lookout")||houseFloor===-1&&!hasModule(houseRender,"basement"))houseFloor=0
+ houseRender.p.f=houseFloor;houseRender.p.stair=undefined;houseRender.p.path=[];houseRender.p.seat="";houseRender.p.x=0;houseRender.p.z=0
+ view.focus=pos(0,houseFloor===0?-3:0);view.zoom=26;view.init=true
+}
+async function buildHouse(){
+ if(houseBusy||!housesEnabled)return
+ if(sharedClient){cmd({type:"house-build",choice:houseChoice,revision:houseRevision});houseRender=undefined;open("room");return}
+ houseBusy=true
+ const original=s,originalSlot=slot
+ say("Saving house · Please wait")
+ try{
+  if(!(await save(true)))return
+  if(s!==original||slot!==originalSlot)return
+  if((s.layout?.revision??0)!==houseRevision){say("House changed · Preview again");return}
+  const result=previewHouse(s,houseChoice)
+  if(!result.ok){housePreview=result;say(result.reason);renderPanel();return}
+  const draft=result.state;draft.seq++;strengthen(draft)
+  await store.save(draft)
+  if(s!==original||slot!==originalSlot)return
+  Object.assign(original,draft);g.changed=false;houseRender=undefined;lastSave=performance.now();saving="Saved"
+  open("room");say("House updated · Saved")
+ }catch{say("Build could not be saved · Your house is unchanged")}
+ finally{houseBusy=false}
+}
 function doAction(key: string) {
+  if(houseBusy)return
   const p = s.p,
     l = view.preview,
     parts = key.split("-"),
     field = parts[1] as keyof Look
+  if(parts[0]==="stairs"&&parts[1]){const a=findFlight(s,parts[1]);if(a&&(a.low===p.f||a.high===p.f)){ghost=null;close();use(p.f===a.low?a.lowId:a.highId)}return}
   if(key==="barricade"){
     const i=get(s,s.carry)
-    if(i){const candidates=openings(s).filter(open=>!exteriorKinds.has(i.kind)||(/door|gate/.test(i.kind)===(open.kind==="door"))).sort((a,b)=>dist(a,p)-dist(b,p));const target=candidates.find(open=>dist(open,p)<4)||(i.kind==="bookcase"?candidates.find(open=>open.kind==="window"):candidates[0]);if(target){const q=exteriorKinds.has(i.kind)?exteriorAlignment(i,target):alignment(i,target),stand=g.barricadeApproach(q,q.rot);ghost=q;rot=q.rot;if(stand){if(dist(p,stand)>.22)cmd({type:"walk",to:stand});say("Barricade · "+i.hp+" HP · Tap Place")}else say("Clear space beside this opening or choose another")}}
+    if(i){const candidates=openings(s).filter(open=>!exteriorKinds.has(i.kind)||(/door|gate/.test(i.kind)===(open.kind==="door"))).sort((a,b)=>dist(a,p)-dist(b,p));const target=candidates.find(open=>dist(open,p)<4)||(i.kind==="bookcase"?candidates.find(open=>open.kind==="window"):candidates[0]);if(target){const fit=g.barricadeFit(target);if(!fit){say("Clear space beside this opening or choose another");return}const {q,stand}=fit;ghost=q;rot=q.rot;if(stand){if(dist(p,stand)>.22)cmd({type:"walk",to:stand});say("Barricade · "+i.hp+" HP · Tap Place")}else say("Clear space beside this opening or choose another")}}
     return
   }
+  if(key==="house"){open("house");return}
+  if(parts[0]==="hpreview"){
+    houseChoice=parts[1] as HouseChoice;houseRevision=s.layout?.revision??0;houseBefore=false;houseFloor=0;housePreview=previewHouse(s,houseChoice);open("house-preview");updateHousePreview();return
+  }
+  if(key==="hcompare"){houseBefore=!houseBefore;updateHousePreview();renderPanel();return}
+  if(parts[0]==="hfloor"){houseFloor=Number(key.slice(7)) as import("./content").Floor;updateHousePreview();renderPanel();return}
+  if(key==="hbuild"){void buildHouse();return}
   if(key==="catalog"){open("catalog");return}
   if(parts[0]==="fcat"){category=furnitureCategories[Number(parts[1])]||category;renderPanel();return}
   if(parts[0]==="freepick"){cmd({type:"free-furnish",id:parts[1]});if(s.carry){rot=0;ghost=null;close(false)}return}
@@ -1274,7 +1341,7 @@ function doAction(key: string) {
       }
       ghost = null
       close()
-      use(p.f ? "stairs-up" : "stairs-down")
+      {const a=flightAt(s,p.f).sort((a,b)=>dist(endpoint(a,p.f),p)-dist(endpoint(b,p.f),p))[0];if(a)use(p.f===a.low?a.lowId:a.highId)}
       break
     case "stove":
     case "stream":
@@ -1350,9 +1417,11 @@ function doAction(key: string) {
       break
   }
 }
-function restore(data?: State) {
+async function restore(data?: State) {
   if (!data) return say("No previous save available")
+  if(s.layout&&!recovery&&(!data.layout||data.layout.revision<s.layout.revision||s.layout.modules.some(id=>!data.layout!.modules.includes(id))))return say("This backup would remove a built room. Your current world is safe.")
   if (confirm("Replace this slot with the selected revision?")) {
+    try{await store.save(data)}catch{say("Cannot restore over a newer world. Reload first.");return}
     track = -1
     s = g.s = data
     port = localSession(g)
@@ -1361,7 +1430,6 @@ function restore(data?: State) {
     localStorage[streamPrefix + prefix + "lbSlot"] = slot
     close(false)
     if (s.paused) open("room")
-    save()
   }
 }
 const file = document.querySelector("input")!
@@ -1667,7 +1735,7 @@ function update() {
                           bookcase: "Carry",
                           wardrobe: "Dress",
                           seat: "Sit",
-                          stairs: p.f ? "Downstairs" : "Upstairs",
+                          stairs: (()=>{const a=findFlight(s,near.id);return a?stairName(p.f===a.low?a.high:a.low):"Stairs"})(),
                           tree: "Chop",
                           fiber: "Gather",
                           berry: "Harvest",
@@ -1677,7 +1745,7 @@ function update() {
                           cupboard: "Open",
                           chest: "Open",
                           well: "Fill",
-                          door: home(p) ? "Exit" : "Enter",
+                          door: insideHouse(s,p) ? "Exit" : "Enter",
                           gate: "Open",
                           window: "Inspect",
                           lamp: "Light",
@@ -1766,9 +1834,9 @@ function update() {
     " Day " +
     s.day +
     " <span>·</span> " +
-    (p.f
+    (p.f===-1?"Basement":p.f===2?"Lookout":p.f===1
       ? "Upstairs"
-      : home(p)
+      : insideHouse(s,p)
         ? "Downstairs"
         : streaming && forestContains(p.x, p.z)
           ? "Forest"
@@ -1822,11 +1890,11 @@ function update() {
       ? ""
       : s.carry && s.paused
         ? btn("carryOut", "Carry with me", "Footprints")
-        : (heavyKinds.has(get(s,s.carry)?.kind)||exteriorKinds.has(get(s,s.carry)?.kind)) && !p.f
-          ? btn("barricade", "Barricade", "Shield", "primary", "Barricade")+btn("stairs","Upstairs","House")
+        : (heavyKinds.has(get(s,s.carry)?.kind)||exteriorKinds.has(get(s,s.carry)?.kind)) && openings(s).length
+          ? btn("barricade", "Barricade", "Shield", "primary", "Barricade")+stairButtons()
           : streaming && !p.f && dist(p, pos(0, 0)) > 32
             ? ""
-            : btn("stairs", p.f ? "Downstairs" : "Upstairs", "House", s.carry ? "primary" : "")) +
+            : stairButtons()) +
     "</div>"
   const prompt = tips && !s.wave && !s.carry && !s.craft && !p.dead && !p.stair && !p.seat
   hud.classList.toggle("guiding", !!task && !view.reduced)
@@ -1996,7 +2064,7 @@ function frame(t: number) {
   const input = movement(dx || dy ? dx : pad.vector.x, dx || dy ? dy : pad.vector.z, view.yaw)
   if (input.pressure && !panel) followPlayer()
   if(sharedClient)sharedClient.input(panel?{x:0,z:0,pressure:0}:{...input,sprint:running||!!down("ShiftLeft","ShiftRight")})
-  else if (!document.hidden && !recovery) {
+  else if (!document.hidden && !recovery&&!houseBusy) {
     acc += dt
     while (acc >= 1 / T) {
       g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
@@ -2005,7 +2073,7 @@ function frame(t: number) {
     }
   }
   events()
-  if (!sharedClient&&(g.changed || (t - lastSave > 5000 && saving !== "Saving"))) {
+  if (!houseBusy&&!sharedClient&&(g.changed || (t - lastSave > 5000 && saving !== "Saving"))) {
     g.changed = false
     save()
   }
@@ -2013,7 +2081,7 @@ function frame(t: number) {
   view.ghost = ghost
   view.rot = rot
   view.showShot(s,g.shot)
-  view.draw(s, dt, t)
+  view.draw(houseRender??s, dt, t)
   placeName(view, !!s.p.dead)
   if (!readout.hidden) {
     const text = meter.sample(t)

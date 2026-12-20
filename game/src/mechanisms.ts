@@ -30,12 +30,12 @@ export const barriers = [
   "curtains",
   "blackout_drapes",
 ]
-export const placed = (s: State, i: Item) => i.on && i.f === 0 && i.gone < 0 && i.id !== s.carry && !s.roomCarried?.includes(i.id)
+export const placed = (s: State, i: Item) => i.on && (i.f===0||i.f===-1) && i.gone < 0 && i.id !== s.carry && !s.roomCarried?.includes(i.id)
 export const protectionFor = (s: State, target: Item) =>
   s.items.find(
     (i) =>
-      placed(s, i) &&
-      i.hp > 0 &&
+      placed(s,i)&&i.f===target.f&&
+      i.hp>0 &&
       barriers.includes(i.kind) &&
       !/curtains|drapes/.test(i.kind) &&
       dist(i, target) <= 3 &&
@@ -48,7 +48,7 @@ export function activate(g: Game, i: Item) {
   if (storageKinds.includes(k)) return g.note("", "storage")
   if (openableDefense(k)) {
     const a = kit(s).depleted
-    if(a[i.id]&&[s.p,...(s.roomPlayers||[]).filter(p=>p.f===i.f&&!p.dead),...s.units.filter(()=>i.f===0)].some(actor=>near(actor,defenseBox(i))))return g.note("Wait until the opening is clear")
+    if(a[i.id]&&[s.p,...(s.roomPlayers||[]).filter(p=>p.f===i.f&&!p.dead),...s.units.filter(u=>(u.f??0)===i.f&&!u.stair)].some(actor=>near(actor,defenseBox(i))))return g.note("Wait until the opening is clear")
     a[i.id] = a[i.id] ? 0 : 1
     return g.note(a[i.id] ? "Defense open" : "Defense closed")
   }
@@ -81,7 +81,7 @@ function trigger(g: Game, i: Item) {
   const s = g.s
   const next = s.items
     .filter(
-      (x) => placed(s, x) && x.charges && device(x.kind) && !x.kind.includes("switch") && dist(i, x) < 9,
+      (x) => placed(s,x)&&x.f===i.f&&x.charges && device(x.kind) && !x.kind.includes("switch") && dist(i, x) < 9,
     )
     .sort((a, b) => dist(a, i) - dist(b, i))[0]
   if (!next) return g.note("Place a charged device within 9 m")
@@ -98,6 +98,7 @@ function fire(g: Game, i: Item, manual = false) {
     ranged = /dart|launcher|turret/.test(k),
     lure = /decoy|lure|noise/.test(k)
   const targets = s.units.filter((u) => {
+    if((u.f??0)!==i.f||u.stair)return false
     const d = dist(u, i)
     if (ranged) {
       const dot =
@@ -105,7 +106,7 @@ function fire(g: Game, i: Item, manual = false) {
       return (
         d <= 5 + l * 2 &&
         dot > d * (k === "bolt_turret" ? 0.35 : 0.82) &&
-        clear(i, u, obstacles(s, 0, true), 0.03)
+        clear(i,u,obstacles(s,i.f,true),.03)
       )
     }
     return d < (alarm ? 3 + l * 2 : k === "spike_strip" ? 2.2 : 1 + l * 0.45)
@@ -113,8 +114,8 @@ function fire(g: Game, i: Item, manual = false) {
   if (k === "repair_drone") {
     const part = s.items.find(
       (x) =>
-        placed(s, x) &&
-        dist(i, x) < 5 &&
+        placed(s,x)&&x.f===i.f&&
+        dist(i,x) < 5 &&
         x.hp > 0 &&
         ((x.kind === "door" && x.hp < maximum(x.kind)) || (x.kind === "window" && x.hp < 60)),
     )
@@ -141,20 +142,20 @@ function fire(g: Game, i: Item, manual = false) {
             const d = dist(i, u),
               angle = d ? Math.atan2(u.x - i.x, u.z - i.z) : (i.rot * Math.PI) / 2
             const q = pos(u.x + Math.sin(angle) * 4, u.z + Math.cos(angle) * 4),
-              boxes = obstacles(s, 0, true)
-            if (valid(0, q, boxes) && clear(u, q, boxes)) {
+              boxes = obstacles(s,i.f,true)
+            if (valid(i.f,q,boxes) && clear(u, q, boxes)) {
               u.path = [q]
               u.pushed = s.tick + 2 * T
             }
           }
           u.immobilized = Math.max(s.tick, u.pushed || 0) + 3 * T
-          for(const p of g.participants())if(!p.f&&dist(i,p)<1.5)g.withPlayer(p.id,()=>{kit(s).buffs.chilled=s.tick+3*T})
+          for(const p of g.participants())if(p.f===i.f&&dist(i,p)<1.5)g.withPlayer(p.id,()=>{kit(s).buffs.chilled=s.tick+3*T})
         }
       } else if (/plate|bumper|repulsor|spring_pad/.test(k)) {
-        const boxes = obstacles(s, 0, true),
+        const boxes = obstacles(s,i.f,true),
           d = dist(i, u) || 1
         const q = pos(u.x + ((u.x - i.x) / d) * (1 + l), u.z + ((u.z - i.z) / d) * (1 + l))
-        if (valid(0, q, boxes) && clear(u, q, boxes)) {
+        if (valid(i.f,q,boxes) && clear(u, q, boxes)) {
           u.path = [q]
           u.pushed = s.tick + 2 * T
         }

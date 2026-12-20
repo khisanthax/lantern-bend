@@ -716,6 +716,16 @@ export function model(i: Item, style: Style, day: number) {
     return a.mesh(true)
   }
   switch (i.kind) {
+    case "plant":
+      a.disc("#a65b3e",0,.22,0,Math.max(.37,Math.min(i.w,i.d)*.7),.43);a.plant(0,.4,0);break
+    case "planter":
+      r("#876047",0,.23,0,i.w,.46,i.d);r("#4b3930",0,.48,0,i.w*.89,.05,i.d*.89);for(const x of [-i.w*.28,0,i.w*.28])for(const z of [-i.d*.28,i.d*.28])a.plant(x,.48,z);break
+    case "bathtub":
+      r("#7ba6ad",0,.36,0,i.w,.65,i.d);r(cream,0,.7,0,i.w,.17,i.d);r("#6a9eae",0,.79,0,i.w*.78,.025,i.d*.74);b(cream,0,.91,-i.d*.4,.17,.22,.12);break
+    case "toilet":
+      r(cream,0,.32,0,i.w*.83,.58,i.d*.76);a.disc("#aaa9a5",0,.63,0,Math.min(i.w,i.d)*.42,.08);r(cream,0,.78,-i.d*.33,i.w*.9,.66,.35);break
+    case "fireplace":
+      r("#8b5a45",0,.96,0,i.w,1.92,i.d);b(dark,0,.54,i.d*.51,i.w*.55,.86,.035);a.surface=finish.flame;b("#e9a65f",0,.35,i.d*.54,i.w*.4,.37,.04);a.surface=null;b(oak,0,1.94,0,i.w+.18,.15,i.d+.2);break
     case "bed":
       leg(0.742, 1.052, 0.64)
       r(w, 0, 0.32, 0, 1.63, 0.38, 2.28)
@@ -725,11 +735,15 @@ export function model(i: Item, style: Style, day: number) {
       r("#fff3d2", 0, 0.796, -0.726, 1.15, 0.245, 0.55)
       a.surface = finish.weave
       a.surface = 16
-      r("#394978", 0, 0.72, 0.281, 1.596, 0.27, 1.66)
+      const forestBed=/^bed[012]$/.test(i.id)
+      r(forestBed?"#476e55":"#394978",0,.72,.281,1.596,.27,1.66)
       a.surface = finish.weave
-      r("#9da6d9", 0, 0.838, -0.452, 1.63, 0.12, 0.24)
-      for (let k = -1; k <= 1; k++)
-        for (let j = 0; j < 3; j++) a.star(cream, k * 0.48, 0.87, j * 0.48 - 0.14, 0.22, -Math.PI / 2)
+      r(forestBed?"#aecba1":"#9da6d9",0,.838,-.452,1.63,.12,.24)
+      if(forestBed){for(let k=-1;k<=1;k++)for(let j=0;j<3;j++){const x=k*.48,z=j*.48-.14
+        if(i.id==="bed0"){for(let h=0;h<3;h++)b(cream,x,.87,z+h*.065,.1+h*.05,.02,.065);b("#b07a4c",x,.87,z+.19,.045,.02,.07)}
+        else if(i.id==="bed1"){b("#c8dcaf",x,.87,z,.11,.02,.24,0,.65);b("#fbebc6",x,.88,z,.025,.01,.24,0,.65)}
+        else{a.star("#f6ce91",x,.87,z,.21,-Math.PI/2);a.disc("#b88a52",x,.895,z,.08,.02)}
+      }}else for(let k=-1;k<=1;k++)for(let j=0;j<3;j++)a.star(cream,k*.48,.87,j*.48-.14,.22,-Math.PI/2)
       a.surface = null
       if (soft)
         for (const t of [-1, 1]) {
@@ -1006,7 +1020,7 @@ export function model(i: Item, style: Style, day: number) {
       const frame = a.mesh()
       if (i.hp) {
         const leaf = new Art(style),
-          wood = i.id === "front" ? "#476666" : "#874536"
+          wood = i.id === "front" ? "#28576e" : i.id==="back"?"#af8537":"#874536"
         leaf.surface = finish.timber
         leaf.box(wood, 0.916, 1.32, 0, 1.832, 2.49, 0.12)
         for (const side of [-1, 1]) {
@@ -1043,9 +1057,8 @@ export function model(i: Item, style: Style, day: number) {
         b(dark, k, 0.82, 0, 0.16, 1.68, 0.208)
         a.lantern(k, 1.67, 0)
       }
-      if (i.hp) {
-        for (let j = -3; j <= 3; j++) b(j % 2 ? maple : w, j * 0.242, 0.34, 0, 0.225, 0.65, 0.135)
-      }
+      for(let j=0;j<7;j++)b(j%2?maple:w,-.94,.34,.13+j*.242,.135,.65,.225)
+      for(const y of [.18,.55])b(dark,-.94,y,.85,.12,.1,1.76)
       break
     case "tree": {
       const size = treeSize(i, day)

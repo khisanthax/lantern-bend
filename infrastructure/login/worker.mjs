@@ -112,8 +112,9 @@ async function worldRoute(request,env,url){
     const checked=await access(request,env,"world-authorize",{world:socket[1]})
     if(!checked.ok)return checked
     const auth=await checked.json()
+    if(url.searchParams.get("wire")!=="2")return reply(426)
     if(auth.world!==socket[1]||!/^[A-Z2-9]{26}$/.test(auth.id)||!/^[a-f0-9]{64}$/.test(auth.verifier))return reply(503)
-    return roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier}}))
+    return roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":"2"}}))
   }
   const task=url.pathname.slice(7)
   if(!worldTasks.has(task))return reply(404)

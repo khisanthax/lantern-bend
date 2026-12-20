@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { initialYaw, movement, stickVector } from "../src/controls"
-import { Game, fresh, get, validate, restriction, canReachGlass } from "../src/sim"
+import { Game, freshLegacy as fresh, get, validate, restriction, canReachGlass } from "../src/sim"
 import { landing, dist } from "../src/content"
 import { obstacles, valid } from "../src/nav"
 import { avatar, model, releaseGeometry } from "../src/art"

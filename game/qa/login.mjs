@@ -80,6 +80,7 @@ const dual = process.argv.includes("verify")
 const multiplayer = process.argv.includes("multiplayer")
 const combat = multiplayer&&process.argv.includes("combat")
 const furniture = multiplayer&&process.argv.includes("furniture")
+const housing=multiplayer&&process.argv.includes("housing")
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",async(req,socket,head)=>{
  socket.on("error",()=>{})
@@ -198,7 +199,7 @@ async function newPlayer(identity = "fixture") {
   return page
 }
 const click = async (p, text) => p.locator('[aria-label="'+text+'"]').or(p.getByText(text, {exact:true})).first().click()
-const button = (p, cmd) => p.locator('[data-do="' + cmd + '"]:visible').first()
+const button = (p, cmd) => p.locator('[data-do="' + cmd + '"]:visible'+(cmd==='stairs'?', [data-do="stairs-main"]:visible':'')).first()
 const signed = async (p) => button(p, "look").waitFor()
 async function account(p) {
   await button(p, "menu").click()
@@ -370,7 +371,28 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
-    if(furniture){
+    if(housing){
+      const state=p=>actions.get(p).state
+      await button(a,"room").click(); await button(a,"house").click()
+      for(const id of ["studio","wing","lookout","basement"]){
+        await button(a,"hpreview-"+id).click();await button(a,"hbuild").click()
+        await until(()=>clients.every(p=>state(p).layout?.modules.includes(id)),"authority built "+id)
+        await button(a,"house").click()
+      }
+      await button(a,"close").click()
+      await button(clients[1],"room").click().catch(()=>{});if(await button(clients[1],"house").isVisible()){await button(clients[1],"house").click();assert.equal(await button(clients[1],"hbuild").count(),0);await button(clients[1],"close").click()}
+      await button(a,"stairs-lookout").click();await until(()=>state(a).p.f===2&&!state(a).p.stair,"owner reached lookout",45000)
+      await until(()=>clients.slice(1).every(p=>actions.get(p).players.some(r=>r.id===state(a).p.id&&r.f===2)),"lookout presence synchronized")
+      await button(a,"stairs-lookout").click();await until(()=>state(a).p.f===1&&!state(a).p.stair,"owner returned from lookout",45000)
+      await button(a,"stairs-main").click();await until(()=>state(a).p.f===0&&!state(a).p.stair,"owner downstairs",45000)
+      await button(a,"stairs-basement").click();await until(()=>state(a).p.f===-1&&!state(a).p.stair,"owner reached basement",45000)
+      await a.reload();await signed(a);await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+      await until(()=>state(a).p.f===-1&&state(a).layout.modules.length===4,"basement and all modules survive reconnect")
+      await a.screenshot({path:"evidence/shared-housing-"+mode+".png"})
+      await button(a,"stairs-basement").click();await until(()=>state(a).p.f===0&&!state(a).p.stair,"owner left basement",45000)
+      console.log(mode,"four authenticated clients synchronized four additions, permissions, lookout and basement traversal, reconnect")
+      assert.deepEqual(errors,[])
+    }else if(furniture){
       const state=p=>actions.get(p).state
       const guest=clients[1]
       const together=async(id,check,description)=>await until(()=>clients.every(p=>{const i=state(p).items.find(i=>i.id===id);return i&&check(i)}),description)
@@ -480,13 +502,13 @@ try {
       assert.deepEqual(errors,[])
     }else{
     const roomId=actions.get(a).state.id
-    const anonymous=await mf.dispatchFetch(origin+"/world/socket/"+roomId,{method:"GET",headers:{Origin:origin,Upgrade:"websocket"}})
+    const anonymous=await mf.dispatchFetch(origin+"/world/socket/"+roomId+"?wire=2",{method:"GET",headers:{Origin:origin,Upgrade:"websocket"}})
     assert([401,403].includes(anonymous.status)&&!anonymous.webSocket)
     const outsider=await newPlayer("uninvited-existing");observe(outsider)
     await click(outsider,"Continue with Google");await click(outsider,"Fixture Google");await signed(outsider)
     const outsiderId=await outsider.locator('meta[name="lb-player"]').getAttribute("content")
     const opened=await outsider.evaluate(id=>new Promise(resolve=>{
-      const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+id)
+      const socket=new WebSocket(location.origin.replace(/^http/,"ws")+"/world/socket/"+id+"?wire=2")
       const timer=setTimeout(()=>{socket.close();resolve(false)},5000)
       socket.onopen=()=>{clearTimeout(timer);socket.close();resolve(true)}
       socket.onclose=()=>{clearTimeout(timer);resolve(false)}

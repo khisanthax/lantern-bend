@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fresh, validate, Game } from "../src/sim";
+import { freshLegacy as fresh, validate, Game } from "../src/sim";
 import { prop, T, B } from "../src/content";
 import {
   catalog,
