@@ -884,3 +884,7 @@ Branch codex/room-recovery includes PR #31 and the [incident matrix](docs/playte
 ## 2026-12-20 12:05 -05:00 · P0 touch and signed baseline
 
 Tested the existing hosted disposable player against the active receipt. Personal appearance, storage generation and memberships matched. The first CDP test ended its joystick contacts with each multi-touch release. Restarted those contacts for each repeated gesture and verified 191 movements in ten seconds, 20/s peak and 23/23 commands acknowledged without closes. [PR #32](https://github.com/khisanthax/lantern-bend/pull/32) includes PR #31. Long run, exact review and activation pending. Development e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec.
+
+## 2026-12-20 12:21 -05:00 · P0 four-player sustained result
+
+PR #32 cf04c66, [acceptance matrix](docs/playtesting/room-recovery.md). 30 minutes of rotating joystick movement, attacks and jumps in four authenticated Chrome contexts produced 135,658 movements, rolling peak 20/s, 10,792/10,792 acknowledged commands, p95 191–284 ms, zero closes, duplicates, identity mismatches or unexpected mode screens. Separate recovery checks passed on final handshake and failure paths. Account and save regressions passed. External provider and physical devices unavailable. Exact independent review, merge and live verification pending. Development e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec.
