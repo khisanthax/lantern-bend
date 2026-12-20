@@ -1206,3 +1206,7 @@ Candidate 7ccae82 on codex/room-recovery includes #31. Prior duplicate-cookie so
 ## 2026-12-20 12:05:15 -05:00 · P0 simultaneous phone controls and prior live continuity
 
 PR #32 cf04c66. Existing disposable hosted identity, appearance, storage generation and prior memberships confirmed on active e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61 (rollback 574a6048-567b-4750-aea8-b7959166dbec). First simulated touch harness mistakenly ended all contacts on release; restarted each gesture and retested. Chrome phone four-touch camera, joystick, attack and jump 191 moves in ten seconds, peak 20/s, 23/23 commands acknowledged and zero closes. No physical device claim. Sustained concurrent test still running, no deployment pending exact independent approval and final gates.
+
+## 2026-12-20 12:21:47 -05:00 · P0 four-player endurance passed
+
+PR #32 2983498. Chrome, two fixture Google and two invited players, same IP, 30 minutes plus two seconds to drain. Each retained three peers on one connection. 135,658 movements, peak 20/s, 10,792 commands acknowledged exactly once. Per-player p95 284/245/249/191 ms. Zero closes, unexpected mode returns, identity errors or reconnects. Separate final negative handshake, transport failure and directory response tests passed. Personal save/auth regressions passed. Independent final approval requested. Existing active e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec. Integration, activation and live smoke pending.
