@@ -22,6 +22,8 @@ import { label, pos, dist, day, type Point, type Look } from "./content"
 import { get, home, carriedByAnyone, type State, type Game } from "./sim"
 import type { Presence } from "./room"
 import { interior, exterior, landscape } from "./environment"
+import { moonInterior, moonExterior, moonGrounds, updateMoonWalls, floorAt, floorIndex } from "./house-art"
+import { layoutKey, elevation, findFlight, insideHouse, hasModule } from "./house"
 export const gameplaySpan = 13.056
 
 function dispose(m: THREE.Object3D) {
@@ -62,7 +64,7 @@ export class View {
         this.scene.add(body)
         this.remotes.set(p.id,a={body,tag,key})
       }
-      const q=seat||p,altitude=THREE.MathUtils.clamp(((p.stair?.progress??p.f)*4.25-.25)/4,0,1)*rise
+      const q=seat||p,altitude=elevation(s,p)
       const walking=dist(q,a.body.position)>.025
       a.body.position.lerp(new THREE.Vector3(q.x,altitude+.003+(seat?.id?.length? .36:0),q.z),dist(q,a.body.position)>2?1:Math.min(1,dt*15))
       a.body.rotation.y=p.angle
@@ -244,9 +246,23 @@ export class View {
     this.world = landscape(style, s)
     this.house = exterior(style)
     this.floors = [interior(style, 0), interior(style, 1)]
+    if(s.layout)this.rebuildHouse(s,false)
     this.hero = avatar(style, s.p.look)
     this.scene.add(this.world, this.house, ...this.floors, this.hero)
     this.resize()
+  }
+  private layoutSignature="legacy"
+  private grounds?:THREE.Mesh
+  private rebuildHouse(s:State,replace=true){
+    if(replace){for(const m of this.items.values())this.scenery.remove(m);this.items.clear();dispose(this.house);for(const f of this.floors)dispose(f);if(this.grounds)dispose(this.grounds);dispose(this.lot);dispose(this.world)
+      if(this.alternate){for(const f of this.alternate.floors)dispose(f);dispose(this.alternate.house);dispose(this.alternate.lot);dispose(this.alternate.world);for(const i of this.alternate.items.values())this.alternate.scenery.remove(i);this.alternate.scenery.dispose();this.alternate.walkers?.dispose();dispose(this.alternate.hero);this.alternate=undefined}
+      this.lot=landscape(this.style,s,true);this.world=landscape(this.style,s);this.scene.add(this.lot,this.world)
+    }
+    this.layoutSignature=layoutKey(s)
+    if(s.layout){this.house=moonExterior(this.style,s);this.floors=[0,1,2,3].map(i=>moonInterior(this.style,s,floorAt(i)));this.grounds=moonGrounds(this.style,s);this.scene.add(this.grounds)}
+    else{this.house=exterior(this.style);this.floors=[interior(this.style,0),interior(this.style,1)];this.grounds=undefined}
+    for(const [i,mesh] of this.floors.entries())mesh.position.y=floorAt(i)*rise
+    if(replace)this.scene.add(this.house,...this.floors)
   }
   private deskLamp: THREE.PointLight
   private rim = new THREE.PointLight(0xffdfa2, 1.68, 3.2)
@@ -331,6 +347,7 @@ export class View {
       this.previewMesh = null
     }
     this.style = style
+    if(s.layout)this.rebuildHouse(s)
   }
   private releaseWalkers() {
     this.walkers?.dispose()
@@ -374,8 +391,9 @@ export class View {
     this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.height), v)
     return { id: hit?.object.userData.id as string | undefined, to: pos(v.x, v.z) }
   }
-  draw(s: State, dt: number, t: number) {
+  draw(s: State, dt: number, t: number, houseInspection=false) {
     this.adapt(dt)
+    if(this.layoutSignature!==layoutKey(s))this.rebuildHouse(s)
     const p = s.p,
       f = p.f,
       seat = get(s, p.seat),
@@ -383,12 +401,12 @@ export class View {
       asp = innerWidth / innerHeight
     const k = this.reduced || this.init ? 1 : 1 - Math.exp(-8 * dt)
     if (this.lastF !== f) {
-      this.focus = null
+      if(!houseInspection)this.focus = null
       this.lastF = f
     }
     this.shadows.mesh.count = 0
     const climb = p.stair?.progress ?? f
-    const altitude = THREE.MathUtils.clamp((climb * 4.25 - 0.25) / 4, 0, 1) * rise
+    const altitude = elevation(s,p)
     this.height += (altitude - this.height) * (this.init || this.reduced ? 1 : 1 - Math.exp(-24 * dt))
     if (Math.abs(altitude - this.height) < 0.002) this.height = altitude
     lighting.eye.value.set(p.x, this.height, p.z)
@@ -417,6 +435,8 @@ export class View {
     this.lot.visible =
       Math.max(Math.abs(this.at.x), Math.abs(this.at.z)) + (asp + 1.4) * this.span * 0.37 < 21
     this.world.visible = !this.lot.visible
+    if(s.layout&&altitude<-.4){this.world.visible=false;this.lot.visible=false}
+    if(this.grounds)this.grounds.visible=altitude>=-.4
     const v = this.span / 2
     Object.assign(this.camera, { left: -v * asp, right: v * asp, top: v, bottom: -v })
     const yaw = this.preview || wide ? initialYaw : this.yaw,
@@ -475,9 +495,14 @@ export class View {
     this.world.renderOrder = this.lot.renderOrder = 3
     this.world.castShadow = this.lot.castShadow = false
     this.house.visible =
-      this.span > 50 || (!f && !home(p) && dist(p, pos(0, 0)) > 17 && !s.wave && !this.focus)
-    this.floors.forEach((o, j) => (o.visible = (!j || climb > 0) && !this.house.visible))
-    this.floors[1].castShadow = climb === 1
+      this.span > 50 || (!f && !insideHouse(s,p) && dist(p, pos(0, 0)) > 17 && !s.wave && !this.focus)
+    if(s.layout){
+      const a=p.stair?findFlight(s,p.stair.flight):undefined
+      const lower=altitude<-.4
+      this.floors.forEach((o,j)=>{const level=floorAt(j);o.visible=!this.house.visible&&(level===-1?lower&&hasModule(s,"basement"):!lower&&(level===0||level===f||(f===2&&level===1)||(!!a&&(level===a.low||level===a.high)))) ;o.castShadow=o.visible;updateMoonWalls(o,p,yaw)})
+    }else{
+      this.floors.forEach((o,j)=>(o.visible=(!j||climb>0)&&!this.house.visible));this.floors[1].castShadow=climb===1
+    }
     this.sun.castShadow =
       !this.house.visible && !this.software && (this.mode === 3 || (this.mode === 0 && !this.economical))
     const look = this.preview || p.look,
@@ -490,6 +515,7 @@ export class View {
       this.hero.userData.id = "hero"
       this.scene.add(this.hero)
     }
+    this.hero.visible=!houseInspection
     const q = seat || p
     const walking = !!p.path.length || dist(q, this.lastHero) > 0.012 || dist(q, this.hero.position) > 0.075
     this.lastHero = pos(q.x, q.z)
@@ -510,8 +536,8 @@ export class View {
     if (!seat && !wide && !p.stair) this.shadows.add(q.x, this.height + 0.088, q.z, 1.43, 1.25)
     gait(this.hero, this.step, walking && !this.reduced, swing, !!seat)
     if (p.stair) {
-      const phase = (altitude / rise) * treads
-      this.hero.position.y = 0.003 + (phase * rise) / treads
+      const phase = p.stair.progress*treads
+      this.hero.position.y = .003+altitude
       climbPose(this.hero, phase, p.angle === 0 ? -1 : 1, !!s.carry)
     } else if (s.carry && !s.paused) {
       for (const i of [1, 3]) this.hero.userData.joints[i].rotation.x = -1.25
@@ -577,7 +603,7 @@ export class View {
       const dx = i.x - this.at.x,
         dz = i.z - this.at.z
       const visible =
-        (outside || ((i.f === f || (p.stair && i.kind !== "stairs")) && !this.house.visible)) &&
+        ((outside&&altitude>=-.4) || ((i.f === f || (p.stair && i.kind !== "stairs"&&(!s.layout||i.f===findFlight(s,p.stair.flight)?.low||i.f===findFlight(s,p.stair.flight)?.high))) && !this.house.visible)) &&
         (i.on || ((heavyKinds.has(i.kind)||ordinaryFurniture(i.kind))&&!i.hp)) &&
         (i.gone < 0 || i.kind === "tree") &&
         !carriedByAnyone(s,i.id) &&
@@ -612,7 +638,8 @@ export class View {
         this.scene.add(m)
       }
       m.visible = true
-      if (p.stair && i.f && i.kind !== "stairs") {
+      if(s.layout&&i.w&&i.d&&i.kind!=="stairs"&&i.kind!=="tree"&&!m.userData.houseScale){const size=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());if(size.x>.05&&size.z>.05){m.scale.x=i.w/size.x;m.scale.z=i.d/size.z}m.userData.houseScale=true}
+      if (!s.layout && p.stair && i.f && i.kind !== "stairs") {
         const edge = i.z + Math.abs(i.x - 1.5) * 0.43 + (i.x > 1.8 ? 3 : 0)
         const limit =
           -9 +
@@ -628,7 +655,9 @@ export class View {
         m.castShadow = true
         for (const o of m.children) o.visible = i.kind !== "window" || lighting.siege.value < 0.18
       }
-      const y = i.kind === "stairs" ? 0 : i.f * rise
+      const a=i.kind==="stairs"?findFlight(s,i.id):undefined
+      const y = a?a.low*rise:i.f*rise
+      if(a&&s.layout){m.scale.x=1.7/1.58;m.scale.z=dist(a.from,a.to)/4}
       m.position.set(i.x, y+(i.charges&&["pennant","bouquet"].includes(i.kind)?1.6:0), i.z)
       if (impact) {
         const age = t - impact.at
@@ -645,7 +674,7 @@ export class View {
         const leaf = m.children.find((c) => c.name === "leaf")
         if (leaf) {
           const d = dist(p, i),
-            open = !f && d < 1.97
+            open = i.f===f && d < 1.97
           const goal = open ? 1.53 * Math.sign(i.z) : 0
           leaf.rotation.y +=
             (goal - leaf.rotation.y) * (this.reduced || d < 0.76 || this.init ? 1 : 1 - Math.exp(-12 * dt))
@@ -665,7 +694,7 @@ export class View {
           i.d * 1.57 + 0.47,
           (i.rot * Math.PI) / 2,
         )
-      m.rotation.y = (i.rot * Math.PI) / 2 + (exteriorKinds.has(i.kind)&&s.work?.depleted[i.id]?Math.PI/2:0)
+      m.rotation.y = (a&&s.layout?Math.atan2(a.from.x-a.to.x,a.from.z-a.to.z):(i.rot*Math.PI)/2) + (exteriorKinds.has(i.kind)&&s.work?.depleted[i.id]?Math.PI/2:0)
       if (i.kind === "tree") {
         m.castShadow = false
         if (i.gone < 0) this.shadows.add(i.x - 0.38, 0.017, i.z - 0.26, 4.3, 3.8)
@@ -692,9 +721,10 @@ export class View {
         this.actors.set(u.id, m)
         this.scene.add(m)
       }
-      if (!f) this.shadows.add(u.x, 0.074, u.z, 1.17, 1.22)
+      const enemyFloor=u.f??0,enemyY=u.stair?(-1+u.stair.progress)*rise:enemyFloor*rise
+      if(enemyFloor===f||u.stair)this.shadows.add(u.x,enemyY+.074,u.z,1.17,1.22)
       m.visible =
-        (!f || Math.abs(u.x) > 10 || Math.abs(u.z) > 7) && dist(u, this.at) < this.span * (asp + 0.7)
+        (enemyFloor===f||!!u.stair||enemyFloor===0&&f>0&&(Math.abs(u.x)>10||Math.abs(u.z)>7)) && dist(u, this.at) < this.span * (asp + 0.7)
       if (!m.visible) continue
       if (m.userData.low !== this.economical) {
         m.userData.low = this.economical
@@ -703,11 +733,12 @@ export class View {
         })
       }
       gait(m, t, !!u.path.length && !this.reduced, 0, false, true)
-      const y=!this.reduced && u.path.length ? 0.045 * Math.abs(Math.sin(0.008 * t)) : 0
+      const y=enemyY+(!this.reduced&&u.path.length?.045*Math.abs(Math.sin(.008*t)):0)
       if(this.remotePlayers.length&&dist(u,m.position)<2)m.position.lerp(new THREE.Vector3(u.x,y,u.z),Math.min(1,dt*15))
       else m.position.set(u.x,y,u.z)
       const aim = (u.hitAt && (get(s, u.focus)||this.remotePlayers.find(other=>"player:"+other.id===u.focus))) || u.path[0] || p
-      m.rotation.y = Math.atan2(aim.x - u.x, aim.z - u.z)
+      m.rotation.y = Math.atan2(aim.x-u.x,aim.z-u.z)
+      if(u.stair)climbPose(m,u.stair.progress*treads,u.stair.direction,false)
       if (u.hitAt && !this.reduced) {
         const remaining = u.hitAt - s.tick
         const wind = Math.max(0, 1 - Math.abs(remaining - 5) / 6)
@@ -753,7 +784,9 @@ export class View {
     this.shadows.mesh.instanceMatrix.needsUpdate = true
     if (this.streets) {
       this.border.visible = false
-      this.streets.update(this.at.x, this.at.z, Math.hypot(asp, 1 / Math.max(0.22, Math.sin(pitch))) * v + 22)
+      // The town's continuous ground plane would otherwise cover the walkout cellar.
+      this.streets.root.visible = !s.layout || altitude>=-.4
+      if(this.streets.root.visible)this.streets.update(this.at.x, this.at.z, Math.hypot(asp, 1 / Math.max(0.22, Math.sin(pitch))) * v + 22)
     }
     this.drawRemotes(s,dt,t)
     this.renderer.render(this.scene, this.camera)

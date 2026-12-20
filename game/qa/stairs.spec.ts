@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { flight, landing, dist, rise, socket, T } from "../src/content"
-import { Game, fresh, get, validate } from "../src/sim"
+import { Game, freshLegacy as fresh, get, validate } from "../src/sim"
 import { model, releaseGeometry } from "../src/art"
 
 function until(g: Game, done: () => boolean) {

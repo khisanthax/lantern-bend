@@ -1,17 +1,17 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { SharedGame, createArchive, readArchive } from "../src/room"
-import { fresh, get, type Action } from "../src/sim"
+import { freshLegacy as fresh, get, type Action } from "../src/sim"
 import { B, T, day, cycle, pos, dist, approach } from "../src/content"
 import { waveSize } from "../src/population"
 const ids=["A","B","C","D","E"].map(c=>c.repeat(26))
 const world="W".repeat(26)
 function room(n=2){
- const g=new SharedGame(createArchive(world,ids[0]))
+ const g=new SharedGame(createArchive(world,ids[0],fresh("normal",world,ids[0])))
  for(let i=0;i<n;i++)g.connect(ids[i],"Player "+i,i===0?"owner":"builder")
  return g
 }
-function stage(g:SharedGame,i:number,x:number,z:number,f:0|1=0){
+function stage(g:SharedGame,i:number,x:number,z:number,f:import("../src/content").Floor=0){
  Object.assign(g.archive.people[ids[i]].p,{x,z,f,path:[],intent:"",cool:0})
 }
 function send(g:SharedGame,i:number,command:Action){

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
-import { Game, fresh, get, range } from "../src/sim"
+import { Game, freshLegacy as fresh, get, range } from "../src/sim"
 import { landing, spawn, pos, type Floor, type Box, type Point } from "../src/content"
 import { route, obstacles, valid } from "../src/nav"
 

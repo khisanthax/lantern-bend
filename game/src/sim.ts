@@ -1,4 +1,4 @@
-import {maximum,heavyKinds,strengthen,alignment,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes,clearAttackApproaches} from "./defense"
+import {maximum,heavyKinds,strengthen,alignment,alignmentOptions,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes,clearAttackApproaches} from "./defense"
 import {record,award,quests,toggleTrack} from "./journal"
 import { furnitureChoice, furnishing, ordinaryFurniture, inProperty, storedFurniture, pendingFree, furnitureName, validFreeFurniture } from "./furniture"
 import { combatRules,rangedWeapon,rangedStats } from "./combat"
@@ -9,6 +9,9 @@ import {useGear,active,takeHit,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
 import { workshop,newKit,kit,capacity,stations,bind,changePack,recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
 import { z } from "zod"
+import { houseLayout, moduleId, moonlightItems, newLayout, layoutWalls, floorAreas, floorVoids, contains, propertyContains, insideHouse, findFlight, flights, flightAt, endpoint, progressPoint, landingOn, validateLayoutItems, validateLayoutPlayer, type Flight } from "./house"
+import { applyHouse } from "./housing"
+import { housesEnabled } from "./house-release"
 import {
   B,
   T,
@@ -49,7 +52,7 @@ const cupboard = () => ({ sugar: 2, berry: 3, raw_water: 2 })
 export const player = point.extend({
   id: z.string(),
   f: floor,
-  stair: z.object({ progress: z.number().min(0).max(1), direction: z.int().min(-1).max(1) }).optional(),
+  stair: z.object({ progress: z.number().min(0).max(1), direction: z.int().min(-1).max(1), flight:z.string().optional() }).optional(),
   look,
   held: z.enum(["bat", "axe", "cup"]).optional(),
   hp: count.max(100),
@@ -83,12 +86,15 @@ export const enemy = point.extend({
   hurt: count,
   investigate: count,
   immobilized:count.optional(),pushed:count.optional(),
+  f:z.union([z.literal(-1),z.literal(0)]).optional(),
+  stair:z.object({progress:z.number().min(0).max(1),direction:z.int().min(-1).max(1),flight:z.literal("basement")}).optional(),
   noise: point,
 })
 export type Enemy = z.infer<typeof enemy>
 const edit = z.object({ items:item.array(),look,pending:z.string().optional() })
 export const schema = z.object({
   work: workshop.optional(),
+  layout:houseLayout.optional(),
   version: z.literal(1),
   id: z.string(),
   slot: z.enum(["normal", "practice", "test"]),
@@ -131,6 +137,8 @@ export type State = z.infer<typeof schema> & {
 }
 export type RoomHooks = {
   players(): Player[]
+  housingActors():Player[]
+  housingCarries():string[]
   withPlayer<T>(id: string, visit: () => T): T | undefined
   playerKit(id: string): ReturnType<typeof kit> | undefined
   itemOwner(id: string): string | undefined
@@ -143,8 +151,8 @@ export function restriction(s: State, clothes = true) {
   const next = clothes ? "change clothes" : "decorate"
   if (s.wave)
     return "ZOMBIE WAVE IN PROGRESS!\nYou can " + next + " when the attack ends and you're safe inside."
-  if (clothes ? !home(s.p) : !inProperty(s.p)) return clothes?"GO INSIDE TO CHANGE CLOTHES.":"Go home or into your garden to decorate."
-  if (!s.p.f && s.units.some((u) => dist(u, s.p) < 10))
+  if (clothes ? !insideHouse(s,s.p) : !propertyContains(s,s.p)) return clothes?"GO INSIDE TO CHANGE CLOTHES.":"Go home or into your garden to decorate."
+  if (s.units.some(u=>(u.f??0)===s.p.f&&!u.stair&&dist(u,s.p)<10))
     return "A ZOMBIE IS TOO CLOSE!\nMove somewhere safe to " + next + "."
   return ""
 }
@@ -186,6 +194,7 @@ export const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("furniture-damage"), id:z.string(), destroy:z.boolean().optional() }),
   z.object({ type: z.literal("furniture-repair"), id:z.string() }),
   z.object({ type: z.literal("pause-room") }),
+  z.object({type:z.literal("house-build"),choice:z.union([z.literal("base"),moduleId]),revision:count}),
   z.object({ type: z.literal("climb"), direction: z.int().min(-1).max(1) }),
   z.object({ type: z.literal("walk"), to: point }),
   z.object({ type: z.literal("use"), id: z.string() }),
@@ -215,7 +224,7 @@ export const action = z.discriminatedUnion("type", [
 export type Action = z.infer<typeof action>
 export const get = (s: State, id: string) => s.items.find((i) => i.id === id)!
 export const home = (p: Point) => Math.abs(p.x) < 10 && Math.abs(p.z) < 7
-export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State => {
+export const freshLegacy = (slot: Slot, id: string = slot, playerId = "local"): State => {
   const state = schema.parse({
     work:newKit(),
     version: 1,
@@ -279,6 +288,11 @@ export const fresh = (slot: Slot, id: string = slot, playerId = "local"): State 
   strengthen(state)
   return state
 }
+export const fresh = (slot:Slot,id:string=slot,playerId="local"):State=>{
+ const s=freshLegacy(slot,id,playerId)
+ if(!housesEnabled)return s
+ s.layout=newLayout();s.items=moonlightItems();s.work!.defenseItems=[];strengthen(s);return s
+}
 export function validate(data: unknown, slot: Slot) {
   const s = schema.parse(data)
   // Preserve explicit historical entitlements without inferring one from a full bag.
@@ -321,28 +335,33 @@ export function validate(data: unknown, slot: Slot) {
   const defaults = initial()
   const checkItems = (items: Item[]) => {
     const added = /^(berries\d*|stream|kitchen-chair|board|coffee|cabinet|study|bathroom|toybox|locker)$/
+    validateLayoutItems(s,items)
     const byId = new Map(items.map((v) => [v.id, v]))
     for (const i of defaults) {
       const a = byId.get(i.id)
+      if(s.layout){if(a&&a.kind!==i.kind)throw Error("Invalid existing furniture identity");continue}
       if (!a && (added.test(i.id) || (streaming && i.id.startsWith("grove_")))) {
         items.push({ ...i })
         continue
       }
       if (!a || a.kind !== i.kind || a.w !== i.w || a.d !== i.d) throw Error("Incomplete world")
     }
-    if (items.some((v) => !/^[-a-zA-Z0-9_]+$/.test(v.id) || !/^\w+$/.test(v.kind)||!validFreeFurniture(v)))
+    if (items.some((v) => !/^[-a-zA-Z0-9_]+$/.test(v.id) || !/^\w+$/.test(v.kind)||!validFreeFurniture(v)||(v.f===2&&!s.layout?.modules.includes("lookout"))||(v.f===-1&&!s.layout?.modules.includes("basement"))))
       throw Error("Invalid item")
   }
-  checkItems(s.items)
+  checkItems(s.items);validateLayoutPlayer(s,s.p)
+  for(const u of s.units)if((u.f===-1||u.stair)&&!s.layout?.modules.includes("basement"))throw Error("Invalid cellar threat")
   for(const i of s.items)if(furnishing(i.kind)&&i.gone===pendingFree&&i.id!==s.carry)i.gone=storedFurniture
   if (s.undo) checkItems(s.undo.items)
   if (s.p.seat && !["seat","armchair"].includes(get(s,s.p.seat).kind)) throw Error("Invalid seat")
   s.p.bag.berry ??= 0
   s.p.bag.raw_water ??= 0
   if (s.p.stair) {
-    if (s.p.seat || s.paused || dist(s.p, flight(s.p.stair.progress)) > 0.001)
+    const a=findFlight(s,s.p.stair.flight||"legacy")
+    if (s.p.seat || s.paused || !a || (s.p.f!==a.low&&s.p.f!==a.high)||dist(s.p, progressPoint(a,s.p.stair.progress)) > 0.001)
       throw Error("Invalid stair position")
-  } else if (!s.p.f && s.p.x === 1.5 && s.p.z === 0) Object.assign(s.p, landing[0])
+  } else if (!s.layout && !s.p.f && s.p.x === 1.5 && s.p.z === 0) Object.assign(s.p, landing[0])
+  if((s.p.f===2&&!s.layout?.modules.includes("lookout"))||(s.p.f===-1&&!s.layout?.modules.includes("basement")))throw Error("Invalid player floor")
   strengthen(s)
   if(!s.p.xp.journal_started){
     if(s.p.dressed)record(s,"dress")
@@ -420,14 +439,14 @@ export class Game {
   }
   sound(r: number, point: Point & { f?: Floor }, deliberate = false) {
     const floor = point.f ?? 0
-    if (floor) return
-    const indoor = home(point)
+    if(floor>0)return
+    const indoor = insideHouse(this.s,point)
     const s = this.s
     // Process genuine local evidence immediately so simultaneous independent
     // sounds cannot overwrite each other before the next AI step.
     for (const unit of s.units) {
-      if (dist(unit, point) > r) continue
-      if (indoor !== home(unit) && (!deliberate || indoor)) continue
+      if((unit.f??0)!==floor||unit.stair||dist(unit,point)>r)continue
+      if (indoor !== insideHouse(s,unit) && (!deliberate || indoor)) continue
       unit.noise = pos(point.x, point.z)
       unit.investigate = s.tick + combatRules.pursuitSeconds * T
     }
@@ -440,10 +459,11 @@ export class Game {
     if (p.seat) this.stand()
     const stairs = get(s, id)?.kind === "stairs"
     const boxes = obstacles(s, p.f)
-    const gate = landing[p.f]
-    const path = stairs ? route(p.f, p, gate, boxes, 0.26) : route(p.f, p, to, boxes, radius)
+    const a=stairs?findFlight(s,id):undefined
+    const gate=a?endpoint(a,p.f):landingOn(s,p.f)
+    const path = stairs ? route(p.f,p,gate,boxes,s.layout?.45:.26) : route(p.f, p, to, boxes, radius)
     if (stairs && path) {
-      if (!this.openStairs() || !clear(path.at(-1) ?? p, gate, boxes, 0.4)) {
+      if (!a||!this.openStairs(a) || !clear(path.at(-1) ?? p, gate, boxes, 0.4)) {
         p.path = []
         p.intent = ""
         return this.note("Clear both stair landings first")
@@ -460,8 +480,8 @@ export class Game {
     if(this.room)this.plannedBoxes.set(p.id,new Set(boxes.map(b=>this.boxKey(b))))
     if (!path.length && id) this.arrive()
   }
-  private openStairs() {
-    return valid(0, landing[0], obstacles(this.s, 0)) && valid(1, landing[1], obstacles(this.s, 1))
+  private openStairs(a:Flight) {
+    return valid(a.low,a.from,obstacles(this.s,a.low))&&valid(a.high,a.to,obstacles(this.s,a.high))
   }
   // Keep the owning floor until the player steps off. The single progress value
   // is measured up the flight, independent of camera, speed, or facing.
@@ -469,8 +489,9 @@ export class Game {
     const p = this.s.p
     if (!p.stair) return
     p.stair.direction = direction
-    p.path = direction ? [{ ...landing[direction > 0 ? 1 : 0] }] : []
-    if (direction) p.angle = direction > 0 ? Math.PI : 0
+    const a=findFlight(this.s,p.stair.flight||"legacy")!
+    p.path = direction ? [{ ...(direction>0?a.to:a.from) }] : []
+    if(direction)p.angle=Math.atan2((a.to.x-a.from.x)*direction,(a.to.z-a.from.z)*direction)
     this.changed = true
   }
   private stepStairs(input: Input, speed: number) {
@@ -479,17 +500,18 @@ export class Game {
       stair = p.stair!
     const manual = input.x !== 0 || input.z !== 0
     if (manual && stair.direction) this.driveStairs(0)
-    const direction = manual ? -Math.sign(input.z) : stair.direction
+    const a=findFlight(s,stair.flight||"legacy")!
+    const direction = manual ? Math.sign(input.x*(a.to.x-a.from.x)+input.z*(a.to.z-a.from.z)) : stair.direction
     if (!direction) return
-    p.angle = direction > 0 ? Math.PI : 0
+    p.angle=Math.atan2((a.to.x-a.from.x)*direction,(a.to.z-a.from.z)*direction)
     stair.progress = Math.max(
       0,
-      Math.min(1, stair.progress + (direction * speed) / Math.hypot(dist(landing[0], landing[1]), rise)),
+      Math.min(1, stair.progress + (direction * speed) / Math.hypot(dist(a.from,a.to),rise)),
     )
-    Object.assign(p, flight(stair.progress))
+    Object.assign(p,progressPoint(a,stair.progress))
     if (stair.progress > 0 && stair.progress < 1) return
     const previousFloor=p.f
-    p.f = stair.progress === 1 ? 1 : 0
+    p.f = stair.progress === 1 ? a.high : a.low
     if(previousFloor!==p.f)this.learn("stairs")
     delete p.stair
     p.path = []
@@ -517,20 +539,22 @@ export class Game {
     const i = get(s, id)
     if (!i || i.f !== p.f || carriedByAnyone(s,id)) return
     if ((i.kind==="door"||i.kind==="window")&&s.carry&&heavyKinds.has(get(s,s.carry)?.kind)){
-      const q=alignment(get(s,s.carry),i)
-      if(dist(p,q)<=3){this.place(q,q.rot);return}
+      const fit=this.barricadeFit(i)
+      if(fit&&dist(p,fit.q)<=3&&typeof this.placement(fit.q,fit.q.rot)!=="string"){this.place(fit.q,fit.q.rot);return}
     }
-    if(dist(p,i)>range(i)+.15 || (!i.on&&i.kind!=="door"&&i.kind!=="window"))return
+    if((i.kind!=="stairs"&&dist(p,i)>range(i)+.15)||(!i.on&&i.kind!=="door"&&i.kind!=="window"))return
     const refused=this.room?.authorize({type:"use",id})
     if(refused)return this.note(refused)
     this.changed = true
     if(i.kind.startsWith("supply_")){this.note(gather(s,i));return}
     if (i.kind === "stairs") {
       // An older save can still contain an approach to the old interaction radius.
-      if (dist(p, landing[p.f]) > 0.001) return this.go(i, i.id)
-      if (!this.openStairs()) return this.note("Clear both stair landings first")
-      p.stair = { progress: p.f, direction: 0 }
-      this.driveStairs(p.f ? -1 : 1)
+      const a=findFlight(s,i.id)
+      if(!a)return
+      if(dist(p,endpoint(a,p.f))>.001)return this.go(i,i.id)
+      if(!this.openStairs(a))return this.note("Clear both stair landings first")
+      p.stair={progress:p.f===a.high?1:0,direction:0,...(s.layout?{flight:a.id}:{})}
+      this.driveStairs(p.f===a.high?-1:1)
     } else if (i.kind === "seat"||i.kind==="armchair") {
       if (i.owner) return this.note("This seat is taken")
       p.seat = id
@@ -594,14 +618,15 @@ export class Game {
         this.note("Slow mat recharged!")
       } else this.note("Bring 1 wood to recharge")
     } else if ((i.kind==="door"||i.kind==="window")&&s.carry&&heavyKinds.has(get(s,s.carry)?.kind)){
-      const held=get(s,s.carry),q=alignment(held,i)
-      this.place(q,q.rot)
+      const fit=this.barricadeFit(i)
+      if(fit){if(typeof this.placement(fit.q,fit.q.rot)!=="string")this.place(fit.q,fit.q.rot);else this.go(fit.stand,i.id,.2)}
     } else if (i.kind === "door" || i.kind === "gate") {
       this.learn("defense")
       if(s.p.xp.quest_prepared)this.learn("repair")
       const dir = i.z > 0 ? 1 : -1
-      const out = i.kind === "gate" ? p.z < i.z : home(p)
-      this.go(pos(0, i.z + dir * (out ? 1.5 : -1.5)))
+      const out=(p.z-i.z)*dir<0
+      const distance=i.f===-1?1:1.5
+      this.go(pos(i.x,i.z+dir*(out?distance:-distance)))
     } else if (i.id === "window" && get(s,s.carry)?.kind==="bookcase") {
       this.command({ type: "place", to: socket, rot: 1 })
     } else if (i.kind === "window") {this.learn("defense");if(s.p.xp.quest_prepared)this.learn("repair");this.note("Glass " + i.hp + "/60 · Carry heavy furniture here to block it")}
@@ -615,15 +640,22 @@ export class Game {
     if (p.dead) return
     const refused=this.room?.authorize(a)
     if(refused)return this.note(refused)
+    if(a.type==="house-build"){
+      if(!housesEnabled)return this.note("House construction is temporarily paused")
+      const result=applyHouse(s,a.choice,a.revision,this.room?.housingActors()??[s.p],this.room?.housingCarries()??[])
+      if(!result.ok)return this.note(result.reason)
+      s.items=result.state.items;s.layout=result.state.layout;s.undo=null; s.seq++;this.changed=true;strengthen(s)
+      this.note("House updated · Saved with your furniture","room");return
+    }
     if (s.paused && !["equip", "toggle", "carry", "place", "undo", "cancel", "resume", "free-furnish", "furniture-remove", "furniture-discard", "furniture-damage", "furniture-repair"].includes(a.type))
       return this.note("Time paused · Finish your makeover first")
     s.seq++
     this.changed = true
     if (p.stair) {
       if (a.type === "climb") return this.driveStairs(a.direction)
-      if (a.type === "walk") return this.driveStairs(Math.sign(p.z - a.to.z))
+      if (a.type === "walk") {const f=findFlight(s,p.stair.flight||"legacy")!;return this.driveStairs(Math.sign((a.to.x-p.x)*(f.to.x-f.from.x)+(a.to.z-p.z)*(f.to.z-f.from.z)))}
       if (a.type === "use" && get(s, a.id)?.kind === "stairs")
-        return this.driveStairs(a.id === "stairs-down" ? 1 : -1)
+        return this.driveStairs(a.id === findFlight(s,p.stair.flight||"legacy")?.lowId ? 1 : -1)
       if (a.type === "cancel" || a.type === "stand") return this.driveStairs(0)
       return this.note("Step off the stairs first")
     }
@@ -708,9 +740,9 @@ export class Game {
         if (!i || i.f !== p.f || carriedByAnyone(s, i.id)) return
         if (i.kind === "locked") return this.note("Locked home · Bluebell Lane")
         if((i.kind==="door"||i.kind==="window")&&heavyKinds.has(get(s,s.carry)?.kind)){
-          const q=alignment(get(s,s.carry),i),preferred=i.kind==="window"?pos(i.x+1.5,i.z):pos(i.x,i.z-Math.sign(i.z)*2.5),stand=this.barricadeApproach(q,q.rot,preferred)
-          if(!stand)return this.note("Clear space beside the opening first")
-          this.go(stand,i.id,.2)
+          const fit=this.barricadeFit(i)
+          if(!fit)return this.note("Clear space beside the opening first")
+          this.go(fit.stand,i.id,.2)
         } else if (i.id === "window") this.go(pos(-8.5, 3.5), i.id, 0.2)
         else this.go(i, i.id, range(i))
         break
@@ -802,7 +834,7 @@ export class Game {
         break
       }
       case "furnish": {
-        if (!deployable(a.id)||s.items.length>=1000||s.carry || s.craft || !home(p) || !p.bag[a.id])
+        if (!deployable(a.id)||s.items.length>=1000||s.carry || s.craft || !insideHouse(s,p) || !p.bag[a.id])
           return this.note("Use this inside with empty hands")
         const i = prop(
           "made_" + s.seq,
@@ -910,7 +942,7 @@ export class Game {
       const key=held.kind==="seat"?"chair":held.kind
       s.undo=null;p.bag[key]=(p.bag[key]||0)+1;s.items.splice(s.items.indexOf(held),1)
     }
-    if(held?.on&&held.w&&held.f===p.f&&near(p,bounds(held)))Object.assign(p,landing[p.f])
+    if(held?.on&&held.w&&held.f===p.f&&near(p,bounds(held)))Object.assign(p,landingOn(s,p.f))
     s.carry="";p.path=[];p.intent=""
     if(s.craft&&!s.paused)this.note(settle(s,true))
     this.changed=true
@@ -923,11 +955,12 @@ export class Game {
     let x = Math.round(q.x * 4) / 4,
       z = Math.round(q.z * 4) / 4
     const exterior=exteriorKinds.has(i.kind)
-    const snap = heavyKinds.has(i.kind)||exterior ? openings(s).find(open=>dist({x,z},exterior?exteriorAlignment(i,open):alignment(i,open))<1.2) : undefined
+    const options=(open:Item)=>exterior?[exteriorAlignment(i,open)]:alignmentOptions(s,i,open)
+    const snap = heavyKinds.has(i.kind)||exterior ? openings(s).find(open=>options(open).some(candidate=>dist({x,z},candidate)<1.2)) : undefined
     if(exterior&&snap&&(/door|gate/.test(i.kind)!==(snap.kind==="door")))return "Choose a matching entrance or window"
-    if(snap)({x,z,rot}=exterior?exteriorAlignment(i,snap):alignment(i,snap))
+    if(snap){const best=options(snap).sort((a,b)=>dist({x,z},a)-dist({x,z},b)||Number(b.rot===rot)-Number(a.rot===rot))[0];({x,z,rot}=best)}
     if(["curtain","painting","mirror","clock"].includes(furnishing(i.kind)?.shape||"")){
-      const candidates=walls[p.f].map(b=>{
+      const candidates=layoutWalls(s,p.f).map(b=>{
         const vertical=b.d>b.w, side=vertical?Math.sign(p.x-b.x)||1:Math.sign(p.z-b.z)||1
         const a=vertical?{x:b.x+side*(b.w/2+.12),z:Math.max(b.z-b.d/2+.4,Math.min(b.z+b.d/2-.4,z)),rot:side>0?1:3}:{x:Math.max(b.x-b.w/2+.4,Math.min(b.x+b.w/2-.4,x)),z:b.z+side*(b.d/2+.12),rot:side>0?0:2}
         return {a,d:dist(a,{x,z})}
@@ -940,47 +973,56 @@ export class Game {
     const b = exterior?defenseBox({...i,x,z,rot}):bounds({ ...i, x, z, rot }),
       boxes = obstacles(s, p.f), actor=at??p
     const garden=!p.f&&(ordinaryFurniture(i.kind)||device(i.kind)||exterior)
-    const insideBounds=Math.abs(x)+b.w/2<=9.9&&Math.abs(z)+b.d/2<=6.9
-    const propertyBounds=garden&&Math.abs(x)+b.w/2<=13&&z-b.d/2>=-11&&z+b.d/2<=12.6
+    const insideBounds=s.layout?floorAreas(s,p.f).some(a=>Math.abs(x-a.x)+b.w/2<=a.w/2-.1&&Math.abs(z-a.z)+b.d/2<=a.d/2-.1):Math.abs(x)+b.w/2<=9.9&&Math.abs(z)+b.d/2<=6.9
+    const propertyBounds=garden&&(s.layout?Math.abs(x)+b.w/2<=17.8&&z-b.d/2>=-14.8&&z+b.d/2<=12.8:Math.abs(x)+b.w/2<=13&&z-b.d/2>=-11&&z+b.d/2<=12.6)
     const deviceBounds=!p.f&&(device(i.kind)||exterior)&&Math.abs(x)+b.w/2<=14&&Math.abs(z)+b.d/2<=13
+    if(s.layout&&floorVoids(s,p.f).some(q=>contains({x,z},q,.02)))return "Keep the stair opening clear"
     if(!insideBounds&&!propertyBounds&&!deviceBounds)return "Furnish your home or garden"
     if(furnishing(i.kind)?.outdoor&&(!garden||insideBounds))return "Choose an outdoor garden spot"
     if (
       ((this.room||s.roomPlayers||!s.paused||at) && dist(actor, b) > 3) ||
       ((i.w || exterior) &&
         (boxes.some(
-          (t) => Math.abs(x - t.x) < (t.w + b.w) / 2 - 0.001 && Math.abs(z - t.z) < (t.d + b.d) / 2 - 0.001,
+          (t) => !t.terrain&&Math.abs(x - t.x) < (t.w + b.w) / 2 - 0.001 && Math.abs(z - t.z) < (t.d + b.d) / 2 - 0.001,
         ) ||
-          near(actor, b) ||
+          near(actor,b)||s.units.some(u=>(u.f??0)===p.f&&!u.stair&&near(u,b))||
           (this.room && !this.room.canPlace(b, p.f, p.id)) ||
           (!this.room&&s.roomPlayers?.some(other=>other.id!==p.id&&other.f===p.f&&!other.dead&&near(other,b))) ||
           (!this.room&&s.roomCarried?.some(id=>id!==s.carry&&s.items.some(other=>other.id===id&&other.on&&other.f===p.f&&near(other,b,Math.max(other.w,other.d)/2)))) ||
-          near(landing[p.f], b) ||
+          flightAt(s,p.f).some(a=>near(endpoint(a,p.f),b)) ||
+          (s.layout&&floorVoids(s,p.f).some(o=>Math.abs(o.x-b.x)<(o.w+b.w)/2&&Math.abs(o.z-b.z)<(o.d+b.d)/2)) ||
           near(spawn, b) ||
-          (!snap && Math.abs(x) < 1 + b.w / 2)))
+          (!s.layout&&!snap&&Math.abs(x)<1+b.w/2)))
     )
       return "Leave a clear path and stand nearby"
     if (i.w || exterior) {
       if(!p.f&&!snap&&!insideBounds&&!clearAttackApproaches(s,obstacles(s,0,true),b))return "Keep the outside approach clear for the house entrances"
       const test = p.f?[...boxes,b]:escapeBoxes(s,[...boxes,b],{...i,x,z,rot,f:p.f})
       if (
-        !route(p.f, actor, landing[p.f], test) ||
+        (!(s.layout&&p.f===-1&&snap)&&flightAt(s,p.f).some(a=>!route(p.f,actor,endpoint(a,p.f),test,s.layout?.45:.32))) ||
         (p.f &&
-          (!route(1, spawn, landing[1], test) ||
-            s.items.some((bed) => (bed.kind === "bed"||furnishing(bed.kind)?.shape==="bed")&&bed.on&&bed.f===1 && !route(1, landing[1], bed, test, range(bed))))) ||
-        (!p.f && ((!route(0, landing[0], pos(0, 8), test) && !route(0, landing[0], pos(0, -8), test)) || s.units.some((u) => near(u, b))))
+          (p.f===1&&(!route(1, spawn,landingOn(s,1),test)||
+            s.items.some((bed) => (bed.kind === "bed"||furnishing(bed.kind)?.shape==="bed")&&bed.on&&bed.f===1 && !route(1,landingOn(s,1),bed,test,range(bed)))))) ||
+        (!p.f && ((!route(0,landingOn(s,0),pos(0,8),test)&&!route(0,landingOn(s,0),pos(s.layout?-.8:0,-8),test)) || s.units.some((u) => near(u, b))))
       )
         return "Keep the stairs and exits clear"
     }
     return {x,z,rot,i,snap}
   }
   previewPlacement(q:Point,rot:number){return typeof this.placement(q,rot)!=="string"}
+  barricadeFit(open:Item){
+    const s=this.s,i=get(s,s.carry);if(!i)return
+    const preferred=open.kind==="window"?pos(open.x+1.5,open.z):pos(open.x,open.z-Math.sign(open.z)*2.5)
+    const options=exteriorKinds.has(i.kind)?[exteriorAlignment(i,open)]:alignmentOptions(s,i,open)
+    for(const q of options){const stand=this.barricadeApproach(q,q.rot,preferred);if(stand)return {q,stand}}
+  }
   barricadeApproach(q:Point,rot:number,preferred?:Point):Point|undefined {
     const s=this.s,p=s.p,boxes=obstacles(s,p.f)
     if(preferred&&valid(p.f,preferred,boxes)&&typeof this.placement(q,rot,preferred)!=="string"&&route(p.f,p,preferred,boxes,.2,3000))return preferred
     if(typeof this.placement(q,rot,p)!=="string")return pos(p.x,p.z)
     // Choose a reachable stance that leaves the proposed obstruction clear.
-    const candidates=Array.from({length:48},(_,j)=>{const r=1.25+Math.floor(j/16)*.75,a=(j%16)*Math.PI/8;return pos(Math.round((q.x+r*Math.cos(a))*4)/4,Math.round((q.z+r*Math.sin(a))*4)/4)}).filter(v=>home(v)&&valid(p.f,v,boxes)).sort((a,b)=>dist(p,a)-dist(p,b))
+    const around=s.layout?Array.from({length:169},(_,j)=>pos(Math.round(q.x*2)/2+(j%13-6)/2,Math.round(q.z*2)/2+(Math.floor(j/13)-6)/2)).filter(v=>dist(v,q)<=3):Array.from({length:48},(_,j)=>{const r=1.25+Math.floor(j/16)*.75,a=(j%16)*Math.PI/8;return pos(Math.round((q.x+r*Math.cos(a))*4)/4,Math.round((q.z+r*Math.sin(a))*4)/4)})
+    const candidates=around.filter(v=>insideHouse(s,{...v,f:p.f})&&valid(p.f,v,boxes)).sort((a,b)=>dist(p,a)-dist(p,b))
     return candidates.find(v=>typeof this.placement(q,rot,v)!=="string"&&route(p.f,p,v,boxes,.22,3000))
   }
   place(q:Point,rotation:number){
@@ -1046,7 +1088,8 @@ export class Game {
       kit(s).nextBurst=s.tick+3*T
       const n = s.units.filter((u) => u.wave && u.lane === "window").length,
         lane = n < 3 ? "window" : "back"
-      const front=lane==="back"&&s.reserve%3===0
+      const cellar=!!s.layout?.modules.includes("basement")&&lane==="back"&&s.reserve%4===0
+      const front=!cellar&&lane==="back"&&s.reserve%3===0
       const q = lane === "window" ? pos(-19, n * 3 + this.random()) : pos(((s.reserve-1)%3)*2-2, (front?-1:1)*(17 + this.random()))
       const terrain=obstacles(s,0,true)
       const safe=(x:Point)=>!this.entryVisible(x)&&this.participants().every(p=>p.f||dist(x,p)>10)&&valid(0,x,terrain)&&s.units.every(u=>dist(x,u)>.8)&&stops.every(t=>dist(t,x)>5)
@@ -1071,7 +1114,7 @@ export class Game {
         hp: s.waveHP,
         max: s.waveHP,
         path: [],
-        lane,
+        lane:cellar?"cellar":lane,
         hitAt: 0,
         focus: "",
         slow: 0,
@@ -1095,26 +1138,26 @@ export class Game {
     if (weapon === "cup" || weapon==="bucket"||!p.bag[weapon]) return this.note("Equip the bat or axe to attack")
     p.cool = ranged?stats.interval:weapon.endsWith("sword")&&weapon!=="greatsword"?10:14
     if(ranged){
-      const terrain=p.f?obstacles(s,1):attackBoxes(s)
+      const terrain=p.f?obstacles(s,p.f,true):attackBoxes(s)
       let to=pos(p.x,p.z)
       for(let length=.25;length<=reach;length+=.25){const q=pos(p.x+Math.sin(p.angle)*length,p.z+Math.cos(p.angle)*length);if(!clear(p,q,terrain,.05))break;to=q}
       this.shot={world:s,from:pos(p.x,p.z),to,f:p.f,tick:s.tick}
-      if(p.f){if(dist(p,to)>.25)this.learn("shot");return this.note("Practice shot · Unlimited ammunition")}
+      if(p.f>0){if(dist(p,to)>.25)this.learn("shot");return this.note("Practice shot · Unlimited ammunition")}
     }
     // Respawn protection lasts the entire recovery window.
     this.sound(combatRules.hearing.melee, p)
-    const terrain=ranged||weapon.includes("spear")?attackBoxes(s):obstacles(s,0,true)
-    const choices=s.units.filter(u=>!p.f&&dist(p,u)<=reach&&clear(p,u,terrain,.05))
+    const terrain=p.f!==0?obstacles(s,p.f,true):ranged||weapon.includes("spear")?attackBoxes(s):obstacles(s,0,true)
+    const choices=s.units.filter(u=>!p.stair&&!u.stair&&(u.f??0)===p.f&&dist(p,u)<=reach&&clear(p,u,terrain,.05))
     const u = choices.filter(q=>!ranged||active(s,"focus_drops")||dist(q,p)<=2||Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.25)
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
     if (!u) {
-      if(ranged&&this.shot&&home(p)&&!home(this.shot.to)&&protectedCrossing(s,p,this.shot.to)){
+      if(ranged&&this.shot&&insideHouse(s,p)&&!insideHouse(s,this.shot.to)&&protectedCrossing(s,p,this.shot.to)){
         this.learn("shot");this.learn("cover")
         return this.note("Safe practice shot through opening · Unlimited shots")
       }
       return this.note(ranged?"Aim within "+reach+" m · Unlimited shots":"Swing! Get within "+reach+" m")
     }
-    if(ranged){this.learn("shot");this.shot={world:s,from:pos(p.x,p.z),to:pos(u.x,u.z),f:p.f,tick:s.tick};if(home(p)&&!home(u)&&protectedCrossing(s,p,u))this.learn("cover")}
+    if(ranged){this.learn("shot");this.shot={world:s,from:pos(p.x,p.z),to:pos(u.x,u.z),f:p.f,tick:s.tick};if(insideHouse(s,p)&&!insideHouse(s,u)&&protectedCrossing(s,p,u))this.learn("cover")}
     u.noise=pos(p.x,p.z)
     u.investigate=s.tick+combatRules.pursuitSeconds*T
     p.angle = Math.atan2(u.x - p.x, u.z - p.z)
@@ -1203,7 +1246,7 @@ export class Game {
     if (p.dead) {
       if (!--p.dead) {
         const boxes=obstacles(s,1)
-        const safe=[spawn,landing[1],...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))].find(q=>valid(1,q,boxes)&&(!this.room||!this.participants().some(other=>other.id!==p.id&&!other.dead&&other.f===1&&dist(other,q)<.85)))
+        const safe=[spawn,landingOn(s,1),...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))].find(q=>valid(1,q,boxes)&&(!this.room||!this.participants().some(other=>other.id!==p.id&&!other.dead&&other.f===1&&dist(other,q)<.85)))
         if(!safe){p.dead=T;this.note("Waiting for a safe place");return false}
         Object.assign(p,safe,{f:1,hp:100,shield:200})
         this.note("Home safe · Protected for 10 s")
@@ -1233,18 +1276,15 @@ export class Game {
         if(this.room)this.clearRoomRoute(p.id)
         p.angle = Math.atan2(input.x, input.z)
         const boxes = obstacles(s, p.f)
-        const gate = landing[p.f]
-        const entering =
-          input.z * (p.f ? 1 : -1) > 0 &&
-          Math.abs(input.z) + 1e-6 >= Math.abs(input.x) &&
-          Math.abs(p.x - gate.x) < 0.41 &&
-          Math.abs(p.z - gate.z) < 0.43 &&
-          this.openStairs() &&
-          clear(p, gate, boxes, 0.4)
-        if (entering) {
-          follow(p, [gate], speed)
-          if (dist(p, gate) < 0.001) {
-            p.stair = { progress: p.f, direction: 0 }
+        const a=flightAt(s,p.f).find(a=>{
+          const gate=endpoint(a,p.f),other=endpoint(a,p.f===a.low?a.high:a.low)
+          return (input.x*(other.x-gate.x)+input.z*(other.z-gate.z))>0&&Math.abs(input.z)+1e-6>=Math.abs(input.x)&&Math.abs(p.x-gate.x)<.41&&Math.abs(p.z-gate.z)<.43&&this.openStairs(a)&&clear(p,gate,boxes,.4)
+        })
+        if (a) {
+          const gate=endpoint(a,p.f)
+          follow(p,[gate],speed)
+          if(dist(p,gate)<.001){
+            p.stair={progress:p.f===a.high?1:0,direction:0,...(s.layout?{flight:a.id}:{})}
             this.changed = true
           }
         } else
@@ -1282,7 +1322,7 @@ export class Game {
           this.note(d.name + " discovered · Fast travel unlocked")
         }
       }
-    if(!p.f&&!home(p)&&!s.items.at(-1)?.id.startsWith("supply_")&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
+    if(!p.f&&!insideHouse(s,p)&&!s.items.at(-1)?.id.startsWith("supply_")&&!s.items.some(i=>i.id.startsWith("supply_")))seedSites(s)
   }
   tickWorld(){
     const s=this.s,players=this.participants()
@@ -1312,19 +1352,23 @@ export class Game {
     if (blocked && !glass.hp && s.units.some((u) => u.lane === "window" && dist(u, target) < 1.8)) s.held++
     let wi = 0,
       bi = 0
-    const mats=s.items.filter(i=>i.kind==="slow_mat"&&i.charges&&i.f===0)
+    const mats=s.items.filter(i=>i.kind==="slow_mat"&&i.charges&&(i.f===0||i.f===-1))
     const screened=s.items.some(i=>i.on&&i.f===0&&!carriedByAnyone(s,i.id)&&/^(blackout_drapes|curtains)$/.test(i.kind)&&dist(i,glass)<3)
     let searches=0
     const targets=[glass,get(s,"back"),get(s,"front")]
     const vision=players.some(p=>(!p.f||p.stair)&&Math.abs(p.x)<24&&Math.abs(p.z)<20)?attackBoxes(s,true,boxes):boxes
-    const defenses=s.wave||s.units.some(u=>u.investigate>s.tick&&home(u.noise))?targets.map(open=>layers(s,open)):[[],[],[]]
+    const defenses=s.wave||s.units.some(u=>u.investigate>s.tick&&insideHouse(s,u.noise))?targets.map(open=>layers(s,open)):[[],[],[]]
     for (const u of s.units) {
       if (u.hurt) u.hurt--
       if (u.slow) u.slow--
 
-      if((u.pushed??0)>s.tick&&u.path.length){u.hitAt=0;follow(u,u.path,capped(3.3));continue}
+      if(!u.stair&&(u.pushed??0)>s.tick&&u.path.length){u.hitAt=0;follow(u,u.path,capped(3.3));continue}
       if((u.immobilized??0)>s.tick){u.hitAt=0;continue}
-      const pursuingInside=!u.wave&&u.investigate>s.tick&&home(u.noise)&&!home(u)
+      if(!u.stair)for(const i of mats)if(i.f===(u.f??0)&&i.charges&&dist(i,u)<1.1&&!u.slow){i.charges--;u.slow=100;this.note("Slowed for 5 seconds")}
+      if(s.layout?.modules.includes("basement")&&(u.lane==="cellar"||u.f===-1||u.stair)){this.cellarAI(u);continue}
+      const cellar=findFlight(s,"basement")
+      if(cellar&&!u.wave&&u.investigate>s.tick&&dist(u.noise,cellar.to)<1.3&&players.some(p=>p.stair?.flight==="basement"&&p.stair.progress<.8)){u.lane="cellar";this.cellarAI(u);continue}
+      const pursuingInside=!u.wave&&u.investigate>s.tick&&insideHouse(s,u.noise)&&!insideHouse(s,u)
       let laneIndex=u.lane==="window"?0:Number(u.id.split("-")[1])%3===0?2:1
       if(pursuingInside){
         laneIndex=targets.map((opening,index)=>({index,distance:dist(opening,u)+dist(opening,u.noise)})).sort((a,b)=>a.distance-b.distance)[0].index
@@ -1335,22 +1379,22 @@ export class Game {
       const exterior=obstacle&&obstacle!==opening&&!heavyKinds.has(obstacle.kind)
       const offset=(idx%3-1)*.5
       const aim=exterior?(win?pos(obstacle.x-1,obstacle.z+offset):pos(obstacle.x+offset,obstacle.z+Math.sign(opening.z))):
-        win?pos(-11,3+idx%3*.5):pos(offset,opening.z+Math.sign(opening.z))
+        win?pos(opening.x-1,opening.z+offset):pos(opening.x+offset,opening.z+Math.sign(opening.z))
       const seen=players.filter(p=>{
         const work=this.playerKit(p.id)
-        return (p.stair ? p.stair.progress<.28 : !p.f)&&!p.dead&&dist(p,u)<((work.buffs.hidden||0)>s.tick?4:work.wear.body==="camouflage_coat"?8:12)&&!(screened&&u.x<glass.x&&p.x>glass.x&&Math.abs(u.z+(p.z-u.z)*(glass.x-u.x)/(p.x-u.x)-glass.z)<1.2)&&clear(u,p,vision,.1)
+        return (p.stair ? (findFlight(s,p.stair.flight||"legacy")?.low===0&&p.stair.progress<.28)||(findFlight(s,p.stair.flight||"legacy")?.high===0&&p.stair.progress>.72) : !p.f)&&!p.dead&&dist(p,u)<((work.buffs.hidden||0)>s.tick?4:work.wear.body==="camouflage_coat"?8:12)&&!(screened&&u.x<glass.x&&p.x>glass.x&&Math.abs(u.z+(p.z-u.z)*(glass.x-u.x)/(p.x-u.x)-glass.z)<1.2)&&clear(u,p,vision,.1)
       }).sort((a,b)=>dist(a,u)-dist(b,u))
       const p=seen[0]??players[0]??s.p,sees=!!seen.length
       const playerFocus=this.room?"player:"+p.id:"player"
       if(sees){
-       if(u.focus!==playerFocus||s.tick%T===0)for(const ally of s.units)if(!ally.wave&&ally!==u&&dist(u,ally)<8&&!ally.focus.startsWith("player")){
+       if(u.focus!==playerFocus||s.tick%T===0)for(const ally of s.units)if(!ally.f&&!ally.stair&&!ally.wave&&ally!==u&&dist(u,ally)<8&&!ally.focus.startsWith("player")){
         ally.noise=pos(p.x,p.z);ally.investigate=s.tick+combatRules.pursuitSeconds*T
        }
        u.noise=pos(p.x,p.z);u.investigate=s.tick+12*T
       }
       if(!u.wave&&!sees&&u.investigate<=s.tick){roam(s,u,boxes);continue}
       const canReach=sees&&clear(u,p,boxes,.1)
-      const blockedByDefense=sees&&!canReach&&!home(u)&&home(p)&&!!obstacle
+      const blockedByDefense=sees&&!canReach&&!insideHouse(s,u)&&insideHouse(s,p)&&!!obstacle
       const dest = blockedByDefense?aim:sees ? p : obstacle && (pursuingInside||u.investigate<=s.tick) ? aim : u.investigate > s.tick ? u.noise : obstacle ? aim : pos(-3, 1)
       const focus = dest===p ? playerFocus : dest === aim ? obstacle!.id : "search"
       const close = dest===p ? canReach&&dist(p, u) <= 1.35 : dest === aim && dist(u, aim) < 0.24
@@ -1359,12 +1403,6 @@ export class Game {
         u.focus = focus
         u.hitAt = 0
       }
-      for (const i of mats)
-        if (i.charges && dist(i, u) < 1.1 && !u.slow) {
-          i.charges--
-          u.slow = 100
-          this.note("Slowed for 5 seconds")
-        }
       if (!close) {
         u.hitAt = 0
         if (u.path[0] && !valid(0, u.path[0], boxes)) u.path = []
@@ -1407,6 +1445,47 @@ export class Game {
       }
     }
   }
+  private cellarAI(u:Enemy){
+    const s=this.s,a=findFlight(s,"basement")
+    if(!a)return
+    const speed=capped(1.4*(u.slow?.5:1))
+    if(u.stair){
+      u.stair.progress=Math.max(0,Math.min(1,u.stair.progress+u.stair.direction*speed/Math.hypot(dist(a.from,a.to),rise)))
+      Object.assign(u,progressPoint(a,u.stair.progress));u.hitAt=0
+      if(u.stair.progress===0||u.stair.progress===1){u.f=u.stair.progress===0?-1:0;delete u.stair;u.path=[];u.focus="";if(u.f===0&&!u.wave)u.lane="patrol"}
+      return
+    }
+    const floor=u.f??0,boxes=obstacles(s,floor,true),players=this.participants().filter(p=>p.f===floor&&!p.dead&&!p.stair)
+    const target=players.filter(p=>dist(p,u)<12&&clear(u,p,boxes,.1)).sort((x,y)=>dist(u,x)-dist(u,y))[0]
+    if(target){u.noise=pos(target.x,target.z);u.investigate=s.tick+combatRules.pursuitSeconds*T}
+    const walk=(q:Point,radius=.38)=>{
+      if(dist(u,q)<.1){u.path=[];return}
+      if(!u.path.length||u.path.some(p=>!valid(floor,p,boxes))||dist(u.path.at(-1)!,q)>1){u.path=route(floor,u,q,boxes,radius,4000)||[];const end=u.path.at(-1)||u;if(dist(end,q)<radius+.1&&clear(end,q,boxes,.38))u.path.push(q)}
+      follow(u,u.path,speed)
+    }
+    if(floor===0){
+      if(!u.wave&&u.investigate<=s.tick){u.lane="patrol";u.path=[];return}
+      if(dist(u,a.to)<=.12){u.stair={progress:1,direction:-1,flight:"basement"};u.path=[];u.focus="";return}
+      walk(a.to,.48);return
+    }
+    const door=get(s,"mh_basement_door"),returning=!u.wave&&!target&&u.investigate<=s.tick
+    const obstacle=layers(s,door).find(i=>i.hp>0)
+    const outside=u.z>door.z
+    const at=outside?pos(door.x,door.z+.85):pos(door.x,door.z-1)
+    if(obstacle&&(outside||returning)){
+      if(u.focus!==obstacle.id){u.focus=obstacle.id;u.path=[];u.hitAt=0}
+      if(dist(u,at)>.26){u.hitAt=0;walk(at,.48);return}
+      if(!u.hitAt)u.hitAt=s.tick+40
+      if(s.tick>=u.hitAt){u.hitAt=s.tick+40;obstacle.hp=Math.max(0,obstacle.hp-2);if(!obstacle.hp&&heavyKinds.has(obstacle.kind))obstacle.on=false;this.changed=true;this.note(obstacle.hp?"Knock! Cellar defense · "+obstacle.hp+" HP":"Cellar defense gave way")}
+      return
+    }
+    if(returning){if(dist(u,a.from)<=.12){u.stair={progress:0,direction:1,flight:"basement"};u.path=[];return}walk(a.from,.48);return}
+    if(target&&dist(u,target)<=1.35){
+      const focus=this.room?"player:"+target.id:"player";if(u.focus!==focus){u.focus=focus;u.hitAt=0;u.path=[]}
+      if(!u.hitAt)u.hitAt=s.tick+40
+      if(s.tick>=u.hitAt){u.hitAt=s.tick+40;if(!target.shield)this.withPlayer(target.id,()=>this.hitPlayer())}
+    }else{u.hitAt=0;walk(target||(!u.wave?u.noise:pos(-1.7,4)),target?.f===-1?.8:.38)}
+  }
   hitPlayer(){
     const s=this.s,p=s.p
     const loss=takeHit(s);this.note("Ouch! −"+loss+" HP")
@@ -1440,7 +1519,7 @@ export class Game {
 }
 export interface SaveStore {
   load(slot: Slot, previous?: boolean): Promise<State | undefined>
-  save(state: State): Promise<void>
+  save(state: State, options?:{resetPractice?:boolean}): Promise<void>
 }
 export type Stamp = { tick: number; seq: number; actor: string; action: Action }
 export function apply(g: Game, c: Stamp) {

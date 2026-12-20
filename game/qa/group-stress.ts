@@ -1,4 +1,4 @@
-import {Game,fresh} from "../src/sim"
+import {Game,freshLegacy as fresh} from "../src/sim"
 import {stops} from "../src/district"
 import {T} from "../src/content"
 for(const name of ["School","Forest","Library","street"]){

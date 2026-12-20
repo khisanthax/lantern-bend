@@ -6,6 +6,8 @@ import { kit, newKit, workshop } from "./workshop"
 import { heavyKinds,repairable } from "./defense"
 import { storageKinds } from "./mechanisms"
 import { furnishing,ordinaryFurniture,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
+import { landingOn,validateLayoutItems,validateLayoutPlayer } from "./house"
+import {housesEnabled} from "./house-release"
 
 export const roomRole = z.enum(["owner", "builder", "helper"])
 export type RoomRole = z.infer<typeof roomRole>
@@ -34,7 +36,7 @@ const personalSchema = z.object({
 })
 export type Personal = z.infer<typeof personalSchema>
 const archiveSchema = z.object({
-  version:z.literal(1),
+  version:z.union([z.literal(1),z.literal(2)]),
   id:worldId,
   owner:playerId,
   state:schema,
@@ -69,6 +71,7 @@ export type RoomView={
 export function createArchive(id:string,owner:string,copy?:unknown):RoomArchive {
   worldId.parse(id);playerId.parse(owner)
   const s=copy===undefined?fresh("normal",id,owner):validate(copy,"normal")
+  if(!housesEnabled&&s.layout)throw Error("Expanded house copies are paused until construction returns")
   if(new Set(s.items.map(i=>i.id)).size!==s.items.length || new Set(s.units.map(u=>u.id)).size!==s.units.length)throw Error("Duplicate world identities")
   const previous=s.p.id,oldWorld=s.id
   s.id=id;s.slot="normal";s.p.id=owner
@@ -78,13 +81,16 @@ export function createArchive(id:string,owner:string,copy?:unknown):RoomArchive 
   for(const u of s.units)u.credit=u.credit.map(a=>a===previous?owner:a).filter(a=>a===owner)
   if(s.p.seat&&!s.items.some(i=>i.id===s.p.seat&&i.owner===owner))s.p.seat=""
   if(s.carry&&!s.items.some(i=>i.id===s.carry))throw Error("Invalid carry")
-  return {version:1,id,owner,state:s,people:{[owner]:takePersonal(s)},itemOwners:{},revision:0}
+  return {version:s.layout?2:1,id,owner,state:s,people:{[owner]:takePersonal(s)},itemOwners:{},revision:0}
 }
 export function readArchive(value:unknown):RoomArchive {
   const a=archiveSchema.parse(value)
+  if((a.version===2)!==!!a.state.layout)throw Error("Invalid room layout version")
+  validateLayoutItems(a.state,a.state.items);validateLayoutPlayer(a.state,a.state.p)
   if(a.state.id!==a.id||a.state.slot!=="normal"||!a.people[a.owner]||a.state.items.some(i=>!validFreeFurniture(i)))throw Error("Invalid room archive")
   for(const [id,p] of Object.entries(a.people)){
-    if(p.p.id!==id||p.carry&&!a.state.items.some(i=>i.id===p.carry))throw Error("Invalid personal record")
+    validateLayoutPlayer(a.state,p.p)
+    if(p.p.id!==id||p.p.seat&&!a.state.items.some(i=>i.id===p.p.seat&&i.owner===id)||p.carry&&!a.state.items.some(i=>i.id===p.carry))throw Error("Invalid personal record")
   }
   const carries=Object.values(a.people).map(p=>p.carry).filter(Boolean)
   if(new Set(carries).size!==carries.length)throw Error("Duplicate carried object")
@@ -113,6 +119,8 @@ export class SharedGame {
     const g=this.game
     g.room={
       players:()=>this.players(),
+      housingActors:()=>Object.values(this.archive.people).map(m=>m.p),
+      housingCarries:()=>Object.entries(this.archive.people).filter(([id])=>id!==this.current).map(([,m])=>m.carry).filter(Boolean),
       withPlayer:(id,visit)=>this.withPlayer(id,visit),
       playerKit:id=>id===this.current?kit(g.s):archive.people[id]?.work,
       itemOwner:id=>Object.hasOwn(archive.itemOwners,id)?archive.itemOwners[id]:archive.owner,
@@ -196,6 +204,7 @@ export class SharedGame {
     if(!c)return "Join the world again"
     const builder=c.role==="builder"||c.role==="owner"
     const s=this.game.s
+    if(a.type==="house-build"&&c.role!=="owner")return "Only the shared world owner can build a house addition"
     if(a.type==="dusk")return "Shared worlds use the normal clock"
     if(s.paused&&["equip","toggle","carry","place","free-furnish","furniture-remove","furniture-discard","furniture-damage","furniture-repair"].includes(a.type)&&restriction(s,a.type==="equip"))return restriction(s,a.type==="equip")
     if(a.type==="undo")return "Shared edits are already saved. Move or repair to change them."
@@ -232,7 +241,7 @@ export class SharedGame {
       const seed=fresh("normal",this.archive.id,id)
       const boxes=obstacles(this.game.s,1)
       const candidates=[spawn,pos(-3,-1.2),pos(-5,-1.2),pos(-4,-2),...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))]
-      const point=candidates.find(q=>valid(1,q,boxes)&&!Object.values(this.archive.people).some(({p})=>p.f&&dist(p,q)<.85)&&!!route(1,q,landing[1],boxes,.26))
+      const point=candidates.find(q=>valid(1,q,boxes)&&!Object.values(this.archive.people).some(({p})=>p.f&&dist(p,q)<.85)&&!!route(1,q,landingOn(this.game.s,1),boxes,.26))
       if(!point)throw Error("No safe spawn position")
       Object.assign(seed.p,point)
       this.archive.people[id]=takePersonal(seed)
@@ -297,6 +306,7 @@ export class SharedGame {
     const accepted=this.withPlayer(id,()=>{
       const s=this.game.s,before=s.seq,carried=s.carry
       this.game.command(command)
+      if(s.layout)this.archive.version=2
       const finished=s.seq!==before
       if(finished&&(command.type==="furnish"||command.type==="free-furnish")&&!carried&&s.carry===(command.type==="furnish"?"made_":"free_")+s.seq&&get(s,s.carry))this.archive.itemOwners[s.carry]=id
       if(carried&&!get(s,carried))delete this.archive.itemOwners[carried]
@@ -385,7 +395,7 @@ export class SharedGame {
       }
       const {groups,...work}=kit(s)
       const state=structuredClone({...s,work,undo:null,roomPlayers:undefined,
-        items:s.items.filter(i=>i.f||Math.abs(i.x)<12&&Math.abs(i.z)<16||dist(i,s.p)<=160||i.id===s.carry),
+        items:s.items.filter(i=>i.f||Math.abs(i.x)<(s.layout?19:12)&&Math.abs(i.z)<(s.layout?16:16)||dist(i,s.p)<=160||i.id===s.carry),
         units:s.units.filter(u=>dist(u,s.p)<=110||u.wave&&home(s.p))})
       const shot=this.shots.get(id)
       return {state,players,role:c.role,station:this.game.station,ack:this.archive.people[id].ack,events:c.events.splice(0),sprinting:c.sprinting,exhausted:c.exhausted,...(shot&&s.tick-shot.tick<5?{shot}:{})}

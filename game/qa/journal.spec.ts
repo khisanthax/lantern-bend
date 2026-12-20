@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {fresh,Game,get} from "../src/sim"
+import {freshLegacy as fresh,Game,get} from "../src/sim"
 import {quests,questTotal,record,award,progress,completed,recommended,toggleTrack,stationCredit} from "../src/journal"
 import {readWorld,packWorld} from "../src/townSave"
 import {maximum,alignment,layers,repairDefense,repairInfo} from "../src/defense"

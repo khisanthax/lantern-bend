@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { SharedGame, createArchive, readArchive } from "../src/room"
-import { fresh,get,type Action } from "../src/sim"
+import { freshLegacy as fresh,get,type Action } from "../src/sim"
 import { prop,T,B } from "../src/content"
 import { catalog,level } from "../src/workshop"
 const owner="A".repeat(26),friend="B".repeat(26),world="W".repeat(26)

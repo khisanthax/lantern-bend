@@ -48,7 +48,7 @@ export const approach = pos(-11.5, 3.5)
 export const point = streaming
   ? z.object({ x: z.number().min(-2200).max(2200), z: z.number().min(-1600).max(1600) })
   : z.object({ x: z.number().min(-60).max(96), z: z.number().min(-63).max(55) })
-export const floor = z.union([z.literal(0), z.literal(1)])
+export const floor = z.union([z.literal(-1), z.literal(0), z.literal(1), z.literal(2)])
 export type Floor = z.infer<typeof floor>
 export const item = z.object({
   id: z.string().min(1),
@@ -166,11 +166,11 @@ export function initial() {
   }
   return list
 }
-export type Box = Point & { w: number; d: number }
+export type Box = Point & { w: number; d: number; terrain?: "region"|"void" }
 export const defenseBox=(i:Item):Box=>i.w?bounds(i):i.kind==="window"?{x:i.x,z:i.z,w:.2,d:2}:i.kind==="door"?{x:i.x,z:i.z,w:2,d:.2}:{x:i.x,z:i.z,w:i.rot%2?.25:2,d:i.rot%2?2:.25}
 export const bounds = ({ x, z, w, d, rot }: Item): Box => (rot % 2 ? { x, z, w: d, d: w } : { x, z, w, d })
 export const near = (a: Point, b: Box, r = 0.4) =>
-  Math.abs(a.x - b.x) < b.w / 2 + r - 0.00001 && Math.abs(a.z - b.z) < b.d / 2 + r - 0.00001
+  !b.terrain && Math.abs(a.x - b.x) < b.w / 2 + r - 0.00001 && Math.abs(a.z - b.z) < b.d / 2 + r - 0.00001
 export const walls: Box[][] = [
   [
     [-10, -2.25, 0.2, 9.5],
@@ -225,6 +225,7 @@ export const label: Record<string, string> = {
   board: "Board game",
   coffee: "Coffee table",
   cabinet: "Sideboard",
+  plant:"Plant",planter:"Planter",bathtub:"Bath",toilet:"Toilet",fireplace:"Fireplace",
 }
 for(const option of furnishings)label[option.kind]=option.name
 export const colors = ["#ed805b", "#e6b348", "#477491", "#8a68b7", "#329787", "#f1d9bc", "#b34c69", "#34435c"]

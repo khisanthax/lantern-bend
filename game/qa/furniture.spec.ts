@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {fresh,Game,get,validate,type Action} from "../src/sim"
+import {freshLegacy as fresh,Game,get,validate,type Action} from "../src/sim"
 import {furnishings,storedFurniture,pendingFree,inProperty} from "../src/furniture"
 import {alignment,behind,layers,maximum,openings,exteriorAlignment} from "../src/defense"
 import {dist,pos,prop,type Floor,T} from "../src/content"
@@ -84,7 +84,7 @@ test("stored identity and inventory preserved through upgraded station move",()=
 })
 test("authoritative owner move, helper rejection and foreign builder cannot move/alter",()=>{
  const a="A".repeat(26),b="B".repeat(26),c="C".repeat(26)
- const room=new SharedGame(createArchive("W".repeat(26),a));room.connect(a,"Owner","owner");room.connect(b,"Builder","builder");room.connect(c,"Helper","helper")
+ const room=new SharedGame(createArchive("W".repeat(26),a,fresh("normal","W".repeat(26),a)));room.connect(a,"Owner","owner");room.connect(b,"Builder","builder");room.connect(c,"Helper","helper")
  const send=(actor:string,action:Action)=>room.receive(actor,{type:"action",seq:room.archive.people[actor].ack+1,action})
  Object.assign(room.archive.people[a].p,{f:1,x:-4,z:-1.25});send(a,{type:"pause-room"})
  send(c,{type:"free-furnish",id:"plant_fern"});assert.equal(room.archive.people[c].carry,"")
