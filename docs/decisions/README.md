@@ -29,3 +29,5 @@ The [2026-12-19 shared-world decision](shared-worlds.md) supersedes the earlier 
 The proposed implementation choices in [architecture](../architecture/README.md) can evolve within these constraints. Record product decisions here only after approval.
 
 Approved 2026-12-19. Teach significant gameplay mechanics through optional introductory quests or contextual guidance suitable for a nine-year-old. The owner approved the thirty Survivor’s Journal objectives, 775 XP total, unlimited conventional ranged ammunition, full analog sprint at 4.8 m/s, walker cap at 3.0 m/s, lower outdoor hearing and layered household defenses. Keep the same authentication, personal and practice saves, world map and private development origin.
+
+Approved 2026-12-19. Within Milestone A, the owner authorized ordinary furniture and decoration movement, storage, rotation, damage and repair, doorway barricading fixes, and a free basic furnishing catalog of at least 75 distinct choices. Preserve crafting and defensive progression, multiplayer permissions, existing identities, accounts and worlds. Verified integration and existing development deployment authorized.

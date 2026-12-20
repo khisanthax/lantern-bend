@@ -3,8 +3,9 @@ import { Game, action, fresh, get, home, player, schema, validate, restriction, 
 import { type Floor, type Box, type Item, pos, near, spawn, landing, dist, day, bounds } from "./content"
 import { obstacles, valid, route } from "./nav"
 import { kit, newKit, workshop } from "./workshop"
-import { heavyKinds } from "./defense"
+import { heavyKinds,repairable } from "./defense"
 import { storageKinds } from "./mechanisms"
+import { furnishing,ordinaryFurniture,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
 
 export const roomRole = z.enum(["owner", "builder", "helper"])
 export type RoomRole = z.infer<typeof roomRole>
@@ -81,12 +82,13 @@ export function createArchive(id:string,owner:string,copy?:unknown):RoomArchive 
 }
 export function readArchive(value:unknown):RoomArchive {
   const a=archiveSchema.parse(value)
-  if(a.state.id!==a.id||a.state.slot!=="normal"||!a.people[a.owner])throw Error("Invalid room archive")
+  if(a.state.id!==a.id||a.state.slot!=="normal"||!a.people[a.owner]||a.state.items.some(i=>!validFreeFurniture(i)))throw Error("Invalid room archive")
   for(const [id,p] of Object.entries(a.people)){
     if(p.p.id!==id||p.carry&&!a.state.items.some(i=>i.id===p.carry))throw Error("Invalid personal record")
   }
   const carries=Object.values(a.people).map(p=>p.carry).filter(Boolean)
   if(new Set(carries).size!==carries.length)throw Error("Duplicate carried object")
+  for(const i of a.state.items)if(furnishing(i.kind)&&i.gone===pendingFree&&!carries.includes(i.id))i.gone=storedFurniture
   return a
 }
 
@@ -184,7 +186,7 @@ export class SharedGame {
   private resolveReturns(){
     for(const id of this.pendingReturns){
       if(!this.canReturn(id))continue
-      this.withPlayer(id,()=>{if(this.game.s.carry)this.game.cancelWork()})
+      this.withPlayer(id,()=>{const carried=this.game.s.carry;if(carried){this.game.cancelWork();if(!get(this.game.s,carried))delete this.archive.itemOwners[carried]}})
       this.pendingReturns.delete(id)
       this.changed=true
     }
@@ -195,20 +197,28 @@ export class SharedGame {
     const builder=c.role==="builder"||c.role==="owner"
     const s=this.game.s
     if(a.type==="dusk")return "Shared worlds use the normal clock"
-    if(s.paused&&["equip","toggle","carry","place"].includes(a.type)&&restriction(s,a.type==="equip"))return restriction(s,a.type==="equip")
+    if(s.paused&&["equip","toggle","carry","place","free-furnish","furniture-remove","furniture-discard","furniture-damage","furniture-repair"].includes(a.type)&&restriction(s,a.type==="equip"))return restriction(s,a.type==="equip")
     if(a.type==="undo")return "Shared edits are already saved. Move or repair to change them."
-    if(["carry","place","furnish","toggle","upgrade","mat","smash"].includes(a.type)&&!builder)return "Ask the world owner for building permission"
-    if(a.type==="carry"||a.type==="toggle"||a.type==="use"){
+    if(["carry","place","furnish","free-furnish","pause-room","furniture-remove","furniture-discard","furniture-damage","furniture-repair","toggle","upgrade","mat","smash"].includes(a.type)&&!builder)return "Ask the world owner for building permission"
+    if(a.type==="carry"||a.type==="toggle"||a.type==="use"||a.type==="furniture-remove"||a.type==="furniture-discard"||a.type==="furniture-damage"||a.type==="furniture-repair"){
       const i=get(s,a.id)
       if(!i)return "That object is unavailable"
       if(s.roomCarried?.includes(i.id))return "Another player is carrying this"
       const owner=Object.hasOwn(this.archive.itemOwners,i.id)?this.archive.itemOwners[i.id]:undefined
-      if(a.type==="carry"||a.type==="toggle"||a.type==="use"&&i.kind==="bookcase"){
+      if(a.type!=="use"||i.kind==="bookcase"){
         if(!builder)return "Ask the world owner for building permission"
         if(owner&&owner!==this.current&&c.role!=="owner")return "That belongs to another player"
       }
       if(a.type==="use"&&i.owner&&i.owner!==s.p.id&&["seat","armchair"].includes(i.kind))return "This seat is taken"
     }
+    if(a.type==="repair"){
+      const i=repairable(s)[0]
+      if(i&&ordinaryFurniture(i.kind)&&!heavyKinds.has(i.kind)){
+        if(!builder)return "Ask the world owner for building permission"
+        const owner=this.archive.itemOwners[i.id];if(owner&&owner!==this.current&&c.role!=="owner")return "That belongs to another player"
+      }
+    }
+    if(a.type==="equip"&&restriction(s,true))return restriction(s,true)
     if(a.type==="cancel"&&s.carry){
       if(!this.canReturn(this.current))return "Wait until the original spot is clear"
     }
@@ -288,7 +298,9 @@ export class SharedGame {
       const s=this.game.s,before=s.seq,carried=s.carry
       this.game.command(command)
       const finished=s.seq!==before
-      if(finished&&command.type==="furnish"&&!carried&&s.carry==="made_"+s.seq&&get(s,s.carry))this.archive.itemOwners[s.carry]=id
+      if(finished&&(command.type==="furnish"||command.type==="free-furnish")&&!carried&&s.carry===(command.type==="furnish"?"made_":"free_")+s.seq&&get(s,s.carry))this.archive.itemOwners[s.carry]=id
+      if(carried&&!get(s,carried))delete this.archive.itemOwners[carried]
+      if(command.type==="furniture-discard"&&!get(s,command.id))delete this.archive.itemOwners[command.id]
       if(finished&&command.type==="mat"&&get(s,"mat"+s.seq)?.kind==="slow_mat")this.archive.itemOwners["mat"+s.seq]=id
       return finished
     })??false
@@ -312,7 +324,7 @@ export class SharedGame {
     for(const id of this.sleepVotes){
       const p=this.archive.people[id]?.p
       const s=this.game.s
-      if(!p||!this.online.has(id)||p.dead||p.stair||s.time<day||s.wave||!s.items.some(i=>i.kind==="bed"&&i.f===p.f&&dist(i,p)<=range(i)))this.sleepVotes.delete(id)
+      if(!p||!this.online.has(id)||p.dead||p.stair||s.time<day||s.wave||!s.items.some(i=>(i.kind==="bed"||furnishing(i.kind)?.shape==="bed")&&i.on&&i.hp>0&&i.f===p.f&&dist(i,p)<=range(i)))this.sleepVotes.delete(id)
     }
     if(this.online.size&&this.sleepVotes.size===this.online.size){
       for(const id of this.online.keys())this.withPlayer(id,()=>this.game.healSleep())
@@ -331,7 +343,7 @@ export class SharedGame {
     this.audience=null
     if(g.advanceClock()){
       for(const [id,c] of this.online)this.withPlayer(id,()=>{
-        if(g.s.paused&&restriction(g.s)){g.s.paused=false;g.note(restriction(g.s));this.changed=true}
+        if(g.s.paused&&restriction(g.s,false)){g.s.paused=false;g.note(restriction(g.s,false));this.changed=true}
         g.tickPlayer(now-c.inputAt<=750?c.input:noInput)
         c.sprinting=g.isSprinting;c.exhausted=g.sprintExhausted
       })

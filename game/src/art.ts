@@ -1,4 +1,5 @@
 import {heavyKinds,exteriorKinds,maximum} from "./defense"
+import { furnishing, ordinaryFurniture } from "./furniture"
 import { crown } from "./canopy"
 import { painted, finish } from "./paint"
 import { rise, treads, run } from "./content"
@@ -628,6 +629,7 @@ export class Scenery {
         key = i.kind
         break
       default:
+        if(furnishing(i.kind)){key=i.kind+":"+Number(i.hp>0);break}
         return model(i, this.style, day)
     }
     let base = this.templates.get(key)
@@ -684,8 +686,33 @@ export function model(i: Item, style: Style, day: number) {
   const leg = (x: number, z: number, h: number) => {
     for (const t of [-1, 1]) for (const j of [-1, 1]) b(dark, x * t, h / 2, z * j, 0.117, h, 0.117)
   }
-  if((heavyKinds.has(i.kind)||exteriorKinds.has(i.kind))&&!i.hp){
+  if((heavyKinds.has(i.kind)||exteriorKinds.has(i.kind)||ordinaryFurniture(i.kind))&&!i.hp){
     for(let j=0;j<7;j++)r(j%2?oak:dark,Math.sin(j*2.4)*i.w*.28,.1+(.03*j),Math.cos(j*2.4)*i.d*.26,Math.max(.3,i.w*.44),.14,.18,0,j*.65)
+    return a.mesh(true)
+  }
+  const option=furnishing(i.kind)
+  if(option){
+    const c=option.color,t=option.trim,w=Math.max(.5,i.w),d=Math.max(.5,i.d)
+    const panel=(h:number)=>{r(c,0,h/2,0,w,h,d);r(t,0,h+.04,0,w+.08,.08,d+.08)}
+    const legs=(h:number)=>leg(w*.42,d*.38,h)
+    switch(option.shape){
+      case "bed": legs(.35);r(c,0,.28,0,w,.28,d);r(cream,0,.51,0,w*.95,.24,d*.95);r(c,0,.69,d*.17,w*.94,.22,d*.62);r(t,0,.68,-d*.32,w*.68,.2,d*.23);r(t,0,.83,-d*.46,w,.96,.12);break
+      case "wardrobe":panel(2);for(const x of [-1,1]){r(t,x*w*.24,.98,d/2,w*.43,1.75,.08);a.orb(gold,x*.09,1,d*.63,.08)}break
+      case "dresser":case "nightstand":case "cabinet":{const h=option.shape==="nightstand"?.7:1.1;panel(h);for(let j=0;j<3;j++){r(t,0,h*(j+.5)/3,d*.51,w*.86,h*.28,.07);a.orb(gold,0,h*(j+.5)/3,d*.6,.07)}break}
+      case "sofa":case "armchair":{r(c,0,.38,0,w,.68,d);r(c,0,.85,-d*.4,w,.91,.24);for(const j of [-1,1]){r(c,j*w*.45,.64,0,w*.13,.36,d);r(t,j*w*.22,.75,-d*.28,w*.22,.33,.23)}break}
+      case "table":case "desk":legs(.8);r(c,0,.83,0,w,.14,d);r(t,0,.92,0,w*.92,.045,d*.9);if(option.shape==="desk")r(c,w*.33,.51,-d*.22,w*.29,.48,d*.6);break
+      case "chair":case "bench":legs(.42);r(c,0,.48,0,w,.18,d);for(const j of [-1,1])b(c,j*w*.41,.82,-d*.42,.09,.73,.09);r(t,0,.96,-d*.42,w,.38,.12);break
+      case "bookcase":{b(c,0,1,-d*.45,w,2,.1);for(const j of [-1,1])b(c,j*w*.46,1,0,.11,2,d);for(let y=0;y<=4;y++){r(t,0,.1+y*.46,0,w,.1,d);if(y<4)for(let j=-3;j<=3;j++)b(colors[(j+3+y)%8],j*w*.112,.27+y*.46,0,w*.095,.26,d*.57)}break}
+      case "lamp":a.disc(c,0,.08,0,.49,.13);b(c,0,.55,0,.09,.96,.09);a.disc(t,0,1.08,0,.6,.42);a.orb(cream,0,.89,0,.16);break
+      case "rug":a.surface=finish.weave;for(let j=0;j<5;j++)a.disc(j%2? t:c,0,.018+j*.004,0,2.15-j*.35,.013);break
+      case "curtain":b(t,0,2.55,0,1.8,.07,.07);for(let j=0;j<6;j++)r(c,-.72+j*.29,1.57,0,.28,1.86,.14);break
+      case "painting":case "mirror":r(t,0,1.72,0,1.14,.96,.1);b(option.shape==="mirror"?"#9cc9da":c,0,1.72,.059,1.01,.81,.03);if(option.shape==="painting"){a.star(cream,0,1.9,.1,.32);for(let j=-1;j<=1;j++)b(t,j*.26,1.49,.1,.22,.2,.03)}else b(cream,-.25,1.86,.1,.05,.55,.02,0,0,-.6);break
+      case "plant":a.disc(c,0,.21,0,.47,.42);a.plant(0,.42,0);break
+      case "cushion":a.surface=finish.weave;r(c,0,.13,0,.76,.24,.76);a.star(t,0,.27,0,.23,-Math.PI/2);break
+      case "clock":r(c,0,1.8,0,.83,.83,.1);b(t,0,1.8,.06,.67,.67,.03);b(dark,0,1.93,.11,.035,.27,.025);b(dark,.12,1.8,.11,.25,.035,.025);break
+      case "planter":r(c,0,.23,0,w,.46,d);r(dark,0,.48,0,w*.84,.07,d*.83);for(const x of [-w*.32,0,w*.32])a.plant(x,.48,0);break
+      case "fence":for(let j=-2;j<=2;j++)r(c,j*w*.21,.48,0,.12,.96,d);for(let y of [.22,.65])b(t,0,y,0,w,.12,d);break
+    }
     return a.mesh(true)
   }
   switch (i.kind) {

@@ -79,6 +79,7 @@ const host = "127.0.0.1:" + server.address().port,
 const dual = process.argv.includes("verify")
 const multiplayer = process.argv.includes("multiplayer")
 const combat = multiplayer&&process.argv.includes("combat")
+const furniture = multiplayer&&process.argv.includes("furniture")
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",async(req,socket,head)=>{
  socket.on("error",()=>{})
@@ -294,19 +295,22 @@ try {
     observe(a)
     await a.waitForFunction(()=>document.querySelector("#player-tag")?.textContent!=="Player")
     a.on("dialog",d=>d.accept())
-    if(combat){
+    if(combat||furniture){
       const fixtureModule=await build({entryPoints:["game/src/sim.ts"],bundle:true,format:"esm",platform:"node",target:"node24",write:false})
       const {fresh}=await import("data:text/javascript;base64,"+Buffer.from(fixtureModule.outputFiles[0].contents).toString("base64"))
       const fixture=fresh("normal")
-      Object.assign(fixture,{day:3,time:(1800-75)*20})
-      Object.assign(fixture.p,{x:-8.5,z:3.5,f:0,gold:20})
-      fixture.p.bag.crossbow=1;fixture.p.bag.wood=15;fixture.p.bag.slow_mat=1
-      fixture.work.quick[6]="crossbow"
+      fixture.p.bag.wood=15
+      if(combat){
+        Object.assign(fixture,{day:3,time:(1800-75)*20})
+        Object.assign(fixture.p,{x:-8.5,z:3.5,f:0,gold:20})
+        fixture.p.bag.crossbow=1;fixture.p.bag.slow_mat=1
+        fixture.work.quick[6]="crossbow"
+      }
       await button(a,"menu").click()
       const chooser=a.waitForEvent("filechooser")
       await button(a,"import").click()
       await (await chooser).setFiles({name:"fixture-world.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))})
-      await a.locator(".time.pane").filter({hasText:"Day 3"}).waitFor()
+      await a.locator(".time.pane").filter({hasText:combat?"Day 3":"Day 1"}).waitFor()
     }else{
       await button(a,"look").click()
       await button(a,"cycle-top").click()
@@ -366,7 +370,63 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
-    if(combat){
+    if(furniture){
+      const state=p=>actions.get(p).state
+      const guest=clients[1]
+      const together=async(id,check,description)=>await until(()=>clients.every(p=>{const i=state(p).items.find(i=>i.id===id);return i&&check(i)}),description)
+      const choose=async id=>{
+        await button(a,"room").click();await button(a,"catalog").click();await button(a,"fcat-4").click();await button(a,"freepick-"+id).click()
+        await until(()=>state(a).carry.startsWith("free_"),"free furnishing created in authoritative room")
+        return state(a).carry
+      }
+      const place=async()=>{
+        for(const q of [[510,385],[450,400],[580,430],[390,460],[630,460],[500,320]]){
+          await a.locator("canvas").click({position:{x:q[0],y:q[1]}})
+          await button(a,"confirm").click()
+          await new Promise(r=>setTimeout(r,450))
+          if(!state(a).carry)return
+        }
+        throw Error("No valid visible position for shared furniture")
+      }
+      const id=await choose("rug_amber")
+      await place();await together(id,i=>i.on&&i.kind==="free_rug_amber","all four see free furnishing")
+      if(!await button(a,"move").isVisible())await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
+      if(await button(a,"fapproach-"+id).isVisible()){
+        await button(a,"fapproach-"+id).click();await until(()=>{const i=state(a).items.find(i=>i.id===id),p=state(a).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"approach furniture")
+        await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
+      }
+      await button(a,"fstore-"+id).click();await together(id,i=>i.gone===2147483647&&!i.on,"shared storage state")
+      await button(a,"move-"+id).click();await until(()=>state(a).carry===id,"same furniture restored")
+      await button(a,"rotate").click();await place();await together(id,i=>i.on&&i.rot===1,"shared rotated restoration")
+      if(!await button(a,"move").isVisible())await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
+      if(await button(a,"fapproach-"+id).isVisible()){
+        await button(a,"fapproach-"+id).click();await until(()=>{const i=state(a).items.find(i=>i.id===id),p=state(a).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"approach restored furniture")
+        await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
+      }
+      await button(a,"fbreak-"+id).click();await together(id,i=>!i.on&&i.hp===0,"shared broken state")
+      await button(a,"frepair-"+id).click();await together(id,i=>i.hp===100&&i.on,"repair synchronized")
+      await button(a,"close").click()
+      const inventory=structuredClone(state(a).p.bag)
+      await button(a,"menu").click();await button(a,"account").click()
+      const member=a.locator(".shared-member").filter({hasText:"Forest Friend 1"})
+      await member.getByRole("button",{name:"Allow construction"}).click();await member.getByRole("button",{name:"Restrict construction"}).waitFor()
+      await button(a,"close").click()
+      await until(()=>actions.get(guest).role==="builder","guest construction permission synchronized")
+      await button(guest,"room").click();await button(guest,"move").click();await button(guest,"manage-"+id).click()
+      if(await button(guest,"fapproach-"+id).isVisible()){
+        await button(guest,"fapproach-"+id).click();await until(()=>{const i=state(guest).items.find(i=>i.id===id),p=state(guest).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"guest approaches foreign furnishing")
+        await button(guest,"room").click();await button(guest,"move").click();await button(guest,"manage-"+id).click()
+      }
+      await button(guest,"fstore-"+id).click()
+      await new Promise(r=>setTimeout(r,700));assert.equal(state(guest).items.find(i=>i.id===id).on,true)
+      await button(guest,"close").click()
+      await a.reload();await signed(a);await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+      await together(id,i=>i.on&&i.hp===100&&i.rot===1,"restored furnishing persists across reconnect")
+      assert.deepEqual(state(a).p.bag,inventory)
+      await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-furniture-"+mode+"-"+i+".png"})))
+      console.log(mode,"actual shared furniture placement, store/restore, rotation, break/repair, foreign builder denial and reconnect passed")
+      assert.deepEqual(errors,[])
+    }else if(combat){
       const state=p=>actions.get(p).state
       const visit=async(p,key)=>{await button(p,"map").click();await button(p,"nearby").click();await button(p,key).click()}
       await button(a,"bag").click();await button(a,"item-slow_mat").click();await button(a,"mat").click()

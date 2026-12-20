@@ -26,3 +26,7 @@ Verify **Bag** capacity, item actions and ten shortcut links. Test all keys, tou
 ### Survivor’s Journal candidate
 
 Inspect Journal, Active, Upcoming and Completed groups, individual details, guidance, progress, reward, prerequisite and location information. Verify Track and Untrack, automatic recommendations, collapse and restore, narrow landscape scrolling, 48px touch targets and clear camera/attack controls. Check the contextual barricade preview and repair materials at each opening.
+
+### Furniture expansion candidate
+
+Room contains free catalog categories, illustrated colorways and Free labels, plus Move or Manage for existing items. Verify canvas previews, Place, Rotate, Cancel, approach, storage and restoration, Break and Repair, and explicit discard of free stored items. Check the contextual Barricade action while carrying heavy furniture near supported doors and windows. See [individual evidence](furniture-expansion.md).

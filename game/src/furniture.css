@@ -1,0 +1,10 @@
+.furnishing-categories { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.furnishing-categories button { min-height:48px; flex:1 1 100px; }
+.furnishing-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.furnishing-card { min-height:112px; min-width:0; white-space:normal; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:7px; text-align:center; border:2px solid var(--furniture-trim); background:linear-gradient(135deg,var(--furniture-color),#182937); color:white; border-radius:12px; }
+.furnishing-card svg { width:44px; height:44px; stroke:var(--furniture-trim); stroke-width:2; }
+.furnishing-card span { display:block; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.15; text-wrap:balance; font-size:1rem; font-weight:900; }
+.furnishing-card small { color:#fff1c1; font-weight:900; }
+.furniture-detail { display:grid; gap:8px; }
+.furniture-detail > button { min-height:48px; }
+@media(max-width:479px){ .furnishing-grid {grid-template-columns:repeat(2,minmax(0,1fr));} .furnishing-categories button {flex-basis:85px;} }

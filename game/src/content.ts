@@ -1,4 +1,5 @@
 import { streaming } from "./district"
+import { furnishings } from "./furniture"
 import { z } from "zod"
 import balance from "../content/balance.json"
 import recipes from "../content/recipes.json"
@@ -225,6 +226,7 @@ export const label: Record<string, string> = {
   coffee: "Coffee table",
   cabinet: "Sideboard",
 }
+for(const option of furnishings)label[option.kind]=option.name
 export const colors = ["#ed805b", "#e6b348", "#477491", "#8a68b7", "#329787", "#f1d9bc", "#b34c69", "#34435c"]
 export const hairColors = [
   "#422533",

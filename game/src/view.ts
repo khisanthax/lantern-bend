@@ -1,4 +1,5 @@
 import {heavyKinds,exteriorKinds,maximum} from "./defense"
+import {ordinaryFurniture} from "./furniture"
 import { streaming } from "./district"
 import { rise, treads } from "./content"
 import { lighting } from "./paint"
@@ -577,7 +578,7 @@ export class View {
         dz = i.z - this.at.z
       const visible =
         (outside || ((i.f === f || (p.stair && i.kind !== "stairs")) && !this.house.visible)) &&
-        (i.on || (heavyKinds.has(i.kind)&&!i.hp)) &&
+        (i.on || ((heavyKinds.has(i.kind)||ordinaryFurniture(i.kind))&&!i.hp)) &&
         (i.gone < 0 || i.kind === "tree") &&
         !carriedByAnyone(s,i.id) &&
         Math.abs(dx * sz - dz * sx) < v * asp + 3 &&
@@ -599,7 +600,7 @@ export class View {
             ? i.hp === 60
               ? 6
               : Math.ceil(i.hp / 12)
-            : heavyKinds.has(i.kind)
+            : (heavyKinds.has(i.kind)||ordinaryFurniture(i.kind))
               ? Number(i.hp > 0)
               : exteriorKinds.has(i.kind)?Math.ceil(i.hp/maximum(i.kind)*2):i.hp
       const key = i.kind + ":" + damage + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)
