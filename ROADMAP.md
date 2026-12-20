@@ -20,7 +20,7 @@ The owner controls sequencing and scope. The targets below describe acceptance c
 
 ## First playable review
 
-The owner-authorized [one-time world reset](docs/playtesting/world-reset.md) is in verification following a browser save startup incident. It applies to existing hosted personal, practice and shared gameplay progress. Account and world membership access remain in place. Ordinary releases continue to require save compatibility.
+The owner-authorized [one-time world reset](docs/playtesting/world-reset.md) is verified live following a browser save startup incident. Earlier shared worlds restarted, and old device-local records reset on the next updated visit. Account and world membership access remain in place. Ordinary releases continue to require preservation of all post-reset saves. The next approved work is multiplayer simplification and iPad installation.
 
 Follow the [guide](game/README.md) and the [local](docs/playtesting/milestone-a.md) and [hosted](docs/playtesting/hosted-preview.md) verification records. Still needed are a child's first run without prompts from an adult and frame times on a physical iPad.
 
