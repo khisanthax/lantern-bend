@@ -1210,3 +1210,7 @@ PR #32 cf04c66. Existing disposable hosted identity, appearance, storage generat
 ## 2026-12-20 12:21:47 -05:00 · P0 four-player endurance passed
 
 PR #32 2983498. Chrome, two fixture Google and two invited players, same IP, 30 minutes plus two seconds to drain. Each retained three peers on one connection. 135,658 movements, peak 20/s, 10,792 commands acknowledged exactly once. Per-player p95 284/245/249/191 ms. Zero closes, unexpected mode returns, identity errors or reconnects. Separate final negative handshake, transport failure and directory response tests passed. Personal save/auth regressions passed. Independent final approval requested. Existing active e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec. Integration, activation and live smoke pending.
+
+## 2026-12-20 12:23:44 -05:00 · P0 clean build correction
+
+PR #32 merged dede39a after exact independent approval. Fresh checkout caught TS7016 for the late room lifecycle test import. Added only the missing type declaration and log in c82a945. Strict TypeScript, production build and five focused storage/recovery tests passed. Prior runtime results apply. New review requested. No deployment or change to authentication, saves or runtime speed. Current development e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61, rollback 574a6048-567b-4750-aea8-b7959166dbec. Repeat fresh checkout, compare fingerprints and complete release gates.
