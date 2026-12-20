@@ -212,7 +212,7 @@ async function serve(request, env) {
   if (["/google", "/google/replace", "/google/remove"].includes(path) && env.LB_GOOGLE_CLIENT)
     return signInPage(true)
   if (path === "/players.js" || path === "/google.js")
-    return reply(200, "(" + browser.toString() + ")()", "text/javascript; charset=utf-8")
+    return reply(200, "(" + browser.toString() + ")("+roomsEnabled(env)+")", "text/javascript; charset=utf-8")
   const hasCookie = request.headers.get("Cookie")?.includes("__Host-lb-session=")
   let player, previewImport
   if (hasCookie) {

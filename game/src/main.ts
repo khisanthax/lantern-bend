@@ -344,7 +344,7 @@ function events() {
   }
 }
 async function save() {
-  if(sharedClient){saving="Shared world saves automatically";return true}
+  if(sharedClient){saving="Auto-save";return true}
   if (recovery) return
   try {
     saving = "Saving"
@@ -408,7 +408,7 @@ async function enterShared(id:string){
   close(false)
   pad.reset();keys.clear();ghost=null;view.focus=null;view.zoom=gameplaySpan;view.init=true;acc=0;running=false
   sharedStatus.hidden=false
-  saving="Shared world · Auto-save"
+  saving="Auto-save"
   let panelReceipt=0,previousCarry=""
   const client=new RoomClient(id,player,message=>{
     if(sharedClient!==client)return
@@ -1545,7 +1545,7 @@ function update() {
   if(!journalTracker.hidden&&(trackerWorld!==s||trackerKey!==trackerSignature)){
     trackerWorld=s;trackerKey=trackerSignature
     const list=s.p.xp.quest_collapsed?[]:recommended(s)
-    const markup=(sharedClient&&!s.p.xp.quest_collapsed?`<small>Shared world · ${view.remotePlayers.length+1} playing</small>`:"")+`<div class="quest-head">${btn("journal","Journal","Star")}${btn("jcollapse",s.p.xp.quest_collapsed?"Expand":"Collapse",s.p.xp.quest_collapsed?"Plus":"Minus")}</div>`+list.map(q=>{const n=progress(s,q);return `<div class="quest-track-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<div>${btn("jdetail-"+q.id,q.title,undefined,"",q.short)}<small>${n.done}/${n.total}</small><progress max="${n.total}" value="${n.done}"></progress></div></div>`}).join("")
+    const markup=(sharedClient&&!s.p.xp.quest_collapsed?`<small>${view.remotePlayers.length+1} players online</small>`:"")+`<div class="quest-head">${btn("journal","Journal","Star")}${btn("jcollapse",s.p.xp.quest_collapsed?"Expand":"Collapse",s.p.xp.quest_collapsed?"Plus":"Minus")}</div>`+list.map(q=>{const n=progress(s,q);return `<div class="quest-track-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<div>${btn("jdetail-"+q.id,q.title,undefined,"",q.short)}<small>${n.done}/${n.total}</small><progress max="${n.total}" value="${n.done}"></progress></div></div>`}).join("")
     if(markup!==journalMarkup){journalTracker.innerHTML=markup;journalMarkup=markup}
   }
   const bag = s.p.bag,
@@ -1757,7 +1757,7 @@ function update() {
         ? btn("dusk", "Ready for dusk", "Moon")
         : "") +
     "<small>" +
-    (sharedClient?"Shared World · "+(view.remotePlayers.length+1)+"/4":slot === "practice" ? "Practice" : "Night 3") +
+    (sharedClient?"Shared World":slot === "practice" ? "Practice" : "Night 3") +
     "</small></div>" +
     '<div class="bottom"><div class="hint">' +
     (p.dead

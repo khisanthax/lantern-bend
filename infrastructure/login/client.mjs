@@ -1,4 +1,4 @@
-export function browser() {
+export function browser(shared=false) {
   const body = document.getElementById("body"),
     error = document.getElementById("error")
   let busy = false
@@ -260,7 +260,7 @@ export function browser() {
       )
       for (const p of info.children) {
         const row = section(p.alias + (p.paused ? " · Paused" : ""), roster)
-        if(!p.paused){
+        if(shared&&!p.paused){
           const host=checkbox("Allow hosting shared worlds and invitations",row),join=checkbox("Allow joining other shared worlds",row)
           host.checked=!!p.worldHost;join.checked=!!p.worldJoin
           action("Save world permissions",async()=>{

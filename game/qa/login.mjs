@@ -291,7 +291,7 @@ try {
       const fixture=fresh("normal")
       Object.assign(fixture,{day:3,time:(1800-75)*20})
       Object.assign(fixture.p,{x:-8.5,z:3.5,f:0,gold:20})
-      fixture.p.bag.crossbow=1;fixture.p.bag.wood=15
+      fixture.p.bag.crossbow=1;fixture.p.bag.wood=15;fixture.p.bag.slow_mat=1
       fixture.work.quick[6]="crossbow"
       await button(a,"menu").click()
       const chooser=a.waitForEvent("filechooser")
@@ -359,6 +359,9 @@ try {
     if(combat){
       const state=p=>actions.get(p).state
       const visit=async(p,key)=>{await button(p,"map").click();await button(p,"nearby").click();await button(p,key).click()}
+      await button(a,"bag").click();await button(a,"item-slow_mat").click();await button(a,"mat").click()
+      await until(()=>state(a).items.some(i=>i.kind==="slow_mat"&&i.on),"owner deploys a real trap")
+      await until(()=>state(clients[1]).items.some(i=>i.kind==="slow_mat"&&i.on),"trap is shared")
       await button(a,"quick-6").click()
       await Promise.all(clients.slice(1).map(p=>button(p,"stairs").click()))
       await until(()=>clients.every(p=>state(p).p.f===0&&!state(p).p.stair),"all four descend",45000)
@@ -385,6 +388,16 @@ try {
       assert(damaged,"shared window visibly damaged")
       assert(kills>=1,"cooperative action defeated at least one actual zombie")
       assert.equal(state(a).paid.filter(key=>key.endsWith("-3")).length,1)
+      const mat=state(a).items.find(i=>i.kind==="slow_mat"&&i.on)
+      assert(mat&&mat.charges<10,"shared trap was triggered")
+      await until(()=>!state(a).p.dead,"owner safely respawned")
+      if(state(a).p.f){await button(a,"stairs").click();await until(()=>state(a).p.f===0&&!state(a).p.stair,"owner downstairs for repair",45000)}
+      await visit(a,"window")
+      await button(a,"repair").waitFor({timeout:30000})
+      const damagedHp=state(a).items.find(i=>i.id==="window").hp
+      await button(a,"repair").click()
+      await until(()=>state(a).items.find(i=>i.id==="window").hp>damagedHp,"actual structural repair")
+      await until(()=>state(clients[1]).items.find(i=>i.id==="window").hp>damagedHp,"repair state shared")
       await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-defense-"+mode+"-"+i+".png"})))
       console.log(mode,"shared Night 3 complete",JSON.stringify({initialWaveTotal:total,kills,house:state(a).house,durationMs:Date.now()-start,paid:state(a).paid.length}))
       for(const p of clients){
@@ -448,8 +461,17 @@ try {
     await button(clients[3],"close").click()
     await button(clients[2],"stairs").click()
     await until(()=>actions.get(clients[2]).state.p.f===1&&!actions.get(clients[2]).state.p.stair,"continuous shared stair ascent")
+    await visit(a,"shelf")
+    await until(()=>actions.get(a).state.carry==="shelf","owner carries actual bookcase")
+    await button(a,"stairs").click()
+    await until(()=>actions.get(a).state.p.f===0&&!actions.get(a).state.p.stair,"owner carries bookcase down stairs")
+    await button(a,"barricade").click()
+    await until(()=>!actions.get(a).state.p.path.length&&actions.get(a).state.p.x<-7,"approach kitchen barricade")
+    await button(a,"confirm").click()
+    await until(()=>actions.get(a).state.carry===""&&actions.get(a).state.items.find(i=>i.id==="shelf").f===0,"actual shared furniture placement")
+    await until(()=>actions.get(clients[1]).state.items.find(i=>i.id==="shelf").f===0,"bookcase placement synchronized")
     await button(a,"menu").click();await button(a,"return").click()
-    await a.getByText("Shared World · 4/4",{exact:true}).waitFor({state:"hidden"})
+    await a.locator(".slot").getByText("Shared World",{exact:true}).waitFor({state:"hidden"})
     await button(a,"look").click()
     assert.match(await button(a,"cycle-top").getAttribute("aria-label"),/star/i)
     await button(a,"close").click()
