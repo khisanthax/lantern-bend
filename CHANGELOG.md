@@ -4,7 +4,7 @@
 
 ### Moonlight House and additive housing
 
-New worlds start with the furnished two-floor Moonlight home and fenced property. Existing worlds offer an explicit safe conversion under Room → House. Garden studio, residential wing, lookout and walkout basement can be built independently, with previews and protected saves. Shared rooms apply construction authoritatively and preserve each member's belongings. Furniture and contextual barricades support the new floors and lower entrance. The application-compatible rollback bridge and exact deployment verification are required before activation.
+New worlds start with the furnished two-floor Moonlight home and fenced property. Existing worlds offer an explicit safe conversion under Room → House. Garden studio, residential wing, lookout and walkout basement can be built independently, with previews and protected saves. Shared rooms apply construction authoritatively and preserve each member's belongings. Furniture and contextual barricades support the new floors and lower entrance. The exact reviewed application and compatibility bridge are deployed and protected smoke-tested. A follow-up corrects armchair labels and floor-specific stair guidance. See the outstanding matrix for remaining physical-device and shared-hosted acceptance.
 
 ### Milestone A shared worlds and invitations
 
