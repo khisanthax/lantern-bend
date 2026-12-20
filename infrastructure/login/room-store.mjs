@@ -15,7 +15,7 @@ export class RoomStore{
    "CREATE TABLE IF NOT EXISTS room_meta(id TEXT PRIMARY KEY,owner TEXT NOT NULL,seed TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS room_head(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,body TEXT NOT NULL,checksum TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS room_revisions(slot INTEGER PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL,checksum TEXT NOT NULL)",
-   "CREATE TABLE IF NOT EXISTS command_receipts(person TEXT NOT NULL,seq INTEGER NOT NULL,revision INTEGER NOT NULL,accepted INTEGER NOT NULL,PRIMARY KEY(person,seq))"
+   "CREATE TABLE IF NOT EXISTS room_receipts(person TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL)"
   ])this.sql.exec(ddl)
  }
  one(q,...params){return this.sql.exec(q,...params).toArray()[0]}
@@ -43,7 +43,7 @@ export class RoomStore{
    this.sql.exec("INSERT INTO room_meta VALUES(?,?,?)",archive.id,archive.owner,seed)
    this.sql.exec("INSERT INTO room_head VALUES(1,?,?,?)",archive.revision,body,checksum)
    this.sql.exec("INSERT INTO room_revisions VALUES(?,?,?,?)",archive.revision%6,archive.revision,body,checksum)
-   for(const [id,p] of Object.entries(archive.people))for(const r of p.receipts)this.sql.exec("INSERT INTO command_receipts VALUES(?,?,?,?)",id,r.seq,archive.revision,Number(r.accepted))
+   for(const [id,p] of Object.entries(archive.people))if(p.receipts.length)this.sql.exec("INSERT INTO room_receipts VALUES(?,?,?)",id,archive.revision,JSON.stringify(p.receipts))
   })
  }
  async commit(archive,expected,receipt,initial){
@@ -60,11 +60,20 @@ export class RoomStore{
     if(this.meta())throw Error("Room initialization already exists")
     this.sql.exec("INSERT INTO room_meta VALUES(?,?,?)",archive.id,archive.owner,initial)
    }
-   this.sql.exec("INSERT OR REPLACE INTO room_head VALUES(1,?,?,?)",next,body,checksum)
-   this.sql.exec("INSERT OR REPLACE INTO room_revisions VALUES(?,?,?,?)",next%6,next,body,checksum)
+   this.sql.exec("INSERT INTO room_head VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,body=excluded.body,checksum=excluded.checksum",next,body,checksum)
    if(receipt){
-    this.sql.exec("INSERT INTO command_receipts VALUES(?,?,?,?)",receipt.person,receipt.seq,next,Number(receipt.accepted))
-    this.sql.exec("DELETE FROM command_receipts WHERE person=? AND seq<=?",receipt.person,receipt.seq-128)
+    const latest=archive.people[receipt.person]?.receipts.at(-1)
+    if(latest?.seq!==receipt.seq||latest.accepted!==receipt.accepted)throw Error("Missing command receipt")
+    // The bounded per-actor journal and head commit atomically. A duplicate
+    // command is answered from the same retained receipt without another write.
+    this.sql.exec("INSERT INTO room_receipts VALUES(?,?,?) ON CONFLICT(person) DO UPDATE SET revision=excluded.revision,body=excluded.body",receipt.person,next,JSON.stringify(archive.people[receipt.person].receipts))
+   }else{
+    // Keep six confirmed checkpoints even when many action revisions occur
+    // between checkpoints, without repeatedly copying a full archive per action.
+    const rows=this.sql.exec("SELECT slot FROM room_revisions ORDER BY revision").toArray()
+    const used=new Set(rows.map(row=>row.slot))
+    const slot=rows.length>=6?rows[0].slot:[0,1,2,3,4,5].find(n=>!used.has(n))
+    this.sql.exec("INSERT INTO room_revisions VALUES(?,?,?,?) ON CONFLICT(slot) DO UPDATE SET revision=excluded.revision,body=excluded.body,checksum=excluded.checksum",slot,next,body,checksum)
    }
   })
   return next

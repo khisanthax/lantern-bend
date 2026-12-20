@@ -15,14 +15,24 @@ export class SharedRoom {
  constructor(ctx,env){
   this.ctx=ctx;this.env=env;this.store=new RoomStore(ctx.storage)
   this.tail=Promise.resolve();this.sockets=new Map();this.views=new Map();this.rates=new Map()
-  this.timer=null;this.busy=false;this.last=0;this.lastSave=0;this.failed=false
+  this.timer=null;this.busy=false;this.last=0;this.lastCheckpoint=0;this.failed=false
  }
  queue(work){
   const result=this.tail.then(work)
   this.tail=result.catch(()=>{})
   return result
  }
+ async quiesce(){
+  this.stop()
+  if(this.game&&this.sockets.size){
+   for(const id of this.sockets.keys())this.game.disconnect(id,false)
+   await this.persist()
+  }
+  for(const ws of this.ctx.getWebSockets()){try{ws.close(1012,"Shared worlds paused")}catch{}}
+  this.sockets.clear();this.views.clear();this.game=undefined
+ }
  async ensure(){
+  if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return}
   if(this.game)return
   const value=await this.store.load()
   if(!value)return
@@ -43,7 +53,7 @@ export class SharedRoom {
   return this.queue(async()=>{
    try{
     const path=new URL(request.url).pathname
-    if(this.env.LB_SHARED_MODE!=="enabled")return reply(404)
+    if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return reply(404)}
     await this.ensure()
     if(path==="/init-status"&&request.method==="GET"){
      const m=this.store.meta()
@@ -113,7 +123,7 @@ export class SharedRoom {
   archive.revision=expected+1
   await this.store.commit(archive,expected,receipt)
   this.game.markSaved(archive.revision)
-  this.lastSave=Date.now()
+  if(!receipt)this.lastCheckpoint=Date.now()
  }
  async checkBatch(ids){
   if(!ids.length)return
@@ -152,12 +162,13 @@ export class SharedRoom {
   return true
  }
  start(){
-  if(this.timer)return
+  if(this.timer||this.env.LB_SHARED_MODE!=="enabled")return
   this.last=Date.now()
   this.timer=setInterval(()=>{
    if(this.busy||this.failed)return
    this.busy=true
    this.queue(async()=>{
+    if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return}
     if(!this.sockets.size){this.stop();return}
     const now=Date.now()
     await this.checkBatch([...this.sockets.keys()].filter(id=>now-this.sockets.get(id).lastCheck>5000))
@@ -167,7 +178,7 @@ export class SharedRoom {
     let dirty=false
     for(let i=0;i<steps;i++)dirty=this.game.step(now)||dirty
     this.last+=steps*50
-    if(dirty||now-this.lastSave>=6000)await this.persist()
+    if(dirty||now-this.lastCheckpoint>=6000)await this.persist()
     if(steps&&this.game.game.s.tick%2===0)this.broadcast()
    }).catch(()=>this.fail()).finally(()=>{this.busy=false})
   },50)
@@ -182,7 +193,7 @@ export class SharedRoom {
  }
  webSocketMessage(ws,data){
   return this.queue(async()=>{
-   if(this.env.LB_SHARED_MODE!=="enabled"){ws.close(1012,"Shared worlds paused");return}
+   if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return}
    await this.ensure()
    const info=ws.deserializeAttachment(),id=info?.id,c=this.sockets.get(id)
    if(!c||c.ws!==ws||!this.game||this.failed)return ws.close(4003,"Reconnect")
@@ -215,6 +226,7 @@ export class SharedRoom {
  }
  webSocketClose(ws,code,reason){
   return this.queue(async()=>{
+   if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return}
    await this.ensure()
    const id=ws.deserializeAttachment()?.id,c=this.sockets.get(id)
    try{ws.close(code,reason)}catch{}

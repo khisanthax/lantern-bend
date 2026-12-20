@@ -35,17 +35,21 @@ test("durable room head, six rolling revisions, command receipts, restart and is
  reloaded.receive(friend,{type:"action",seq:1,action:{type:"hold",tool:"bat"}})
  const next=reloaded.snapshot();next.revision=9
  await retry.commit(next,8,{person:friend,seq:1,accepted:true})
+ const journal=local.db.prepare("SELECT revision,body FROM room_receipts WHERE person=?").get(friend)!
+ assert.equal(journal.revision,9);assert.deepEqual(JSON.parse(String(journal.body)),[{seq:1,accepted:true}])
  await assert.rejects(()=>retry.commit(next,8),/Concurrent/)
  const isolated=new RoomStore(sqlite())
- await isolated.restoreIsolated(await retry.backup(9),seed)
+ await isolated.restoreIsolated(await retry.load(),seed)
  assert.equal((await isolated.load())!.revision,9)
  const recovery=new SharedGame((await isolated.load())!)
  recovery.connect(friend,"Returning","helper")
  assert.deepEqual(recovery.receive(friend,{type:"action",seq:1,action:{type:"hold",tool:"bat"}}),{seq:1,accepted:true})
  await assert.rejects(async()=>retry.restoreIsolated(await retry.load(),seed),/empty/)
+ const checkpoint=structuredClone(next);checkpoint.revision=10
+ await retry.commit(checkpoint,9)
  local.db.prepare("UPDATE room_head SET checksum='corrupt'").run()
  await assert.rejects(()=>retry.load(),/checksum/)
- assert.equal((await retry.backup(9))!.revision,9)
+ assert.equal((await retry.backup(10))!.revision,10)
 })
 test("wire deletion and incremental updates preserve exact player projection",()=>{
  const g=new SharedGame(createArchive(world,owner));g.connect(owner,"Owner","owner");g.connect(friend,"Friend","helper")

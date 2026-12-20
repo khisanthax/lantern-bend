@@ -213,13 +213,14 @@ export async function worldAction(ctx){
     return out({ok:true,world:w.id})
    }
    const saved=await unseal(hash,claim,row.sealed)
-   const proof=await hash("browser",saved.browser)
+   const [proof,wordsDigest]=await Promise.all([hash("browser",saved.browser),hash("words",saved.words)])
    return atomic(()=>{
     const prior=one("SELECT * FROM lb_invites WHERE id=?",row.id),existing=current()
     requireTrue(prior.status==="joined"&&prior.claim===claim&&prior.sealed===row.sealed&&prior.redeemed===saved.id&&prior.expires>now(),410)
     requireTrue(!existing||existing.id===saved.id,409)
-    requireTrue(active(person(saved.id)),403)
-    const result=addSession(person(saved.id),"words",proof,[cookie("browser",saved.browser,365*86400)])
+    const enrolled=person(saved.id)
+    requireTrue(active(enrolled)&&enrolled.words===wordsDigest&&one("SELECT 1 FROM browsers WHERE person=? AND proof=? AND expires>?",saved.id,proof,now()),403)
+    const result=addSession(enrolled,"words",proof,[cookie("browser",saved.browser,365*86400)])
     return out({...result.body,world:membership(saved.id)?.world===w.id?w.id:null,words:saved.words,pass:saved.pass},result.set)
    })
   }

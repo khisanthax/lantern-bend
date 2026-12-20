@@ -437,7 +437,7 @@ async function enterShared(id:string){
   },(message,fatal)=>{
     sharedStatus.textContent=message
     sharedStatus.hidden=message==="Connected"
-    if(fatal){say(message);void switchWorld("normal")}
+    if(fatal)void switchWorld("normal").then(()=>say(message))
   })
   sharedClient=client
   client.connect()

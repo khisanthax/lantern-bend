@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { Game, action, fresh, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
-import { type Floor, type Box, type Item, pos, near, spawn, landing, dist, day } from "./content"
+import { type Floor, type Box, type Item, pos, near, spawn, landing, dist, day, bounds } from "./content"
 import { obstacles, valid, route } from "./nav"
 import { kit, newKit, workshop } from "./workshop"
 import { heavyKinds } from "./defense"
@@ -99,10 +99,12 @@ export class SharedGame {
   private audience:string|null=null
   readonly online=new Map<string,Connection>()
   private readonly sleepVotes=new Set<string>()
+  private readonly pendingReturns=new Set<string>()
   private readonly shots=new Map<string,NonNullable<RoomView["shot"]>>()
   private changed=false
   constructor(readonly archive:RoomArchive){
     this.current=archive.owner
+    for(const [id,personal] of Object.entries(archive.people))if(personal.carry)this.pendingReturns.add(id)
     this.sharedWork=worldWork(kit(archive.state))
     this.game=new Game(archive.state)
     this.select(this.current,true)
@@ -111,7 +113,7 @@ export class SharedGame {
       players:()=>this.players(),
       withPlayer:(id,visit)=>this.withPlayer(id,visit),
       playerKit:id=>id===this.current?kit(g.s):archive.people[id]?.work,
-      itemOwner:id=>archive.itemOwners[id]??archive.owner,
+      itemOwner:id=>Object.hasOwn(archive.itemOwners,id)?archive.itemOwners[id]:archive.owner,
       canPlace:(box,f,actor)=>this.canPlace(box,f,actor),
       sleep:()=>this.voteSleep(),
       authorize:a=>this.authorize(a),
@@ -173,6 +175,20 @@ export class SharedGame {
       return i?.on&&i.f===f&&near(i,box,Math.max(i.w,i.d)/2)
     })
   }
+  private canReturn(id:string):boolean{
+    const carried=this.archive.people[id]?.carry,i=carried&&get(this.game.s,carried)
+    if(!i||!i.on||!i.w)return true
+    const box=bounds(i)
+    return !this.players().some(p=>p.id!==id&&!p.dead&&p.f===i.f&&near(p,box))&&(i.f===1||!this.game.s.units.some(u=>u.hp>0&&near(u,box)))
+  }
+  private resolveReturns(){
+    for(const id of this.pendingReturns){
+      if(!this.canReturn(id))continue
+      this.withPlayer(id,()=>{if(this.game.s.carry)this.game.cancelWork()})
+      this.pendingReturns.delete(id)
+      this.changed=true
+    }
+  }
   private authorize(a:Action):string|undefined {
     const c=this.online.get(this.current)
     if(!c)return "Join the world again"
@@ -186,7 +202,7 @@ export class SharedGame {
       const i=get(s,a.id)
       if(!i)return "That object is unavailable"
       if(s.roomCarried?.includes(i.id))return "Another player is carrying this"
-      const owner=this.archive.itemOwners[i.id]
+      const owner=Object.hasOwn(this.archive.itemOwners,i.id)?this.archive.itemOwners[i.id]:undefined
       if(a.type==="carry"||a.type==="toggle"||a.type==="use"&&i.kind==="bookcase"){
         if(!builder)return "Ask the world owner for building permission"
         if(owner&&owner!==this.current&&c.role!=="owner")return "That belongs to another player"
@@ -194,8 +210,7 @@ export class SharedGame {
       if(a.type==="use"&&i.owner&&i.owner!==s.p.id&&["seat","armchair"].includes(i.kind))return "This seat is taken"
     }
     if(a.type==="cancel"&&s.carry){
-      const i=get(s,s.carry)
-      if(i?.on&&i.w&&!this.canPlace({x:i.x,z:i.z,w:i.w,d:i.d},i.f,this.current))return "Wait until the original spot is clear"
+      if(!this.canReturn(this.current))return "Wait until the original spot is clear"
     }
     // Device or storage interaction is performed by the same simulation's
     // same-floor proximity checks. Inventory is never sourced from another actor.
@@ -217,29 +232,40 @@ export class SharedGame {
     p.path=[];p.intent=""
     if(p.stair)p.stair.direction=0
     this.online.set(id,{name,role,input:noInput,inputAt:0,number:-1,events:[],sprinting:false,exhausted:false})
+    if(role==="helper"&&this.archive.people[id].carry)this.pendingReturns.add(id)
+    else this.pendingReturns.delete(id)
+    this.resolveReturns()
     this.syncPresence()
     this.changed=true
   }
   updateMember(id:string,name:string,role:RoomRole){
     const c=this.online.get(id)
-    if(c){c.name=name;c.role=role}
+    if(c){
+      c.name=name;c.role=role
+      if(role==="helper"&&this.archive.people[id].carry)this.pendingReturns.add(id)
+      else this.pendingReturns.delete(id)
+      this.resolveReturns()
+    }
   }
-  disconnect(id:string){
+  disconnect(id:string,checkVote=true){
     if(!this.online.has(id))return
     this.withPlayer(id,()=>{
       const s=this.game.s
       s.p.path=[];s.p.intent="";s.paused=false;s.undo=null
       this.game.stand()
       if(s.p.stair)s.p.stair.direction=0
-      if(s.carry&&!s.p.dead)this.game.command({type:"cancel"})
+
     })
     this.online.delete(id)
+    if(this.archive.people[id].carry)this.pendingReturns.add(id)
+    this.resolveReturns()
+    if(this.pendingReturns.has(id))this.game.note("Furniture is waiting to return · Move clear of its original spot")
     this.game.clearRoomRoute(id)
     this.shots.delete(id)
     this.sleepVotes.delete(id)
     this.syncPresence()
     this.changed=true
-    this.checkSleep()
+    if(checkVote)this.checkSleep()
   }
   receive(id:string,message:unknown,now:number=Date.now()){
     const c=this.online.get(id)
@@ -259,10 +285,11 @@ export class SharedGame {
     if(seq!==m.ack+1)return {accepted:false,seq:m.ack}
     this.sleepVotes.delete(id)
     const accepted=this.withPlayer(id,()=>{
-      const before=this.game.s.seq
+      const s=this.game.s,before=s.seq,carried=s.carry
       this.game.command(command)
-      const finished=this.game.s.seq!==before
-      if(finished&&command.type==="furnish"&&this.game.s.carry)this.archive.itemOwners[this.game.s.carry]=id
+      const finished=s.seq!==before
+      if(finished&&command.type==="furnish"&&!carried&&s.carry==="made_"+s.seq&&get(s,s.carry))this.archive.itemOwners[s.carry]=id
+      if(finished&&command.type==="mat"&&get(s,"mat"+s.seq)?.kind==="slow_mat")this.archive.itemOwners["mat"+s.seq]=id
       return finished
     })??false
     const current=this.archive.people[id]
@@ -313,6 +340,7 @@ export class SharedGame {
     }
     this.checkSleep()
     this.collect()
+    this.resolveReturns()
     this.changed ||= g.changed
     return this.changed
   }

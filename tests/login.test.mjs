@@ -609,3 +609,26 @@ test("pending world retry and consent-based ownership transfer revoke old invita
  await outsider.world("preview",{token:waiting.token},410)
  await owner.world("invite",{world:w.id},403)
 })
+
+for(const revoke of ["replace","signout-all","logout","pass","disconnect"]){
+ test("unacknowledged invitation receipt cannot bypass "+revoke,async()=>{
+  const {env,device,sql}=await fixture();env.LB_MODE="players"
+  const owner=device(),guest=device(),attacker=device()
+  await owner.google("receipt-owner");const id=(await owner.call("profile")).id
+  await owner.call("nickname",{player:id,name:"Oak Leader",previous:null})
+  const w=await owner.world("create",{name:"Private World",seed:"f".repeat(64),confirm:true})
+  await owner.world("ready",{world:w.id,seed:w.seed})
+  const invite=await owner.world("invite",{world:w.id})
+  const request={token:invite.token,claim:"Q".repeat(52),confirm:true,name:"Test Guest",remember:true}
+  const first=await guest.world("redeem",request),person=(await guest.call("profile")).id
+  if(revoke==="disconnect"){
+   const other=device();await other.call("words",{words:first.words,pass:first.pass,remember:true})
+   const profile=await other.call("profile"),old=profile.devices.find(row=>!row.current)
+   assert(old);await other.call("disconnect",{handle:old.handle})
+  }else if(revoke==="replace"||revoke==="pass")await guest.call(revoke,{id:person,confirm:true})
+  else await guest.call(revoke)
+  assert.equal(sql("SELECT sealed FROM lb_invites WHERE id=?",invite.id)[0].sealed,null)
+  await attacker.world("redeem",request,410)
+  assert.equal(sql("SELECT count(*) AS n FROM lb_guests")[0].n,1)
+ })
+}

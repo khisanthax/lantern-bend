@@ -113,7 +113,7 @@ export function bind(s: State, index: number, key: string) {
     !Number.isInteger(index) ||
     index < 0 ||
     index > 9 ||
-    (key && !s.p.bag[key])
+    (key && (!link.safeParse(key).success || Object.hasOwn(Object.prototype,key) || !Object.hasOwn(s.p.bag,key) || !Number.isInteger(s.p.bag[key]) || s.p.bag[key]<=0))
   )
     return "Choose an item in your bag";
   const a = kit(s).quick,

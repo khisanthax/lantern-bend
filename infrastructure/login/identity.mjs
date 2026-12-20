@@ -211,8 +211,12 @@ export async function act(db, env, input, source = keys) {
     sql("DELETE FROM " + table + " WHERE expires<=?", now())
   sql("DELETE FROM limits WHERE start<? AND blocked<=?", now() - 1800, now())
   if (task === "logout") {
-    sql("DELETE FROM sessions WHERE digest=?", sid)
-    return out({}, [cookie("session", "", 0)])
+    return atomic(()=>{
+      const actor=current()
+      if(actor)sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",actor.id)
+      sql("DELETE FROM sessions WHERE digest=?", sid)
+      return out({}, [cookie("session", "", 0)])
+    })
   }
   const freshToken = token(),
     session = await hash("session", freshToken)
@@ -338,6 +342,7 @@ export async function act(db, env, input, source = keys) {
   const actor = signed()
   throttle("account-" + actor.id, 24, 300)
   const revoke = (id) => {
+    sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",id)
     sql("DELETE FROM sessions WHERE person=?", id)
     sql("DELETE FROM browsers WHERE person=?", id)
     sql("DELETE FROM passes WHERE person=?", id)
@@ -350,6 +355,7 @@ export async function act(db, env, input, source = keys) {
     const row = one("SELECT * FROM sessions WHERE person=? AND handle=?", actor.id, clean(a.handle))
     requireTrue(row && row.handle !== actor.handle)
     if (row.proof) {
+      sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",actor.id)
       sql("DELETE FROM browsers WHERE person=? AND proof=?", actor.id, row.proof)
       sql("DELETE FROM sessions WHERE person=? AND proof=?", actor.id, row.proof)
     } else sql("DELETE FROM sessions WHERE person=? AND handle=?", actor.id, row.handle)
@@ -388,6 +394,7 @@ export async function act(db, env, input, source = keys) {
       revoke(id)
       sql("UPDATE people SET words=? WHERE id=?", digest, id)
     }
+    sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",id)
     sql("INSERT OR REPLACE INTO passes VALUES(?,?,?)", id, passHash, now() + day)
     return out({ words, pass })
   })

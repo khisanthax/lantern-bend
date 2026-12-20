@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { SharedGame, createArchive, readArchive } from "../src/room"
 import { fresh, get, type Action } from "../src/sim"
-import { B, T, day, pos, dist } from "../src/content"
+import { B, T, day, pos, dist, approach } from "../src/content"
 import { waveSize } from "../src/population"
 const ids=["A","B","C","D","E"].map(c=>c.repeat(26))
 const world="W".repeat(26)
@@ -162,4 +162,39 @@ test("shared death pauses only the defeated player, retains possessions and resu
  assert.equal(g.game.s.tick,baseTick+100)
  assert.deepEqual(p.bag,possessions);assert.equal(p.gold,18);assert.equal(p.xp.crafting,15)
  assert.equal(g.archive.people[ids[0]].craft,0);assert.equal(other.hp,otherHp)
+})
+
+test("invalid furnish cannot claim common furniture and disconnected carry returns after obstruction clears",()=>{
+ let g=room(2),s=g.game.s,shelf=get(s,"shelf")
+ const builder=g.archive.people[ids[1]],p=builder.p
+ builder.carry="shelf";p.bag.chair=1
+ send(g,1,{type:"furnish",id:"chair"})
+ assert.equal(g.archive.itemOwners.shelf,undefined)
+ stage(g,0,shelf.x,shelf.z,shelf.f)
+ g.disconnect(ids[1]);assert.equal(g.archive.people[ids[1]].carry,"shelf")
+ const snapshot=g.snapshot();g=new SharedGame(readArchive(snapshot));g.connect(ids[0],"Returning","owner")
+ assert.equal(g.archive.people[ids[1]].carry,"shelf")
+ stage(g,0,-4,-1.25,1);steps(g,1)
+ assert.equal(g.archive.people[ids[1]].carry,"")
+ assert.equal(get(g.game.s,"shelf").on,true)
+ assert.ok(!g.view(ids[0]).state.roomCarried?.includes("shelf"))
+})
+test("shared mat is attributed to its actual deployer",()=>{
+ const g=room(2),p=g.archive.people[ids[1]].p
+ stage(g,1,approach.x,approach.z);p.bag.slow_mat=1
+ send(g,1,{type:"mat"})
+ const mat=g.game.s.items.find(i=>i.kind==="slow_mat")!
+ assert(mat);assert.equal(g.archive.itemOwners[mat.id],ids[1]);assert.equal(p.bag.slow_mat,0)
+})
+test("prototype object keys cannot poison shared hotbars, quest grants or persistent archives",()=>{
+ const g=room(2),member=g.archive.people[ids[1]],before=structuredClone(member.p.xp)
+ for(const key of ["toString","constructor","__proto__"]){
+  send(g,1,{type:"bind",key,slot:0})
+  send(g,1,{type:"journal-view",page:"inspect",key})
+  assert.equal(g.archive.people[ids[1]].work.quick[0],"bat")
+  assert.deepEqual(g.archive.people[ids[1]].p.xp,before)
+  assert.doesNotThrow(()=>readArchive(g.snapshot()))
+ }
+ send(g,1,{type:"hold",tool:"axe"})
+ assert.equal(g.archive.people[ids[1]].p.held,"axe")
 })

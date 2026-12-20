@@ -173,7 +173,7 @@ export const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("hold"), tool: z.enum(["bat", "axe", "cup"]) }),
   z.object({ type: z.literal("make"), id: z.string(), station:z.string().optional() }),
  z.object({type:z.literal("upgrade"),station:z.string(),id:z.string()}),
- z.object({type:z.literal("bind"),key:z.string(),slot:count.max(9)}),
+ z.object({type:z.literal("bind"),key:z.string().regex(/^[a-z_]{0,32}$/),slot:count.max(9)}),
  z.object({type:z.literal("gear"),key:z.string()}),z.object({type:z.literal("pack"),key:z.string()}),
   z.object({ type: z.literal("transfer"), key: z.string(), take: z.boolean() }),
   z.object({ type: z.literal("furnish"), id:z.string() }),
@@ -613,7 +613,7 @@ export class Game {
     }
     switch (a.type) {
       case "journal-view":
-        if(a.page==="bag"||a.key&&p.bag[a.key])this.learn(a.page)
+        if(a.page==="bag"||a.key&&!Object.hasOwn(Object.prototype,a.key)&&Object.hasOwn(p.bag,a.key)&&p.bag[a.key]>0)this.learn(a.page)
         break
       case "journal-settings":
         if(a.tab!==undefined)p.xp.journal_tab=a.tab
@@ -722,21 +722,9 @@ export class Game {
       case "place":
         this.place(a.to, a.rot)
         break
-      case "cancel": {
-        const held = get(s, s.carry)
-        if (held?.id.startsWith("made_") && !held.on && held.gone<0) {
-          const key = held.kind === "seat" ? "chair" : held.kind
-          s.undo=null
-          p.bag[key]=(p.bag[key]||0)+1
-          s.items.splice(s.items.indexOf(held), 1)
-        }
-        if (held?.on && held.w && held.f === p.f && near(p, bounds(held))) Object.assign(p, landing[p.f])
-        s.carry = ""
-        p.path = []
-        p.intent = ""
-        if (s.craft && !s.paused) this.note(settle(s, true))
+      case "cancel":
+        this.cancelWork()
         break
-      }
       case "transfer":
         this.note(transfer(s, a.key, a.take), "storage")
         break
@@ -849,6 +837,17 @@ export class Game {
         this.swing()
         break
     }
+  }
+  cancelWork(){
+    const s=this.s,p=s.p,held=get(s,s.carry)
+    if(held?.id.startsWith("made_")&&!held.on&&held.gone<0){
+      const key=held.kind==="seat"?"chair":held.kind
+      s.undo=null;p.bag[key]=(p.bag[key]||0)+1;s.items.splice(s.items.indexOf(held),1)
+    }
+    if(held?.on&&held.w&&held.f===p.f&&near(p,bounds(held)))Object.assign(p,landing[p.f])
+    s.carry="";p.path=[];p.intent=""
+    if(s.craft&&!s.paused)this.note(settle(s,true))
+    this.changed=true
   }
   private placement(q: Point, rot: number) {
     const s = this.s,
