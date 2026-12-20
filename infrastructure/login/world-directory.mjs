@@ -1,5 +1,6 @@
 import { availableName } from "./player-name.mjs"
 import { threeWords } from "./words.mjs"
+import { sealStarting } from "./delegation.mjs"
 
 export const worldSchema = [
  "CREATE TABLE IF NOT EXISTS lb_worlds(id TEXT PRIMARY KEY,owner TEXT NOT NULL UNIQUE,name TEXT NOT NULL,seed TEXT NOT NULL,ready INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL)",
@@ -131,7 +132,8 @@ export async function worldAction(ctx){
     // Expired offers are visible but do not reserve scarce active seats.
     requireTrue(one("SELECT count(*) AS n FROM lb_invites WHERE world=? AND status='waiting' AND expires>?",w.id,now()).n<4,409)
     sql("INSERT INTO lb_invites(id,digest,world,inviter,issued,expires,status) VALUES(?,?,?,?,?,?,'waiting')",id,digest,w.id,self.id,now(),now()+86400)
-    return out({id,token:secret,expires:now()+86400})
+    if(self.subject)sql("INSERT INTO lb_invite_management VALUES(?,?)",id,self.id)
+    return out({id,token:secret,expires:now()+86400,managed:!!self.subject})
   })
  }
  if(task==="world-revoke"){
@@ -196,7 +198,7 @@ export async function worldAction(ctx){
    requireTrue(row.status==="waiting"&&row.expires>now(),410)
    requireTrue(size(w.id)<4||(p&&membership(p.id)?.world===w.id),409)
    if(task==="world-name-check")return out(availableName(sql,a.name))
-   return out({world:w.name,inviter:person(w.owner)?.alias||"World owner",seats:size(w.id),expires:row.expires,signed:!!p,player:p?.alias||null})
+   return out({world:w.name,inviter:person(row.inviter)?.alias||"World owner",seats:size(w.id),expires:row.expires,signed:!!p,player:p?.alias||null,managed:!!one("SELECT 1 FROM lb_invite_management WHERE invite=? AND manager=?",row.id,row.inviter)})
   }
   requireTrue(tokenPattern.test(a.claim),400)
   const claim=await hash("invite-claim",a.claim)
@@ -241,6 +243,8 @@ export async function worldAction(ctx){
    })
   }
   requireTrue(!p,409)
+  const managed=!!one("SELECT 1 FROM lb_invite_management WHERE invite=? AND manager=?",row.id,row.inviter)
+  if(managed)requireTrue(a.manage===true,400)
   const chosen=availableName(sql,a.name)
   requireTrue(chosen.available,409)
   throttle("world-enroll-"+sourceKey,8,3600)
@@ -248,16 +252,20 @@ export async function worldAction(ctx){
   const [wordDigest,passDigest,proof,sealed]=await Promise.all([
    hash("words",words),hash("pass",pass),hash("browser",browser),seal(hash,claim,{id,words,pass,browser})
   ])
+  const starting=managed?await sealStarting(hash,row.inviter,id,row.id,wordDigest,words):null
   return atomic(()=>{
    requireTrue(!current(),409)
    const fresh=one("SELECT * FROM lb_invites WHERE id=?",row.id)
    requireTrue(fresh?.status==="waiting"&&fresh.expires>now()&&safeInvite(fresh).id===w.id,410)
+   const delegation=one("SELECT manager FROM lb_invite_management WHERE invite=?",row.id)
+   requireTrue(managed===!!delegation&&(!delegation||(delegation.manager===row.inviter&&!!person(row.inviter)?.subject&&a.manage===true)),403)
    requireTrue(size(w.id)<4,409)
    const chosen=availableName(sql,a.name);requireTrue(chosen.available,409)
    requireTrue(!one("SELECT 1 FROM retired WHERE digest=?",wordDigest),409)
    sql("INSERT INTO retired VALUES(?)",wordDigest)
    sql("INSERT INTO people(id,alias,words) VALUES(?,?,?)",id,chosen.name,wordDigest)
    sql("INSERT INTO lb_guests VALUES(?,?,?)",id,w.owner,now())
+   if(managed)sql("INSERT INTO lb_invited_managers VALUES(?,?,?,?,?,?,?)",id,row.inviter,row.id,now(),now()+86400,wordDigest,starting)
    sql("INSERT INTO browsers VALUES(?,?,?)",id,proof,now()+365*86400)
    sql("INSERT INTO passes VALUES(?,?,?)",id,passDigest,now()+86400)
    sql("INSERT INTO lb_members VALUES(?,?,?,?)",id,w.id,"helper",now())

@@ -12,7 +12,7 @@ export function browser(shared=false) {
       "Create managed player":"Create","Create backup key":"Create","Replace backup key":"Replace",
       "Revoke backup key":"Revoke","Sign out everywhere":"Disconnect","Sign out":"Logout",
       "New browser? Enter a setup pass":"Setup","Google backup key":"Recovery","Managed players":"Players",
-      "Google backup access":"Backup","Signed-in devices":"Devices"
+      "Google backup access":"Backup","Signed-in devices":"Devices","Invite and manage invitations":"Invite","Copy Password":"Copy","Starting password":"Password","Connect Google":"Connect","Revoke invitation":"Revoke"
     }
     if(["button","a","summary"].includes(tag)){
       const device=label.startsWith("Sign out ") && label!=="Sign out everywhere"
@@ -101,7 +101,7 @@ export function browser(shared=false) {
         r.status === 429
           ? "Too many tries. Please wait a few minutes."
           : r.status === 409
-            ? "That name is in use. Choose another."
+            ? task === "google" && values.purpose === "connect" ? "That Google account already belongs to another Lantern Bend player. Stay signed in here and use a different Google account, or contact the owner for help. Your worlds are safe." : "That name is in use. Choose another."
             : r.status === 401
               ? "Please sign in again."
               : r.status === 403
@@ -122,13 +122,14 @@ export function browser(shared=false) {
     resetOtherTabs()
     location.replace(path==="/"&&sessionStorage.getItem("lb-pending-invite")?"/invite":path)
   }
-  function showOnce(result) {
+  function showOnce(result, done=load) {
     clear()
     el("h2", "Save these privately")
     el("p", "These details are shown only once. Keep them somewhere safe.")
     if (result.words) {
       el("strong", "Three private words")
       el("code", result.words)
+      action("Copy Password",async()=>{await navigator.clipboard.writeText(result.words);show("Password copied. Keep it private.")})
     }
     if (result.pass) {
       el("strong", "Setup pass")
@@ -142,25 +143,27 @@ export function browser(shared=false) {
       el("strong", "Google backup key")
       el("code", result.key.match(/.{4}/g).join("-"))
     }
-    action("I’ve saved it", load, body, true)
+    action("I’ve saved it", done, body, true)
   }
   async function google() {
     const purpose = location.pathname.slice(1) === "google" ? "login" : location.pathname.slice(8)
     clear()
-    el("h2", purpose === "login" ? "Continue with Google" : "Verify your Google account")
+    el("h2", purpose === "login" ? "Continue with Google" : purpose === "connect" ? "Connect Google" : "Verify your Google account")
     el(
       "p",
       purpose === "login"
         ? "Worlds stay on this device."
+        : purpose === "connect" ? "Keep this player and all worlds. Your manager will no longer be able to reset your password. Sign in with your own Google account from now on."
         : (purpose === "remove"
             ? "Revoke your backup key. "
             : "Create a backup key and replace any previous key. ") +
             "Use the same Google account within three minutes.",
     )
-    const remembered = purpose === "login" ? checkbox("Remember me for 30 days", body) : null
-    const container = el("div", "Loading Google sign-in…", body, { id: "provider" })
+    const remembered = purpose === "login" || purpose === "connect" ? checkbox("Remember me for 30 days", body) : null
+    const container = el("div", purpose === "connect" ? "" : "Loading Google sign-in…", body, { id: "provider" })
     link("Back to player access", "/players")
-    const { client, nonce } = await request("start", { purpose, confirm: purpose !== "login" })
+    async function begin(words){
+    const { client, nonce } = await request("start", { purpose, confirm: purpose !== "login", ...(words?{words}:{}) })
     const sdk = el("script", "", document.head)
     sdk.onload = () => {
       container.replaceChildren()
@@ -180,6 +183,7 @@ export function browser(shared=false) {
               remember: !!remembered?.checked,
             })
             if (purpose === "login") go("/")
+            else if (purpose === "connect") go("/players")
             else if (result.key) showOnce(result)
             else location.replace("/players")
           }).then(() => {
@@ -199,6 +203,12 @@ export function browser(shared=false) {
       container.textContent = "Google sign-in could not load. Reopen in Safari, Chrome or Edge."
     }
     sdk.src = "https://accounts.google.com/gsi/client"
+    }
+    if(purpose==="connect"){
+      const form=el("form","",container),words=field(form,"Your three private words","words","Word 1   Word 2   Word 3")
+      const agree=checkbox("I want to own this account independently and use Google to sign in.",form);agree.required=true
+      submit(form,"Connect Google",async()=>{if(!agree.checked)return;await begin(words.value);words.value="";container.replaceChildren(document.createTextNode("Loading Google sign-in…"))})
+    }else await begin()
   }
   function login(info) {
     if (info.google) link("Continue with Google", "/google", body, true)
@@ -251,7 +261,7 @@ export function browser(shared=false) {
       change("pass", id, "New setup pass", parent, "Replace any unused setup pass?", true)
     if (info.managed) newPass(info.id, body)
     if(info.invited)change("replace",info.id,"Replace words",body,"Replace your private words and revoke previous browser approvals?",true)
-    if (info.manager) {
+    if (info.canManagePlayers||info.manager) {
       const roster = section("Managed players")
       el(
         "p",
@@ -260,7 +270,7 @@ export function browser(shared=false) {
       )
       for (const p of info.children) {
         const row = section(p.alias + (p.paused ? " · Paused" : ""), roster)
-        if(shared&&!p.paused){
+        if(shared&&p.legacy&&!p.paused){
           const host=checkbox("Allow hosting shared worlds and invitations",row),join=checkbox("Allow joining other shared worlds",row)
           host.checked=!!p.worldHost;join.checked=!!p.worldJoin
           action("Save world permissions",async()=>{
@@ -272,6 +282,7 @@ export function browser(shared=false) {
           },row)
         }
         if (!p.paused) {
+          if(p.starting)action("Starting password",async()=>{const result=await request("starting-words",{id:p.id});showOnce(result,async()=>{await request("starting-ack",{id:p.id,confirm:true});await load()})},row)
           newPass(p.id, row)
           change(
             "replace",
@@ -299,6 +310,11 @@ export function browser(shared=false) {
             : "Pause access and sign this player out everywhere?",
         )
       }
+      if(shared){
+        link("Invite and manage invitations","/#account",roster)
+        for(const i of info.invitations||[]){const item=section(i.name+" · "+i.status,roster);el("p","Expires "+new Date(i.expires*1000).toLocaleString(),item);if(i.status==="waiting")action("Revoke invitation",async()=>{if(!confirm("Cancel this unused invitation?"))return;const r=await fetch("/world/revoke",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({world:i.world,id:i.id}),cache:"no-store",redirect:"error"});if(!r.ok)throw {publicMessage:"Invitation changed. Reload and try again."};await load()},item)}
+      }
+      if(info.manager){
       const add = el("form", "", el("section", "", roster))
       const label = el("label", "New player name", add)
       const names = el("select", "", label, { required: "" })
@@ -309,7 +325,9 @@ export function browser(shared=false) {
         const r = await request("create", { alias: names.value, confirm: ok.checked })
         showOnce(r)
       })
+      }
     }
+    if(info.canConnect)link("Connect Google","/google/connect",body)
     if (!info.managed) {
       const backup = section("Google backup access")
       el(

@@ -60,6 +60,8 @@ const actions = new Set([
   "forget",
   "pause",
   "resume",
+  "starting-words",
+  "starting-ack",
 ])
 async function access(request, env, task, data) {
   const input = {
@@ -210,7 +212,7 @@ async function serve(request, env) {
   if (transitional && path === "/enter") return family.fetch(request, env)
   if (!["GET", "HEAD"].includes(request.method)) return reply(405)
   if (path === "/players") return signInPage(false)
-  if (["/google", "/google/replace", "/google/remove"].includes(path) && env.LB_GOOGLE_CLIENT)
+  if (["/google", "/google/replace", "/google/remove", "/google/connect"].includes(path) && env.LB_GOOGLE_CLIENT)
     return signInPage(true)
   if (path === "/players.js" || path === "/google.js")
     return reply(200, "(" + browser.toString() + ")("+roomsEnabled(env)+")", "text/javascript; charset=utf-8")

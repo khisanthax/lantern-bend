@@ -81,6 +81,7 @@ const multiplayer = process.argv.includes("multiplayer")
 const combat = multiplayer&&process.argv.includes("combat")
 const furniture = multiplayer&&process.argv.includes("furniture")
 const housing=multiplayer&&process.argv.includes("housing")
+const accountExpansion=multiplayer&&process.argv.includes("account-expansion")
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",async(req,socket,head)=>{
  socket.on("error",()=>{})
@@ -225,7 +226,7 @@ try {
           channel: process.platform === "win32" && !process.argv.includes("software") ? mode==="edge"?"msedge":"chrome" : undefined,
           args: ["--enable-unsafe-swiftshader"],
         })
-  const a = await newPlayer()
+  const a = await newPlayer(accountExpansion?"scoped-google-host":"fixture")
   await a.getByText("Managed Player Login", { exact: true }).waitFor()
   mkdirSync("evidence", { recursive: true })
   await a.screenshot({ path: "evidence/player-login-" + mode + ".png" })
@@ -324,7 +325,7 @@ try {
     await button(a,"account").click()
     await click(a,"Invite Player")
     await click(a,"Copy my personal world")
-    const invites=[]
+    const invites=[], guestWords=[]
     for(let i=1;i<=3;i++){
       await a.getByAltText("Private invitation QR code").waitFor()
       const encoded=await a.getByAltText("Private invitation QR code").getAttribute("src")
@@ -351,7 +352,8 @@ try {
       await p.goto(decoded.data)
       await p.getByRole("textbox",{name:"Choose your username"}).fill("Forest Friend "+i)
       await p.getByText("Name available",{exact:true}).waitFor()
-      await p.locator('input[type=checkbox]').check()
+      await p.locator('input[type=checkbox]').first().check()
+      if(accountExpansion&&i===1)await p.getByLabel('Remember me for 30 days').check()
       await click(p,"Join World")
       if(i===1){
         await p.getByRole("button",{name:"Retry",exact:true}).waitFor()
@@ -360,6 +362,10 @@ try {
       }
       await p.getByText("You’re in!",{exact:true}).waitFor()
       assert.equal(await p.locator("code").first().textContent().then(x=>x.split(" ").length),3)
+      guestWords.push(await p.locator("code").first().textContent())
+      if(accountExpansion&&mode!=="webkit"){
+        await p.context().grantPermissions(["clipboard-read","clipboard-write"],{origin});await click(p,"Copy Password");assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),guestWords.at(-1))
+      }
       await click(p,"Play")
       await signed(p)
       try{await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})}catch(e){console.log("Fixture room did not connect",await p.locator(".slot").textContent(),await p.locator("#shared-status").textContent().catch(()=>"missing"),errors);await p.screenshot({path:"evidence/moon-shared-connect-failure-"+mode+".png"});throw e}
@@ -371,7 +377,21 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
-    if(housing){
+    if(accountExpansion){
+      const state=p=>actions.get(p).state
+      const playerId=p=>p.locator('meta[name="lb-player"]').getAttribute('content')
+      const first=clients[1],second=clients[2],third=clients[3],id=await playerId(first),secondId=await playerId(second),thirdId=await playerId(third),world=state(a).id
+      await account(a);await click(a,"Managed players");assert.equal(await a.locator('[aria-label="Create managed player"]').count(),0)
+      for(let i=1;i<=3;i++)await a.getByText('Forest Friend '+i,{exact:true}).waitFor()
+      await click(a,"Forest Friend 1");await a.getByText('Forest Friend 1',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();assert.equal(await a.locator('code').first().textContent(),guestWords[0]);await click(a,'I’ve saved it')
+      await click(a,'Managed players');await click(a,'Forest Friend 2');await a.getByText('Forest Friend 2',{exact:true}).locator('..').locator('[aria-label="Replace words"]').click();const replacement=await a.locator('code').allTextContents();assert.notEqual(replacement[0],guestWords[1]);await click(a,'I’ve saved it')
+      await second.reload();await second.getByText('Managed Player Login',{exact:true}).waitFor();await enter(second,replacement[0],replacement[1]);assert.equal(await playerId(second),secondId)
+      await account(first);await click(first,'Connect Google');await first.locator('input[name="words"]').fill(guestWords[0]);await first.locator('form input[type=checkbox]').check();await first.locator('form button').click();await click(first,'Fixture Google');await first.locator('[aria-label="Sign out"]').waitFor();assert.equal(await first.getByText('Forest Friend 1',{exact:true}).count(),1)
+      assert.equal(await first.locator('a[href="/google/connect"]').count(),0);await click(first,'Play Lantern Bend');await signed(first);assert.equal(await playerId(first),id)
+      await first.getByText('Connected',{exact:true}).waitFor({state:'attached'});await until(()=>state(first).id===world,'linked player retained shared world')
+      await a.reload();await click(a,'Managed players');assert.equal(await a.getByText('Forest Friend 1',{exact:true}).count(),0);assert.equal(await a.getByText('Forest Friend 2',{exact:true}).count(),1);assert.equal(await playerId(third),thirdId)
+      await a.screenshot({path:'evidence/account-expansion-roster-'+mode+'.png'});console.log(mode,'actual scoped three-friend manager, starting password, replacement, Google link and immutable shared membership passed');assert.deepEqual(errors,[])
+    }else if(housing){
       const state=p=>actions.get(p).state
       await button(a,"room").click(); await button(a,"house").click()
       for(const id of ["studio","wing","lookout","basement"]){
@@ -642,7 +662,7 @@ try {
     const png=PNG.sync.read(Buffer.from(newQr.split(",")[1],"base64")),decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height)
     assert(decoded)
     await outsider.goto(decoded.data)
-    await outsider.locator('input[type=checkbox]').check()
+    await outsider.locator('input[type=checkbox]').first().check()
     await click(outsider,"Join World")
     await signed(outsider);await outsider.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     assert.equal(await outsider.locator('meta[name="lb-player"]').getAttribute("content"),outsiderId)
@@ -719,7 +739,8 @@ try {
     await button(guest, "cycle-top").click()
     await button(guest, "wear").click()
     await account(guest)
-    assert.equal(await guest.locator('[aria-label="Managed players"]').count(), 0)
+    assert.equal(await guest.locator('[aria-label="Managed players"]').count(), 1)
+    assert.equal(await guest.locator('[aria-label="Create managed player"]').count(), 0)
     await click(guest, "Sign out")
     // A second signed subject on the same browser must see an empty personal profile.
     identities.set(guest.context(), "other-player")
@@ -742,7 +763,7 @@ try {
     assert.match(await button(guest, "cycle-top").getAttribute("aria-label"), /star/i)
     assert.deepEqual(unexpected, [])
     await guest.context().close()
-    console.log(mode, "independent player signed in twice, without management or legacy import")
+    console.log(mode, "independent player signed in twice, with scoped Players controls and no broad management or legacy import")
   }
   await button(a, "look").click()
   if (dual) {
