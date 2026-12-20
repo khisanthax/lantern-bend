@@ -16,7 +16,7 @@ Owner-authorized addendum to the verified multiplayer/install release. Current b
 | H05 | Tap and slide/release selection, center/outside cancellation, opacity/accessible alternative | TESTED (browser) |
 | H06 | Journal, gold/status, priority notices and unobstructed gameplay | TESTED (browser) |
 | V01 | Portrait/landscape screenshots and actual responsive input tests | TESTED (browser simulation) |
-| V02 | Full applicable regression, independent approval and compatible deployment | IN PROGRESS |
+| V02 | Full applicable regression, independent approval and compatible deployment | VERIFIED |
 | V03 | Actual physical iPad and standalone acceptance | BLOCKED (device unavailable) |
 
 Clock storage retains the original 1,200-second night coordinate range while each active night tick advances two coordinates. Existing saves and compatible rollback can read precisely the same relative progress with no schema/storage changes. Displayed dawn time uses real remaining ticks. Simulation tick, wave duration, warning times and daylight remain independent. Canonical replay normalized only the intended night coordinate; all original hashes still match.
@@ -39,3 +39,11 @@ Comparable sequential 390×844 idle-bedroom browser samples, same rendering geom
 Short warmed samples are simulated phone layouts, not physical iPad or phone measurements. Actual Chrome and simulated WebKit authenticated standalone tests then passed signed personal/practice save copies, occupied/foreign destination denial, radial equipment and rotation layouts, account isolation and shared identity. Actual four-player Chrome route verified QR enrollment, shared movement/crafting/storage/barricading, personal-world return, reconnect, compatible disable/re-upgrade, membership permissions and authorization. Idle network traffic about 3.76 kB/s/client; action acknowledgment p95 29–82 ms across active clients.
 
 Final mobile visual correction consolidated all camera controls into the Camera wheel (including the original Follow action), hid duplicate camera shortcuts in mobile Nearby, and fixed an older CSS rule that placed the carrying notice over the preview. Phone placement notice now stays in the compact top rail. Targeted actual Chrome and simulated WebKit retests passed all wheel paths and placement notice location. Unchanged simulation, authentication, dependency and save evidence remains valid; the final two source changes affect only mobile camera menu content and notice placement.
+
+## Verified development release
+
+PR #29 merged independently approved exact tree `aaff8a484409a9dd02ef27e6f739490032247e71`. The exact fresh 292-file build and direct enabled rollback operator were independently approved. Active development candidate `e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61` reverified with matching assets. Existing URL and QR destination unchanged.
+
+Actual hosted disposable signed-in mobile browser verified the same immutable identity, personal appearance, storage generation 3, original authorized worlds, new compact HUD and all ten equipment slots, joining an existing authoritative shared world and reconnecting. All 288 protected asset paths denied anonymously; four intentional installation metadata paths matched byte-for-byte. Public login/invite pages retained no-store and anonymous world API access denied. No account reset, production or paid resource changes.
+
+Rollback: use only the reviewed private direct-release operator with fresh target verification to restore enabled prior version `574a6048-567b-4750-aea8-b7959166dbec`. Personal and shared save round trips through old/new versions passed; night coordinate format stayed the same, and no credential, membership or data restoration is needed. Run returning-session, protected-asset and shared-room smoke after rollback, then correct/review/redeploy. Physical iPad tests remain outstanding.

@@ -6,7 +6,7 @@ The owner controls sequencing and scope. The targets below describe acceptance c
 
 The multiplayer simplification and iPad installation follow-up is integrated and privately deployed, tracked by [MI01–MI42](docs/playtesting/multiplayer-install.md). Live account, shared world and simulation-based standalone copy checks passed. Physical iPad and interactive external Google acceptance remain pending.
 
-The owner-authorized shorter-night, analog joystick and minimal mobile HUD addendum is tracked in [N01–V03](docs/playtesting/mobile-radials-night.md).
+The owner-authorized shorter-night, analog joystick and minimal mobile HUD addendum is integrated and privately deployed, tracked in [N01–V03](docs/playtesting/mobile-radials-night.md). Browser and live regression checks passed; physical iPad acceptance remains pending.
 
 | Stage | Status | Exit check |
 | --- | --- | --- |

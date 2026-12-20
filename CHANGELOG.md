@@ -1,5 +1,9 @@
 # Changelog
 
+### Shorter nights and compact mobile controls
+
+Ten real minutes of night with original saved relative time and existing daylight/wave timing. Five-percent joystick dead zone and continuous captured gestures. Responsive mobile action, equipment, camera and furniture radial menus, compact HUD, adjustable opacity and standard controls alternative. Independently approved PR #29 deployed and live-verified on the existing development site, version `e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61`. Physical iPad acceptance remains pending. See [verification](docs/playtesting/mobile-radials-night.md).
+
 ### Multiplayer simplification and iPad installation
 
 Added Single Player and Multiplayer startup, a unified multiplayer menu, multiple persistent memberships, previous worlds and three-word invitation join. Added standalone launch metadata, illustrated installation instructions and account-bound personal/practice device copy. Prior reset and all newer worlds are preserved. Independently approved and integrated in PR #27, deployed to existing development version `574a6048-567b-4750-aea8-b7959166dbec` and smoke-tested with returning disposable and newly invited accounts. See the [acceptance matrix](docs/playtesting/multiplayer-install.md). Physical iPad and external Google acceptance remain outstanding.
