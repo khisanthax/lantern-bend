@@ -3,6 +3,7 @@ import { aliases, threeWords } from "./words.mjs"
 import { worldSchema, worldAction, guest } from "./world-directory.mjs"
 import { availableName } from "./player-name.mjs"
 import { delegationSchema, delegatedTo, clearStarting, openStarting } from "./delegation.mjs"
+import { membershipSchema, migrateWorldMemberships } from "./world-membership.mjs"
 
 const keys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"), {
   timeoutDuration: 4500,
@@ -78,8 +79,11 @@ const schema = [
   "CREATE TABLE IF NOT EXISTS challenges(digest TEXT PRIMARY KEY,expires INTEGER)",
   "CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,start INTEGER,hits INTEGER,blocked INTEGER)",
 ]
-export function initialize(sql) {
-  for (const ddl of [...schema,...worldSchema,...delegationSchema]) sql(ddl)
+export function initialize(sql, atomic) {
+  atomic(()=>{
+    for (const ddl of [...schema,...worldSchema,...delegationSchema,...membershipSchema]) sql(ddl)
+    migrateWorldMemberships(sql)
+  })
 }
 
 // SQLite calls inside a critical section are synchronous. Never hold a transaction

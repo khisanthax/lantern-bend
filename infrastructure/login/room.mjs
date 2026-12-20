@@ -54,6 +54,7 @@ export class SharedRoom {
    try{
     const path=new URL(request.url).pathname
     if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return reply(404)}
+    if(path==="/online"&&request.method==="GET"&&!this.ctx.getWebSockets().length)return reply(200,{online:[]})
     await this.ensure()
     if(path==="/init-status"&&request.method==="GET"){
      const m=this.store.meta()

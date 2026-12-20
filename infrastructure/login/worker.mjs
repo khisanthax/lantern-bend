@@ -33,7 +33,7 @@ export class PlayerDirectory {
       sql: (statement, ...values) => ctx.storage.sql.exec(statement, ...values).toArray(),
       atomic: (fn) => ctx.storage.transactionSync(fn),
     }
-    initialize(this.db.sql)
+    initialize(this.db.sql,this.db.atomic)
   }
   async fetch(request) {
     try {
@@ -116,7 +116,9 @@ async function worldRoute(request,env,url){
     const auth=await checked.json()
     if(url.searchParams.get("wire")!=="2")return reply(426)
     if(auth.world!==socket[1]||!/^[A-Z2-9]{26}$/.test(auth.id)||!/^[a-f0-9]{64}$/.test(auth.verifier))return reply(503)
-    return roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":"2"}}))
+    const connection=await roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":"2"}}))
+    if(connection.status===101)await access(request,env,"world-played",{world:auth.world}).catch(()=>{})
+    return connection
   }
   const task=url.pathname.slice(7)
   if(!worldTasks.has(task))return reply(404)
@@ -127,6 +129,7 @@ async function worldRoute(request,env,url){
   try{data=await request.json()}catch{return reply(400)}
   if(!data||typeof data!=="object"||Array.isArray(data))return reply(400)
   if(task==="create"){
+    if(typeof data.request!=="string"||!/^[a-f0-9-]{36}$/.test(data.request))return reply(426)
     const check=await access(request,env,"world-list",{})
     if(!check.ok)return check
     const who=await check.json()
@@ -134,27 +137,39 @@ async function worldRoute(request,env,url){
     if(data.confirm!==true)return reply(400)
     try{createArchive("A".repeat(26),"B".repeat(26),data.copy)}catch{return reply(400)}
     const seed=await seedDigest(data.copy)
-    if(who.world?.role==="owner"&&!who.world.ready&&who.world.seed!==seed){
-      const pending=await roomFor(env,who.world.id).fetch("https://room.invalid/init-status")
+    if(who.pending&&who.pending.seed!==seed){
+      const pending=await roomFor(env,who.pending.id).fetch("https://room.invalid/init-status")
       if(!pending.ok)return reply(503)
       const status=await pending.json()
       if(status.ready){
-        if(status.id!==who.world.id||status.seed!==who.world.seed)return reply(503)
+        if(status.id!==who.pending.id||status.seed!==who.pending.seed)return reply(503)
         return access(request,env,"world-ready",{world:status.id,seed:status.seed})
       }
-      const cancelled=await access(request,env,"world-cancel-pending",{world:who.world.id,seed:who.world.seed})
+      const cancelled=await access(request,env,"world-cancel-pending",{world:who.pending.id,seed:who.pending.seed})
       if(!cancelled.ok)return cancelled
     }
-    const reservation=await access(request,env,"world-create",{name:data.name,seed,confirm:true})
+    const reservation=await access(request,env,"world-create",{name:data.name,seed,confirm:true,request:data.request})
     if(!reservation.ok)return reservation
     const info=await reservation.json(),profile=await access(request,env,"check",{}),p=await profile.json()
     if(!worldId.safeParse(info.id).success||info.seed!==seed||!/^[A-Z2-9]{26}$/.test(p.id))return reply(503)
+    if(info.ready)return access(request,env,"world-ready",{world:info.id,seed})
     const r=await roomFor(env,info.id).fetch("https://room.invalid/init",{method:"POST",body:JSON.stringify({id:info.id,owner:p.id,copy:data.copy,seed})})
     if(!r.ok)return reply(r.status)
     return access(request,env,"world-ready",{world:info.id,seed})
   }
   const result=await access(request,env,"world-"+task,data)
   if(!result.ok)return result
+  if(task==="list"){
+    const listing=await result.json()
+    const worlds=await Promise.all(listing.worlds.map(async world=>{
+      if(!world.allowed||!worldId.safeParse(world.id).success)return {...world,online:null}
+      try{
+        const response=await roomFor(env,world.id).fetch("https://room.invalid/online")
+        return {...world,online:response.ok?(await response.json()).online.length:null}
+      }catch{return {...world,online:null}}
+    }))
+    return reply(200,JSON.stringify({...listing,worlds}),"application/json")
+  }
   if(task==="members"){
     const value=await result.json()
     if(!worldId.safeParse(data.world).success)return reply(400)
@@ -163,10 +178,12 @@ async function worldRoute(request,env,url){
     return reply(200,JSON.stringify({...value,online:presence}),"application/json")
   }
   if(["role","remove","leave","grant","accept-owner"].includes(task)){
-    const value=await result.clone().json(),id=value.world||data.world
-    if(id&&worldId.safeParse(id).success&&value.changed){
-      for(const changed of Array.isArray(value.changed)?value.changed:[value.changed]){
-        await roomFor(env,id).fetch("https://room.invalid/member-change",{method:"POST",body:JSON.stringify({id:changed})}).catch(()=>{})
+    const value=await result.clone().json(),ids=value.worlds??[value.world||data.world]
+    for(const id of ids){
+      if(id&&worldId.safeParse(id).success&&value.changed){
+        for(const changed of Array.isArray(value.changed)?value.changed:[value.changed]){
+          await roomFor(env,id).fetch("https://room.invalid/member-change",{method:"POST",body:JSON.stringify({id:changed})}).catch(()=>{})
+        }
       }
     }
   }

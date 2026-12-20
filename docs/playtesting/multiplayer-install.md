@@ -14,12 +14,12 @@ Baseline before reset: development 25c1dc83-48fc-470b-bb23-896dcc2f47af, main 51
 | MI06 | Join shows one three-word invitation field and Join | Actual authenticated entry, immediate authorized connection | NOT STARTED |
 | MI07 | Previously joined and owned worlds show name, owner, online count and Join | Actual list with owned/joined/unavailable worlds | NOT STARTED |
 | MI08 | Last successfully played world remembered | Switch, reconnect, sign-in, reload and device return | NOT STARTED |
-| MI09 | Multiple simultaneous persistent memberships and ownership | Migration with intact old membership, multiple creations and joins | NOT STARTED |
-| MI10 | Joining a world never leaves another | Membership table and actual switch back | NOT STARTED |
+| MI09 | Multiple simultaneous persistent memberships and ownership | Migration with intact old membership, multiple creations and joins | TESTED IN ISOLATION |
+| MI10 | Joining a world never leaves another | Membership table and actual switch back | TESTED IN ISOLATION |
 | MI11 | Separate inventory, equipment, XP, skills, quests, gold and progress per shared world | Parallel fixtures, independent mutations and rejoin | NOT STARTED |
-| MI12 | Four-player limit and authorization per world | Concurrent final-seat claims and unauthorized access | NOT STARTED |
-| MI13 | World code belongs to same invitation as QR and link | Single atomic redemption, expiration and revocation across all methods | NOT STARTED |
-| MI14 | Invitation code is separate from managed credentials | Scope-separated digest, replay, guessing limits and wrong-code rejection | NOT STARTED |
+| MI12 | Four-player limit and authorization per world | Concurrent final-seat claims and unauthorized access | TESTED IN ISOLATION |
+| MI13 | World code belongs to same invitation as QR and link | Single atomic redemption, expiration and revocation across all methods | TESTED IN ISOLATION |
+| MI14 | Invitation code is separate from managed credentials | Scope-separated digest, replay, guessing limits and wrong-code rejection | TESTED IN ISOLATION |
 | MI15 | QR and direct-link enrollment remains usable | Decode local QR, real invited managed child and existing account | NOT STARTED |
 | MI16 | New child uses current username, private login receipt and automatic entry | Enrollment interruption, recovery and remembered session | NOT STARTED |
 | MI17 | Google delegation, recovery and independent linking remain | Existing and new account suites | NOT STARTED |
@@ -50,3 +50,5 @@ Baseline before reset: development 25c1dc83-48fc-470b-bb23-896dcc2f47af, main 51
 | MI42 | Progress entries and evidence pushed after each checkpoint | Remote verification and sanitized log | IN PROGRESS |
 
 Implementation and verification counts remain separate. Physical standalone installation and Safari-to-home-screen storage behavior require an actual iPad; browser simulation cannot establish either. No service worker should cache protected assets, authentication responses, invitation data or player worlds.
+
+Checkpoint after local directory migration and invitation work: 28 isolated Node checks passed, including original membership migration, two distinct owned worlds, independent membership roles, code/QR shared one-use redemption, revocation, invited child enrollment, last played selection and protected installation resources. Actual gameplay menu and browser switching are still pending. Private icon hashes were verified locally.
