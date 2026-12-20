@@ -6,6 +6,7 @@ import { invitePage,inviteBrowser } from "./invite-page.mjs"
 import { SharedRoom } from "./room.mjs"
 import { seedDigest } from "./room-store.mjs"
 import { createArchive,worldId } from "../../game/src/room.ts"
+import { worldResetEpoch, sharedWire } from "../../game/src/world-reset.ts"
 export { SharedRoom }
 
 const base = {
@@ -106,17 +107,49 @@ function signInPage(google, status = 200) {
 const worldTasks=new Set(["list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","leave","grant","offer-owner","cancel-owner","accept-owner"])
 function roomsEnabled(env){return env.LB_MODE==="players"&&env.LB_SHARED_MODE==="enabled"&&!!env.ROOMS}
 function roomFor(env,id){return env.ROOMS.get(env.ROOMS.idFromName(id))}
+const resetChecks=new WeakMap()
+async function ensureWorldReset(request,env){
+  if(!roomsEnabled(env))return true
+  if(resetChecks.get(env)===true)return true
+  const begun=await access(request,env,"world-reset-begin",{epoch:worldResetEpoch})
+  if(!begun.ok)return false
+  const status=await begun.json()
+  if(status.finished){resetChecks.set(env,true);return true}
+  const seed=await seedDigest()
+  let latest=status
+  for(const {world,owner} of status.rooms){
+    if(!worldId.safeParse(world).success||!/^[A-Z2-9]{26}$/.test(owner))return false
+    const reset=await roomFor(env,world).fetch("https://room.invalid/reset-world",{method:"POST",body:JSON.stringify({id:world,owner,epoch:worldResetEpoch})})
+    if(!reset.ok)return false
+    const marked=await access(request,env,"world-reset-done",{epoch:worldResetEpoch,world,owner,seed})
+    if(!marked.ok)return false
+    latest=await marked.json()
+  }
+  if(latest.finished)resetChecks.set(env,true)
+  return latest.finished===true
+}
+async function worldResetReady(request,env){
+  if(resetChecks.get(env)===true)return true
+  const response=await access(request,env,"world-reset-status",{epoch:worldResetEpoch})
+  if(!response.ok)throw Error("World reset status unavailable")
+  const status=await response.json()
+  if(typeof status.finished!=="boolean")throw Error("Invalid world reset status")
+  if(!status.finished)return false
+  resetChecks.set(env,true)
+  return true
+}
 async function worldRoute(request,env,url){
   if(!roomsEnabled(env))return reply(404)
+  if(!await worldResetReady(request,env))return reply(503)
   const socket=url.pathname.match(/^\/world\/socket\/([A-Z2-9]{26})$/)
   if(socket){
     if(request.method!=="GET"||request.headers.get("origin")!==url.origin||request.headers.get("upgrade")?.toLowerCase()!=="websocket")return reply(403)
     const checked=await access(request,env,"world-authorize",{world:socket[1]})
     if(!checked.ok)return checked
     const auth=await checked.json()
-    if(url.searchParams.get("wire")!=="2")return reply(426)
+    if(url.searchParams.get("wire")!==String(sharedWire))return reply(426)
     if(auth.world!==socket[1]||!/^[A-Z2-9]{26}$/.test(auth.id)||!/^[a-f0-9]{64}$/.test(auth.verifier))return reply(503)
-    const connection=await roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":"2"}}))
+    const connection=await roomFor(env,auth.world).fetch(new Request("https://room.invalid/connect",{headers:{Upgrade:"websocket","x-lb-world":auth.world,"x-lb-player":auth.id,"x-lb-verifier":auth.verifier,"x-lb-wire":String(sharedWire)}}))
     if(connection.status===101)await access(request,env,"world-played",{world:auth.world}).catch(()=>{})
     return connection
   }
@@ -130,6 +163,7 @@ async function worldRoute(request,env,url){
   if(!data||typeof data!=="object"||Array.isArray(data))return reply(400)
   if(task==="create"){
     if(typeof data.request!=="string"||!/^[a-f0-9-]{36}$/.test(data.request))return reply(426)
+    if(data.epoch!==worldResetEpoch)return reply(426)
     const check=await access(request,env,"world-list",{})
     if(!check.ok)return check
     const who=await check.json()
@@ -196,7 +230,7 @@ async function serve(request, env) {
     env.LB_ENVIRONMENT !== "development" ||
     !env.LB_PREVIEW_HOST ||
     url.origin !== "https://" + env.LB_PREVIEW_HOST ||
-    (url.search && !(url.search === "?wire=2" && /^\/world\/socket\/[A-Z2-9]{26}$/.test(path)))
+    (url.search && !(url.search === "?wire="+sharedWire && /^\/world\/socket\/[A-Z2-9]{26}$/.test(path)))
   )
     return reply(404)
   if (!["verify", "players"].includes(env.LB_MODE)) return reply(503)
@@ -268,10 +302,13 @@ async function serve(request, env) {
   if (asset.status !== 200) return reply(404)
   const type = asset.headers.get("Content-Type")
   if (file === "/index.html" && request.method === "GET") {
+    if(!await ensureWorldReset(request,env))return reply(503,"Refreshing shared worlds. Please reload shortly.")
+    const resetReady=!transitional&&await worldResetReady(request,env)
     const html = await asset.text()
     if (!html.includes("<head>")) return reply(503)
-    const importer = previewImport ? '<meta name="lb-preview-import" content="allowed">' : ""
-    const head = '<head><meta name="lb-player" content="' + player + '">' + importer+(roomsEnabled(env)?'<meta name="lb-shared" content="enabled">':"")
+    const importer = transitional && previewImport ? '<meta name="lb-preview-import" content="allowed">' : ""
+    const worldReset = resetReady ? '<meta name="lb-world-reset" content="'+worldResetEpoch+'">' : ""
+    const head = '<head><meta name="lb-player" content="' + player + '">' + importer+worldReset+(roomsEnabled(env)?'<meta name="lb-shared" content="enabled">':"")
     const headers=roomsEnabled(env)?{"Content-Security-Policy":base["Content-Security-Policy"]+"; connect-src 'self' wss://"+env.LB_PREVIEW_HOST}:{}
     return reply(200, html.replace("<head>", head), type,headers)
   }

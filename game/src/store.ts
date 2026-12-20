@@ -4,24 +4,83 @@ import { type SaveStore, type Slot, type State } from "./sim"
 import { player, prefix } from "./player"
 import { houseLayout } from "./house"
 import { housesEnabled } from "./house-release"
+import { worldResetEpoch, worldStorageVersion } from "./world-reset"
+const hostedReset = !!player && document.querySelector<HTMLMetaElement>('meta[name="lb-world-reset"]')?.content === worldResetEpoch
+const resetEnabled = hostedReset
+export let didResetWorlds = false
+export class StorageUnavailableError extends Error {}
+export class WorldConflictError extends Error {}
+const storageTimeout = 10000
+
+function watchTransaction(tx: IDBTransaction, reject: (reason: unknown) => void) {
+  const timer = window.setTimeout(() => {
+    try {
+      tx.abort()
+      reject(new StorageUnavailableError("World storage did not respond."))
+    } catch { /* transaction settled; its queued event reports the actual outcome */ }
+  }, storageTimeout)
+  tx.addEventListener("complete", () => clearTimeout(timer))
+  tx.addEventListener("abort", () => clearTimeout(timer))
+}
 const open = new Promise<IDBDatabase>((resolve, reject) => {
   const name=trial?"lantern-stream-prototype-v1":"lantern-bend-v1"
-  // Rollback bridge opens the extant version, so merely activating the bridge
-  // does not raise a legacy browser's version; it can later read a v2 world.
-  const req=housesEnabled?indexedDB.open(name,2):indexedDB.open(name)
-  req.onupgradeneeded = () => {if(!req.result.objectStoreNames.contains("worlds"))req.result.createObjectStore("worlds")}
-  req.onblocked=()=>reject(Error("Close other Lantern Bend tabs before updating housing saves"))
-  req.onsuccess = () => {req.result.onversionchange=()=>req.result.close();resolve(req.result)}
-  req.onerror = () => reject(req.error)
+  // The Worker emits the reset marker only after the shared reset finishes.
+  // A pre-reset bridge opens the extant version; a post-reset bridge upgrades
+  // still-unvisited devices and retains any already-upgraded progress.
+  const req=resetEnabled?indexedDB.open(name,worldStorageVersion):housesEnabled?indexedDB.open(name,2):indexedDB.open(name)
+  let abandoned = false
+  let upgradeStarted = false
+  req.onupgradeneeded = event => {
+    if (abandoned) { req.transaction?.abort(); return }
+    upgradeStarted = true
+    if (!req.result.objectStoreNames.contains("worlds")) req.result.createObjectStore("worlds")
+    if (resetEnabled && event.oldVersion < worldStorageVersion) {
+      const table = req.transaction!.objectStore("worlds")
+      const cursor = table.openCursor()
+      cursor.onsuccess = () => {
+        const row = cursor.result
+        if (!row) return
+        if (row.key !== "preview-claimed") row.delete()
+        row.continue()
+      }
+      didResetWorlds = true
+    }
+  }
+  const timer = window.setTimeout(() => {
+    // Once versionchange begins, do not report failure while a destructive
+    // upgrade can still commit. Abort if active; otherwise its queued
+    // success/error event determines the outcome.
+    if (upgradeStarted) {
+      try {
+        if (!req.transaction) return
+        req.transaction.abort()
+      } catch { return }
+    }
+    fail("World storage did not open.")
+  }, storageTimeout)
+  function fail(message: string) {
+    abandoned = true
+    clearTimeout(timer)
+    reject(new StorageUnavailableError(message))
+  }
+  req.onblocked=()=>fail("Close other Lantern Bend tabs before updating housing saves")
+  req.onsuccess = () => {
+    clearTimeout(timer)
+    if (abandoned) { req.result.close(); return }
+    req.result.onversionchange=()=>req.result.close()
+    resolve(req.result)
+  }
+  req.onerror = () => fail("World storage could not be opened.")
 })
 // Existing unassigned local worlds remain intact. Copy only on confirmation and only
 // into empty slots. A second player cannot silently inherit another player's import.
 export async function importPreview() {
   // Newly self-enrolled players should never be offered old, unassigned family saves.
-  if (!player || !document.querySelector('meta[name="lb-preview-import"][content="allowed"]')) return
+  if (hostedReset || !player || !document.querySelector('meta[name="lb-preview-import"][content="allowed"]')) return
   const db = await open
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction("worlds", "readwrite")
+    watchTransaction(tx, reject)
     const table = tx.objectStore("worlds")
     const marker = table.get("preview-claimed")
     marker.onsuccess = () => {
@@ -48,8 +107,12 @@ export async function importPreview() {
       }
     }
     tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error)
+    tx.onabort = () => reject(new StorageUnavailableError("World import was interrupted."))
   })
+}
+export async function prepareWorldStorage() {
+  await open
+  return didResetWorlds
 }
 
 const revisions=new Map<string,string>()
@@ -58,12 +121,14 @@ export const store: SaveStore = {
   async load(slot: Slot, previous = false) {
     const db = await open
     return new Promise((resolve, reject) => {
-      const table = db.transaction("worlds").objectStore("worlds")
+      const tx = db.transaction("worlds")
+      watchTransaction(tx, reject)
+      const table = tx.objectStore("worlds")
       const key = prefix + slot + (previous ? ":backup" : "")
       const req = table.get(key),
         extra = table.get(key + ":town"),side=table.get(key+":workshop")
       const alternate=table.get(prefix+slot+(previous?"":":backup")+":workshop")
-      alternate.onsuccess = () => {
+      tx.oncomplete = () => {
         try {
           if(!previous)revisions.set(prefix+slot,revision(req.result))
           resolve(req.result === undefined ? undefined : readWorld(req.result, slot, extra.result,side.result,alternate.result))
@@ -71,8 +136,7 @@ export const store: SaveStore = {
           reject(e)
         }
       }
-      extra.onerror = () => reject(extra.error)
-      req.onerror = () => reject(req.error)
+      tx.onabort = () => reject(new StorageUnavailableError("World read was interrupted."))
     })
   },
   async save(state: State,options?:{resetPractice?:boolean}) {
@@ -89,9 +153,11 @@ export const store: SaveStore = {
         extra = table.get(key + ":town"),
         side=table.get(key+":workshop"),archive = table.get(key + ":pre-town-v1"),
         previous = table.get(key + ":backup")
+      watchTransaction(tx, reject)
+      let conflict = false
       previous.onsuccess = () => {
         const expected=revisions.get(key)
-        if(revision(old.result)!==(expected??"empty")){tx.abort();return}
+        if(revision(old.result)!==(expected??"empty")){conflict=true;tx.abort();return}
         const rawLayout=old.result?.townV1?.layout??old.result?.layout
         const previousLayout=rawLayout===undefined?undefined:houseLayout.safeParse(rawLayout)
         const nextLayout=value.townV1.layout
@@ -116,7 +182,7 @@ export const store: SaveStore = {
         table.put(value, key)
       }
       tx.oncomplete = () => {revisions.set(key,revision(value));resolve()}
-      tx.onabort = () => reject(tx.error??Error("Another browser tab changed this world. Reload before saving."))
+      tx.onabort = () => reject(conflict ? new WorldConflictError("Another browser tab changed this world. Reload before saving.") : tx.error ?? Error("World save was interrupted."))
     })
   },
 }

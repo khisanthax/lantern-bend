@@ -70,7 +70,7 @@ import { Game, fresh, get, range, apply, validate, home, type Slot, type Action,
 import { day, cycle, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
 import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
-import { importPreview, store } from "./store"
+import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError } from "./store"
 import { placeName, initName, displayName, editName } from "./username"
 import { RoomClient } from "./room-client"
 import { sharedMenu } from "./shared-menu"
@@ -274,15 +274,45 @@ let timeout = 0,
   rot = 0,
   ghost: Point | null = null
 toast.hidden = true
+async function startGameplay() {
 let slot: Slot = localStorage[streamPrefix + prefix + "lbSlot"] === "practice" ? "practice" : "normal"
 let s: State = fresh(slot)
+let startupUnavailable = false
+aside.hidden = false
+aside.innerHTML = '<h1>Loading your world…</h1><p role="status">Reading saves on this device. If another Lantern Bend tab is open, export any unsaved progress there before closing it.</p>'
+if (player) {
+  const account = document.createElement("button")
+  account.textContent = "Account"
+  account.onclick = () => location.assign("/players")
+  aside.append(account)
+}
 try {
+  if (await prepareWorldStorage()) {
+    slot = "normal"
+    s = fresh(slot)
+    localStorage[streamPrefix + prefix + "lbSlot"] = slot
+    sessionStorage.removeItem(prefix + "lb-active-shared")
+  }
   if (player) await importPreview()
   s = (await store.load(slot)) || s
-} catch {
+} catch (error) {
   recovery = true
+  startupUnavailable = error instanceof StorageUnavailableError || error instanceof DOMException
 }
-let practiceExists = slot === "practice" || !!(await store.load("practice").catch(() => true))
+if (startupUnavailable) {
+  aside.innerHTML = '<h1>Save needs attention</h1><p>Your saved world could not be read. If another game tab is open, export unsaved progress there, close it, then reload. Your current save is untouched.</p><button>Reload</button>'
+  aside.querySelector("button")!.onclick = () => location.reload()
+  if (player) {
+    const account = document.createElement("button")
+    account.textContent = "Account"
+    account.onclick = () => location.assign("/players")
+    aside.append(account)
+  }
+  return
+}
+let practiceExists = slot === "practice" || recovery || !!(await store.load("practice").catch(() => true))
+aside.hidden = true
+aside.replaceChildren()
 const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
 const g = new Game(s)
 let port = localSession(g)
@@ -358,20 +388,34 @@ function events() {
     if (ev.panel) open(ev.panel)
   }
 }
-async function save(building=false) {
+let pendingSave: Promise<boolean> | undefined
+let saveConflict = false
+let retrySaveAfter = 0
+async function save(building=false): Promise<boolean> {
   if(houseBusy&&!building)return false
   if(sharedClient){saving="Auto-save";return true}
-  if (recovery) return
-  try {
-    saving = "Saving"
-    await store.save(s)
-    saving = "Saved"
-    lastSave = performance.now()
-    return true
-  } catch {
-    saving = "Save failed"
-    say("Can't save here · Export from Menu")
+  if (recovery || saveConflict) return false
+  if (pendingSave) {
+    if (!(await pendingSave)) return false
+    return save(building)
   }
+  saving = "Saving"
+  pendingSave = (async () => {
+    try {
+      await store.save(s)
+      saving = "Saved"
+      lastSave = performance.now()
+      return true
+    } catch (error) {
+      saveConflict = error instanceof WorldConflictError
+      saving = saveConflict ? "Another tab saved" : "Save failed"
+      retrySaveAfter = performance.now() + 5000
+      say(saveConflict ? "Another tab saved this world. Export from Menu before reloading." : "Can't save here · Export from Menu")
+      return false
+    }
+  })()
+  try { return await pendingSave }
+  finally { pendingSave = undefined }
 }
 async function switchWorld(to: Slot, reset = false) {
   if (
@@ -683,8 +727,8 @@ function renderPanel() {
   if (panel === "recovery")
     html =
       "<h1>Save needs attention</h1><p>Your current save is untouched. Restore an earlier revision or import a local backup.</p>" +
-      btn("backup", "Previous save") +
-      btn("import", "Import") +
+      btn("backup", "Previous save") + btn("import", "Import") +
+      btn("reload-world", "Reload") +
       (player ? btn("account", "Player account", "House") : "")
   if (panel === "look")
     html =
@@ -1259,8 +1303,11 @@ function doAction(key: string) {
       if(player)void save().then(ok=>{if(ok||recovery||confirm("Save failed. Leave the game anyway?")){sharedClient?.close();location.assign("/players")}})
       break
     case "save":
-      save().then(() => say(saving))
+      save().then(ok => say(ok ? saving : saveConflict ? "Another tab saved this world. Export from Menu before reloading." : "Can't save here · Export from Menu"))
       close()
+      break
+    case "reload-world":
+      location.reload()
       break
     case "export": {
       const a = document.createElement("a")
@@ -1441,7 +1488,13 @@ async function restore(data?: State) {
   if (!data) return say("No previous save available")
   if(s.layout&&!recovery&&(!data.layout||data.layout.revision<s.layout.revision||s.layout.modules.some(id=>!data.layout!.modules.includes(id))))return say("This backup would remove a built room. Your current world is safe.")
   if (confirm("Replace this slot with the selected revision?")) {
-    try{await store.save(data)}catch{say("Cannot restore over a newer world. Reload first.");return}
+    if(houseBusy||saveConflict)return say("Reload before restoring a world.")
+    houseBusy=true
+    try{
+      if(pendingSave&&!(await pendingSave))throw Error("Save unavailable")
+      await store.save(data)
+    }catch{say("Cannot restore over a newer world. Reload first.");return}
+    finally{houseBusy=false}
     track = -1
     s = g.s = data
     port = localSession(g)
@@ -2095,7 +2148,7 @@ function frame(t: number) {
     }
   }
   events()
-  if (!houseBusy&&!sharedClient&&(g.changed || (t - lastSave > 5000 && saving !== "Saving"))) {
+  if (!recovery&&!houseBusy&&!sharedClient&&!saveConflict&&!pendingSave&&t>=retrySaveAfter&&(g.changed||t-lastSave>5000)) {
     g.changed = false
     save()
   }
@@ -2183,3 +2236,5 @@ if (streaming) {
 }
 if (import.meta.env.DEV) Object.assign(window, { lb: { g, view, cmd, save, store } })
 requestAnimationFrame(frame)
+}
+void startGameplay()

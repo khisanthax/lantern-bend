@@ -1,4 +1,5 @@
 import { createElement,UserPlus } from "lucide"
+import { worldResetEpoch } from "./world-reset"
 import type { State } from "./sim"
 import { displayName } from "./username"
 import { player, prefix } from "./player"
@@ -73,7 +74,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
      if(!draft||draft.name!==nameValue||draft.copy!==copyValue)draft={request:crypto.randomUUID(),name:nameValue,copy:copyValue}
      sessionStorage.setItem(draftKey,JSON.stringify(draft))
      status.textContent="Creating…"
-     const world=await worldRequest<{id:string;name:string}>("create",{name:nameValue,confirm:true,request:draft.request,...(copyValue?{copy:await opts.copy()}:{})})
+     const world=await worldRequest<{id:string;name:string}>("create",{name:nameValue,confirm:true,epoch:worldResetEpoch,request:draft.request,...(copyValue?{copy:await opts.copy()}:{})})
      sessionStorage.removeItem(draftKey)
      accountChoice=world.id
      if(inviting)await showInvite({...world,role:"owner",ready:true,allowed:true})
