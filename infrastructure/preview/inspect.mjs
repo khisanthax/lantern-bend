@@ -56,7 +56,7 @@ async function run() {
     await scoped(path + "/subdomain", true)
   } else {
     const settings = await scoped(path + "/settings")
-    inspectBindings(settings, receipt.stage, host, target)
+    inspectBindings(settings, receipt.stage, host, target, receipt.sharedMode)
   }
   const route = await scoped(path + "/subdomain")
   assert(route.previews_enabled === false && typeof route.enabled === "boolean")

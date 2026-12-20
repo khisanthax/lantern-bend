@@ -16,6 +16,7 @@ export class RoomStore{
    "CREATE TABLE IF NOT EXISTS room_head(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,body TEXT NOT NULL,checksum TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS room_revisions(slot INTEGER PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL,checksum TEXT NOT NULL)",
    "CREATE TABLE IF NOT EXISTS room_receipts(person TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL)"
+   ,"CREATE TABLE IF NOT EXISTS room_reset(epoch TEXT PRIMARY KEY)"
   ])this.sql.exec(ddl)
  }
  one(q,...params){return this.sql.exec(q,...params).toArray()[0]}
@@ -31,6 +32,30 @@ export class RoomStore{
  }
  async load(){return this.checked(this.one("SELECT * FROM room_head WHERE id=1"))}
  async backup(revision){return this.checked(this.one("SELECT revision,body,checksum FROM room_revisions WHERE revision=?",revision))}
+ resetApplied(epoch){return !!this.one("SELECT 1 FROM room_reset WHERE epoch=?",epoch)}
+ // The owner-authorized replacement is atomic and monotonic. Repeat calls
+ // after an interrupted response must never erase newly earned progress.
+ async reset(archive,seed,epoch){
+  if(this.resetApplied(epoch))return false
+  archive.revision=(this.one("SELECT revision FROM room_head WHERE id=1")?.revision??0)+1
+  readArchive(archive)
+  const body=JSON.stringify(archive),checksum=await digest(body)
+  if(bytes.encode(body).byteLength>maximumBytes)throw Error("World storage limit")
+  return this.storage.transactionSync(()=>{
+   if(this.resetApplied(epoch))return false
+   const prior=this.meta()
+   if(prior&&prior.id!==archive.id)throw Error("Reset world mismatch")
+   this.sql.exec("DELETE FROM room_receipts")
+   this.sql.exec("DELETE FROM room_revisions")
+   this.sql.exec("DELETE FROM room_head")
+   this.sql.exec("DELETE FROM room_meta")
+   this.sql.exec("INSERT INTO room_meta VALUES(?,?,?)",archive.id,archive.owner,seed)
+   this.sql.exec("INSERT INTO room_head VALUES(1,?,?,?)",archive.revision,body,checksum)
+   this.sql.exec("INSERT INTO room_revisions VALUES(?,?,?,?)",archive.revision%6,archive.revision,body,checksum)
+   this.sql.exec("INSERT INTO room_reset VALUES(?)",epoch)
+   return true
+  })
+ }
  // Recovery is only into empty isolated storage. Application rollback keeps the
  // live head and directory intact; it must never rewind membership or progress.
  async restoreIsolated(value,seed){

@@ -151,6 +151,59 @@ test("Google checks trust, approved membership, one-use browser challenge and st
   await b.call("google", await b.signed("other", "login", { email: email("manager") }), 403)
   assert.equal(sql("SELECT count(*) n FROM people")[0].n, 1)
 })
+
+test("one-time hosted reset retains authenticated identities, memberships and resumes interrupted room reset",async()=>{
+ const {env,device,sql}=await fixture()
+ env.LB_MODE="players"
+ const host=device(),guest=device()
+ await host.google("reset-host")
+ await guest.google("reset-guest")
+ const owner=(await host.call("profile")).id,guestId=(await guest.call("profile")).id
+ await host.call("nickname",{player:owner,name:"Reset Host",previous:null})
+ const old=await host.world("create",{name:"Resetted Home",seed:"a".repeat(64),confirm:true})
+ await host.world("ready",{world:old.id,seed:old.seed})
+ const invite=await host.world("invite",{world:old.id})
+ await guest.world("redeem",{token:invite.token,claim:"B".repeat(52),confirm:true,existing:true})
+ let requests=0
+ env.LB_SHARED_MODE="enabled"
+ env.ROOMS={idFromName:id=>id,get:id=>({fetch:async(url,init)=>{
+  assert.equal(id,old.id);assert.equal(new URL(url).pathname,"/reset-world")
+  assert.equal(JSON.parse(init.body).owner,owner)
+  return new Response(null,{status:++requests===1?503:200})
+ }})}
+ assert.equal((await host.request("/")).status,503)
+ assert.equal((await host.call("profile")).id,owner)
+ assert.equal((await guest.call("profile")).id,guestId)
+ await guest.world("authorize",{world:old.id},503)
+ const root=await host.request("/")
+ assert.equal(root.status,200)
+ assert.match(await root.text(),/lb-world-reset/)
+ assert.equal((await guest.world("authorize",{world:old.id})).role,"helper")
+ assert.equal((await host.world("authorize",{world:old.id})).role,"owner")
+ assert.equal(sql("SELECT count(*) AS n FROM lb_world_reset_pending")[0].n,0)
+ assert.equal(sql("SELECT finished FROM lb_world_reset")[0].finished,1)
+ assert.equal(sql("SELECT count(*) AS n FROM people")[0].n,2)
+ assert.equal(sql("SELECT count(*) AS n FROM lb_members")[0].n,2)
+ assert.equal((await guest.request("/")).status,200)
+ assert.equal(requests,2)
+ assert.equal((await host.request("/world/reset-begin")).status,404)
+ assert.equal((await host.request("/world/socket/"+old.id+"?wire=2")).status,404)
+ const data=JSON.stringify({name:"Old",confirm:true})
+ assert.equal((await host.request("/world/create",{method:"POST",body:data,headers:{"Content-Type":"application/json","Content-Length":String(data.length),Origin:origin}})).status,426)
+})
+test("compatible bridge fails closed when reset status is unavailable",async()=>{
+ const {env,device}=await fixture()
+ env.LB_MODE="players";env.LB_SHARED_MODE="disabled"
+ const owner=device()
+ await owner.google("bridge-reset-owner")
+ const id=(await owner.call("profile")).id
+ const binding=env.PLAYERS
+ env.PLAYERS={idFromName:n=>binding.idFromName(n),get:n=>({
+  fetch:(url,init)=>JSON.parse(init.body).task==="world-reset-status"?new Response(null,{status:503}):binding.get(n).fetch(url,init)
+ })}
+ assert.equal((await owner.request("/")).status,503)
+ assert.equal((await owner.call("profile")).id,id)
+})
 test("manager grant and actor ownership are independent of Google login", async () => {
   const { device, env } = await fixture(),
     parent = device(),
@@ -358,8 +411,11 @@ test("independent Google players get a private identity, never a manager grant o
   assert.notEqual(me.id, childId)
   assert.equal((await a.request("/assets/main.js")).status, 200)
   assert.doesNotMatch(await (await a.request("/")).text(), /lb-preview-import/)
-  assert.match(await (await owner.request("/")).text(), /lb-preview-import/)
-  assert.match(await (await child.request("/")).text(), /lb-preview-import/)
+  // Owner-authorized legacy world reset disables old unassigned save import
+  // for every hosted player while leaving both account identities intact.
+  assert.doesNotMatch(await (await owner.request("/")).text(), /lb-preview-import/)
+  assert.doesNotMatch(await (await child.request("/")).text(), /lb-preview-import/)
+  assert.doesNotMatch(await (await owner.request("/")).text(), /lb-world-reset/)
   await a.call("create", { alias: aliases[1], confirm: true }, 403)
   for (const task of ["pass", "replace", "pause", "resume", "forget"])
     await a.call(task, { id: childId, confirm: true }, 403)

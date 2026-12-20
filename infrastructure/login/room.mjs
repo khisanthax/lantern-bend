@@ -1,6 +1,7 @@
 import { SharedGame, createArchive, worldId, playerId, roomRole, roomMessage } from "../../game/src/room.ts"
 import { compactView,diffView } from "../../game/src/room-wire.ts"
 import { RoomStore,seedDigest } from "./room-store.mjs"
+import { worldResetEpoch, sharedWire } from "../../game/src/world-reset.ts"
 
 const reply=(status,body)=>body===undefined?new Response(null,{status}):Response.json(body,{status})
 const directory=(env)=>env.PLAYERS.get(env.PLAYERS.idFromName("development-login-v1"))
@@ -40,7 +41,7 @@ export class SharedRoom {
   for(const ws of this.ctx.getWebSockets()){
    if(ws.readyState!==1)continue
    const info=ws.deserializeAttachment()
-   if(info?.wire!==2||!info.world||info.world!==value.id||this.sockets.has(info.id)){ws.close(4003,"Reconnect");continue}
+   if(info?.wire!==sharedWire||!info.world||info.world!==value.id||this.sockets.has(info.id)){ws.close(4003,"Reconnect");continue}
    const a=await authority(this.env,info)
    if(!a){ws.close(4003,"Access changed");continue}
    this.game.connect(a.id,a.name,a.role)
@@ -54,6 +55,18 @@ export class SharedRoom {
    try{
     const path=new URL(request.url).pathname
     if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return reply(404)}
+    if(path==="/reset-world"&&request.method==="POST"){
+     const {id,owner,epoch}=await request.json()
+     if(epoch!==worldResetEpoch||!worldId.safeParse(id).success||!playerId.safeParse(owner).success)return reply(400)
+     if(this.store.resetApplied(epoch))return reply(200,{ready:true})
+     this.stop()
+     for(const ws of this.ctx.getWebSockets()){try{ws.close(4003,"World reset. Reload the game.")}catch{}}
+     this.sockets.clear();this.views.clear();this.rates.clear()
+     this.game=undefined
+     await this.store.reset(createArchive(id,owner),await seedDigest(),epoch)
+     this.lastDurableKey="";this.lastCheckpoint=0
+     return reply(200,{ready:true})
+    }
     await this.ensure()
     if(path==="/init-status"&&request.method==="GET"){
      const m=this.store.meta()
@@ -79,7 +92,7 @@ export class SharedRoom {
     }
     if(path!=="/connect"||request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return reply(404)
     const info={id:request.headers.get("x-lb-player"),world:request.headers.get("x-lb-world"),verifier:request.headers.get("x-lb-verifier"),wire:Number(request.headers.get("x-lb-wire"))}
-    if(info.wire!==2||!playerId.safeParse(info.id).success||info.world!==this.game.archive.id||!/^[a-f0-9]{64}$/.test(info.verifier||""))return reply(403)
+    if(info.wire!==sharedWire||!playerId.safeParse(info.id).success||info.world!==this.game.archive.id||!/^[a-f0-9]{64}$/.test(info.verifier||""))return reply(403)
     const a=await authority(this.env,info)
     if(!a)return reply(403)
     const old=this.sockets.get(a.id)
@@ -105,7 +118,7 @@ export class SharedRoom {
  sendSnapshot(id){
   const view=compactView(this.game.view(id))
   this.views.set(id,view)
-  this.send(id,{wire:2,type:"snapshot",revision:this.game.archive.revision,...view})
+  this.send(id,{wire:sharedWire,type:"snapshot",revision:this.game.archive.revision,...view})
  }
  broadcast(){
   for(const id of this.sockets.keys()){
@@ -114,7 +127,7 @@ export class SharedRoom {
    const next=compactView(this.game.view(id))
    const {state,players,...rest}=next
    const presence=JSON.stringify(previous.players)===JSON.stringify(players)?{}:{players}
-   this.send(id,{wire:2,type:"delta",revision:this.game.archive.revision,patch:diffView(previous,next),...rest,...presence})
+   this.send(id,{wire:sharedWire,type:"delta",revision:this.game.archive.revision,patch:diffView(previous,next),...rest,...presence})
    this.views.set(id,next)
   }
  }
@@ -200,7 +213,7 @@ export class SharedRoom {
    if(this.env.LB_SHARED_MODE!=="enabled"){await this.quiesce();return}
    await this.ensure()
    const info=ws.deserializeAttachment(),id=info?.id,c=this.sockets.get(id)
-   if(info?.wire!==2||!c||c.ws!==ws||!this.game||this.failed)return ws.close(4003,"Reconnect")
+   if(info?.wire!==sharedWire||!c||c.ws!==ws||!this.game||this.failed)return ws.close(4003,"Reconnect")
    if(typeof data!=="string"||data.length>4096)return ws.close(1009,"Message too large")
    const now=Date.now()
    if(now-c.window>=1000){c.window=now;c.hits=0}

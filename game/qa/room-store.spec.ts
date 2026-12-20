@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite"
 import { SharedGame, createArchive, readArchive } from "../src/room"
 import { compactView, diffView, applyRoomDelta } from "../src/room-wire"
 import { RoomStore, seedDigest } from "../../infrastructure/login/room-store.mjs"
+import { worldResetEpoch } from "../src/world-reset"
 function sqlite(){
  const db=new DatabaseSync(":memory:")
  return {sql:{exec(query:string,...args:any[]){
@@ -62,4 +63,26 @@ test("wire deletion and incremental updates preserve exact player projection",()
  applyRoomDelta(from.state,wire)
  assert.equal(from.state.p.stair,undefined);assert.equal(from.state.p.gold,13)
  assert.deepEqual(from.state.items,to.state.items)
+})
+test("owner-authorized room reset wipes earlier head, revisions and receipts exactly once",async()=>{
+ const local=sqlite(),store=new RoomStore(local),seed=await seedDigest(undefined)
+ const a=createArchive(world,owner);a.revision=1;a.state.p.gold=900
+ await store.commit(a,0,undefined,seed)
+ const g=new SharedGame(a);g.connect(owner,"Owner","owner")
+ g.receive(owner,{type:"action",seq:1,action:{type:"hold",tool:"bat"}})
+ const next=g.snapshot();next.revision=2
+ await store.commit(next,1,{person:owner,seq:1,accepted:true})
+ const clean=createArchive(world,friend)
+ assert.equal(await store.reset(clean,seed,worldResetEpoch),true)
+ const current=await store.load()
+ assert.equal(current!.owner,friend)
+ assert.equal(current!.revision,3)
+ assert.equal(current!.state.p.gold,createArchive(world,friend).state.p.gold)
+ assert.equal(await store.backup(1),undefined)
+ assert.equal(await store.backup(2),undefined)
+ assert.equal(local.db.prepare("SELECT count(*) AS n FROM room_receipts").get()!.n,0)
+ current!.revision++;current!.state.p.gold=47
+ await store.commit(current!,3)
+ assert.equal(await new RoomStore(local).reset(createArchive(world,friend),seed,worldResetEpoch),false)
+ assert.equal((await store.load())!.state.p.gold,47)
 })
