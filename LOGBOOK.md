@@ -787,3 +787,7 @@ Times below are original development commit times (UTC−05:00), not inferred ac
 ## 2026-12-19 20:06:20 -05:00 · Record compatible fallback staging
 
 - 2026-12-19 20:06 Eastern, anonymous live foundation gate independently returned HTTP 401 for root, index and road asset. Guest-aware feature-disabled fallback staged successfully under exact existing development target, with unchanged directory/room bindings and independently approved matching asset fingerprint; staged version `42abae99-038f-4152-8de5-69f7f656907d`. Foundation `90d7c229-8536-469f-8112-460d1909090e` remains serving until guarded activation. Next verify returning login and access protection on the fallback before enabling multiplayer. No family saves, production or billing change.
+
+## 2026-12-19 20:07:43 -05:00 · Verify active compatible multiplayer fallback
+
+- 2026-12-19 20:07 Eastern, guarded activation confirmed fallback `42abae99-038f-4152-8de5-69f7f656907d` serving 100% with the same original directory and newly provisioned separate room namespace. Returning live synthetic managed session had unchanged identity, personal save loaded with continued in-world clock, shared feature disabled. Original manager browser remained signed in with management/backup/devices. This fallback contains the guest-aware login implementation and identical game runtime, and is the verified compatible rollback target after enabling multiplayer. Anonymous gate verification and candidate staging follow. No modification to family data, production or other resources.
