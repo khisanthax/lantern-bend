@@ -2171,6 +2171,7 @@ function update() {
       btn("swap","Switch art style","Palette","", "Art"),
       btn("floor","View whole floor","House","", "Floor"),
       btn("block","View the block","Map","", "District"),
+      btn("center","Follow player","Footprints","", "Follow"),
     ].join("")
     const mainWheel=s.carry
       ? [btn("rotate","Rotate furniture","RotateCw"),btn("confirm","Place furniture","Armchair","primary","Place"),

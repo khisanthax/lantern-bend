@@ -41,6 +41,7 @@ body:has(aside:not([hidden])) #touch-layer{display:none!important}
 #touch-layer .wheel-list .wheel-options{position:static;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;overflow:auto;pointer-events:auto}
 #touch-layer .wheel-list .wheel-options button{position:relative;transform:none;left:auto;top:auto}
 .mobile-radial #hud .bottom,.mobile-radial #hud .side,.mobile-radial #hud .travel,.mobile-radial #deck #tools,.mobile-radial #quest-tracker,.mobile-radial #hud .money,.mobile-radial #hud .slot button,.mobile-radial #hud #save-status{display:none!important}
+.mobile-radial aside:is([data-panel="map"],[data-panel="nearby"]) :is([data-do="floor"],[data-do="block"],[data-do="center"]){display:none!important}
 .mobile-radial #hud .stats{left:calc(7px + env(safe-area-inset-left));top:calc(7px + env(safe-area-inset-top));padding:4px 6px;background:#112b35a8;border-radius:9px;width:106px;font-size:11px;gap:2px}
 .mobile-radial #hud .stats .meter{gap:3px;font-size:11px}
 .mobile-radial #hud .stats .meter svg{width:14px;height:14px;flex-shrink:0}
@@ -65,14 +66,14 @@ body:has(aside:not([hidden])) #touch-layer{display:none!important}
 .mobile-radial:has(#touch-layer.placing) #deck #combat-controls,.mobile-radial #touch-layer.placing .equipped-launch{display:none}
 .mobile-radial #touch-layer.placing .touch-context{bottom:72px}
 .mobile-radial #touch-layer.placing .touch-launchers{bottom:8px}
-.mobile-radial #toast:not(.reason){top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:4px 8px;font-size:11px;background:#142d36bd;box-shadow:none;line-height:1.2}
+body.mobile-radial:has(aside[hidden]) #toast:not(.reason){top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:fit-content;max-width:calc(100vw - 28px);padding:4px 8px;font-size:11px;background:#142d36bd;box-shadow:none;line-height:1.2}
 .mobile-radial #quest-reward{top:calc(90px + env(safe-area-inset-top));padding:4px 8px;font-size:12px}
 .radial-money{display:none}
 .mobile-radial .radial-money{display:flex;gap:12px;flex-wrap:wrap;padding:6px;color:inherit}
 @media(max-width:500px){
  .mobile-radial #hud .time{left:calc(7px + env(safe-area-inset-left));top:calc(65px + env(safe-area-inset-top));transform:none;max-width:calc(100vw - 20px);display:flex;align-items:center;gap:5px}
- .mobile-radial #toast:not(.reason){top:calc(101px + env(safe-area-inset-top))}
- .mobile-radial #quest-reward{top:calc(121px + env(safe-area-inset-top))}
+ body.mobile-radial:has(aside[hidden]) #toast:not(.reason){top:calc(101px + env(safe-area-inset-top))}
+ .mobile-radial #quest-reward{top:calc(128px + env(safe-area-inset-top))}
 }
 @media(max-height:460px){
  .mobile-radial #hud .time{max-width:calc(100vw - 260px)}

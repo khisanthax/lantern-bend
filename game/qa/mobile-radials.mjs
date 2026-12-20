@@ -42,7 +42,7 @@ try{
     await closePanel()
   }
   await choose(main,"radial-camera")
-  for(const key of ["homeView","plus","minus","swap","floor","block"])assert.equal(await action(key).count(),1)
+  for(const key of ["homeView","plus","minus","swap","floor","block","center"])assert.equal(await action(key).count(),1)
   await action("plus").tap()
   const zoomed=await p.evaluate(()=>lb.view.zoom)
   await choose(main,"radial-camera");await action("minus").tap()
@@ -55,7 +55,13 @@ try{
   await p.waitForFunction(()=>lb.view.zoom===24)
   await choose(main,"radial-camera");await action("block").tap()
   await p.waitForFunction(()=>lb.view.zoom===123)
+  await choose(main,"radial-camera");await action("center").tap()
+  await p.waitForFunction(()=>lb.view.zoom<123)
   await choose(main,"radial-camera");await action("homeView").tap()
+  await p.locator('#hud [data-do="map"]').tap()
+  await p.locator('aside [data-do="nearby"]').tap()
+  for(const key of ["floor","block","center"])assert.equal(await p.locator('aside [data-do="'+key+'"]').isVisible(),false)
+  await closePanel()
   await equipment.tap()
   assert.equal(await wheel.locator(".wheel-options button").count(),10)
   assert(await wheel.locator(".wheel-options button").evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().width>=48&&b.getBoundingClientRect().height>=48)))
@@ -198,6 +204,10 @@ try{
   await p.waitForFunction(()=>lb.g.s.p.f===0&&!lb.g.s.p.stair)
   await choose(furniture,"barricade")
   await p.evaluate(()=>{const g=lb.g;for(let i=0;i<900&&g.s.p.path.length;i++)g.tick()})
+  assert(await p.evaluate(()=>{
+    const notice=document.querySelector("#toast")
+    return notice.hidden||notice.classList.contains("reason")||notice.getBoundingClientRect().top<innerHeight*.3
+  }),"Placement feedback must stay in the compact top rail")
   await p.screenshot({path:`evidence/radial-placement-${mode}.png`})
   await primary.filter({hasText:"Place"}).tap()
   await p.waitForFunction(()=>!lb.g.s.carry&&lb.g.s.items.find(i=>i.id==="shelf").f===0)

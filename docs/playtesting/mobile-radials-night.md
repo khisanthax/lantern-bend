@@ -16,7 +16,7 @@ Owner-authorized addendum to the verified multiplayer/install release. Current b
 | H05 | Tap and slide/release selection, center/outside cancellation, opacity/accessible alternative | TESTED (browser) |
 | H06 | Journal, gold/status, priority notices and unobstructed gameplay | TESTED (browser) |
 | V01 | Portrait/landscape screenshots and actual responsive input tests | TESTED (browser simulation) |
-| V02 | Full applicable regression, independent approval and compatible deployment | NOT STARTED |
+| V02 | Full applicable regression, independent approval and compatible deployment | IN PROGRESS |
 | V03 | Actual physical iPad and standalone acceptance | BLOCKED (device unavailable) |
 
 Clock storage retains the original 1,200-second night coordinate range while each active night tick advances two coordinates. Existing saves and compatible rollback can read precisely the same relative progress with no schema/storage changes. Displayed dawn time uses real remaining ticks. Simulation tick, wave duration, warning times and daylight remain independent. Canonical replay normalized only the intended night coordinate; all original hashes still match.
@@ -26,3 +26,16 @@ Targeted 35/35 simulation, family control and room tests passed. Production buil
 The prior release and candidate directly exchanged personal and two-member room saves, advanced each version and re-upgraded without changing identity, ownership, members, bag or relative clock. Chrome native touch dispatch verified a 10% thumb offset, movement across the screen, browser resize while held, attack/jump/camera with movement active, and release, cancellation and focus loss. All ten slot selections, keyboard equipment, six wheel actions and camera utilities, tap and slide selection, opacity, standard fallback, actual furniture carrying, rotation, cancellation, placement, barricading and repair passed. Windows WebKit simulated touch activation and pointer travel passed; it has no Chromium CDP multitouch dispatch. Before/after screenshots at 320×568, 390×844, 844×390 and 768×1024 inspected privately. Refined readable icon backgrounds and furniture wheel placement after inspection. Chrome ordinary gameplay regression completed the defense, mid-wave style swap, reload, dawn and untouched personal return.
 
 Final visual pass moved expanded wheels clear of the player, joystick and combat buttons where screen dimensions permit. Actual Chrome and WebKit tests passed equipment wheel bounds, clear combat controls and outside-tap cancellation. The first full Node run identified two historical acceptance assertions: the runtime balance catalog was required to match the original 20-minute-night reference exactly, and the governance test expected sixteen standard sections before the owner added section 17. Updated the assertions to require exactly the authorized 600-second night and unchanged remaining catalog fields, plus all seventeen sections and efficiency requirements. Focused affected assertions passed 5/5. The exact final full suite remains a release gate.
+
+Fresh exact 79953b8 checkout verified private inputs, clean npm ci, zero audit vulnerabilities, TypeScript and production build. Full automated suite **1585/1585 passed** (58 Node and 1527 game). Independent source review APPROVED and direct enabled-release rollback operator design approved. Actual signed hosted prior baseline confirmed immutable disposable identity, personal appearance, generation 3 and existing authorized memberships.
+
+Comparable sequential 390×844 idle-bedroom browser samples, same rendering geometry (148 draw calls, 196,776 triangles) and resolution:
+
+| Windows browser | Prior FPS / p95 | Radial FPS / p95 |
+| --- | --- | --- |
+| Hardware Chrome | 102.7 / 10.7 ms | 102.7 / 10.7 ms |
+| Simulated WebKit | 47.0 / 25 ms | 61.7 / 19 ms |
+
+Short warmed samples are simulated phone layouts, not physical iPad or phone measurements. Actual Chrome and simulated WebKit authenticated standalone tests then passed signed personal/practice save copies, occupied/foreign destination denial, radial equipment and rotation layouts, account isolation and shared identity. Actual four-player Chrome route verified QR enrollment, shared movement/crafting/storage/barricading, personal-world return, reconnect, compatible disable/re-upgrade, membership permissions and authorization. Idle network traffic about 3.76 kB/s/client; action acknowledgment p95 29–82 ms across active clients.
+
+Final mobile visual correction consolidated all camera controls into the Camera wheel (including the original Follow action), hid duplicate camera shortcuts in mobile Nearby, and fixed an older CSS rule that placed the carrying notice over the preview. Phone placement notice now stays in the compact top rail. Targeted actual Chrome and simulated WebKit retests passed all wheel paths and placement notice location. Unchanged simulation, authentication, dependency and save evidence remains valid; the final two source changes affect only mobile camera menu content and notice placement.
