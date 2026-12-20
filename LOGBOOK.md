@@ -1174,3 +1174,7 @@ Fresh 1585/1585 automated checks, clean npm ci/audit zero and production build. 
 ## 2026-12-20 11:18:11 -05:00 · Mobile addendum merged and exact deployment approved
 
 PR #29 merged exact independently approved d61f1a3 tree into aaff8a4. Fresh checkout build 292 runtime files, full 1585-check prior runtime-equivalent evidence retained and final affected Chrome/WebKit camera and placement notices retested successfully. Exact deployment reviewer APPROVED matching prior/candidate artifacts and direct guarded operator. Current enabled 574a6048-567b-4750-aea8-b7959166dbec verified receipt, bytes, account, free development target and disposable returning identity/appearance/storage generation/memberships; compatible prior pinned for rollback and one candidate stage/activation underway. No migration, login change, real family save alteration, production or paid resource. Physical iPad pending.
+
+## 2026-12-20 11:20:13 -05:00 · Mobile candidate staged
+
+Exact approved main aaff8a4 pinned existing enabled version 574a6048-567b-4750-aea8-b7959166dbec and matching prior assets as rollback. Guarded operator staged new enabled candidate e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61 on dedicated development account; no migration or intermediate shared-world disable required. Existing version remains serving until activation. Mandatory live protected asset and signed returning account/appearance/membership/mobile smoke follows. No login, account/data, production or paid resource changes. Physical iPad pending.
