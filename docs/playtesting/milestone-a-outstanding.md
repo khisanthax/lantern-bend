@@ -1,0 +1,25 @@
+# Milestone A outstanding requirements
+
+This matrix tracks previously approved but pending acceptance, including the Moonlight House and all four independent modules authorized by the owner. Earlier release records retain their observed results.
+
+| ID | Requirement | Status | Required individual verification and evidence |
+| --- | --- | --- | --- |
+| MH01 | Private handoff reviewed, layouts and dimensions matched, existing live runtime preserved | IN PROGRESS | Archive retrieved, size and SHA-256 recorded privately; design checker passes 16 states, 32 transitions, 24 orders. Inspect all drawings and compare baseline. |
+| MH02 | Default new personal, practice and shared worlds use 20×14 m furnished Moonlight House with 36×30 m property | NOT STARTED | Verify every room, furnishing, usable seat, stairs, doors, one upper vanity, ground WC, kitchen breach, colors, visual modes, camera views. |
+| MH03 | Explicit Room → House legacy preview, consent, conflict detection, cancel, retry; unchanged/customized/removed starter items, possessions, damage, ownership and recovery | NOT STARTED | Compare stable-ID manifests, no changed state on refusal, both save slots, stale/concurrent tabs, interrupted writes, old-reader guard and re-upgrade. |
+| MH04 | Front path, porch, side gates, fenced yard, three beds, terrace, well, pine, rear gate, accessible resources | NOT STARTED | Traverse every path and entrance, enemy collision/attack approach, no invisible fence, map/travel unchanged. |
+| MH05 | Independent garden studio | NOT STARTED | Preview, explicit build, portal and exterior glazing, planting table, bench, shelves and stools, every placement/move/save. |
+| MH06 | Independent residential wing | NOT STARTED | Preview, explicit build, portal, original window, beds, wardrobe, trunk and lamp, every placement/move/save. |
+| MH07 | Independent lookout | NOT STARTED | Upper landing to stair bay to third floor via safe return path, visible elevation, collision, interruption/reversal, carrying and reload, independent supports. |
+| MH08 | Independent walkout basement | NOT STARTED | Separate rear guarded stair, lower door, footbridge/clearance, path around pine, five rooms, bunks/racks/pantry/repair station, rear gate/back door independent; traversal, collision, carrying, reload. |
+| MH09 | 16 configurations, all 32 forward transitions and all 24 orders, no automatic changes or unapproved costs | NOT STARTED | Actual implementation tests for every prefix, duplicate, blocked, negative, save/reload after every step, both slots; visual and browser acceptance. |
+| MH10 | Furniture and decoration obligations from F01–F07 remain in every supported layout: movement, rotation, removal, repair, breakage, storage, upgrades, all 88 free options and barricade alignment | IN PROGRESS | Prior implementation released in PR #18; reverify actual user-interface placement at all eligible openings, attack/obstruction/damage, no reward/quest exploit and shared authority. |
+| MH11 | Authoritative shared housing and furniture, owner/build permissions, persistence, no stale client overwrites, protected floor transitions | NOT STARTED | Four actual authenticated local clients, concurrent commands, offline members, reconnect, runner restart, old wire/reader rejection, independent personal slots. |
+| MH12 | Compatible storage format and rollback bridge, existing identity and bindings, safe deployment | NOT STARTED | Old save read, protected atomic conversion, versioned reader/writer, rollback/re-upgrade both slots and room archive; separate bridge compatible with new worlds before new-format writes. |
+| MH13 | Regression, visual, performance, review, approved main integration and existing private website deployment | NOT STARTED | Clean npm install, audit, TS/build, exhaustive checks and browser walkthrough, physical iPad pending, source/asset approval and protected hosted smoke. |
+| A-OPEN-01 | Physical iPad, phone and Chromebook performance/control acceptance | BLOCKED | Physical hardware not available; report simulations distinctly. |
+| A-OPEN-02 | Interactive new Google authentication and simultaneous hosted furniture play, long-run multi-room resource usage | IN PROGRESS | Local authenticated fixtures and previous live sessions passed; new live interactive verification and sustained consumption pending. |
+
+The previous verified release is development 3cd25b30-c18a-4a53-bdfe-ee47f33212b1, runtime 855b7ba, docs main 0f31b2e. Its existing compatible prior is 4d0411b3-1566-4a80-8a5c-8c78f8103fe8. New layout/floor writes require a new compatible bridge before release. Existing family accounts, original saves and personal/shared/practice isolation remain required. No approved house upgrade prices appear in the handoff; explicit free builds are the approved fallback.
+
+See the [furniture](furniture-expansion.md), [shared world](shared-worlds.md), [crafting](crafting-v2.md), [family controls](family-controls.md) and [Survivor's Journal](survivor-journal.md) records for individual prior feature evidence. No stable Milestone A designation until outstanding acceptance is resolved.
