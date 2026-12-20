@@ -59,7 +59,7 @@ const noInput:Input={x:0,z:0}
 type Connection={role:RoomRole;name:string;input:Input;inputAt:number;number:number;events:Event[];sprinting:boolean;exhausted:boolean}
 type Shot={from:{x:number;z:number};to:{x:number;z:number};f:Floor;tick:number}
 export type Presence={
-  id:string;name:string;x:number;z:number;f:Floor;angle:number;look:Player["look"];stair:Player["stair"];dead:number;cool:number;seat:string;carry:string;held:string;wear:Work["wear"];pack:string;shot?:Shot
+  id:string;name:string;x:number;z:number;f:Floor;angle:number;look:Player["look"];stair:Player["stair"];jump?:Player["jump"];dead:number;cool:number;seat:string;carry:string;held:string;wear:Work["wear"];pack:string;shot?:Shot
 }
 export type RoomView={
   state:State;players:Presence[];role:RoomRole;station:string;ack:number;events:Event[];sprinting:boolean;exhausted:boolean;
@@ -76,7 +76,7 @@ export function createArchive(id:string,owner:string,copy?:unknown):RoomArchive 
   const previous=s.p.id,oldWorld=s.id
   s.id=id;s.slot="normal";s.p.id=owner
   s.paid=s.paid.map(key=>key.startsWith(oldWorld+"-")?id+key.slice(oldWorld.length):key)
-  s.p.path=[];s.p.intent="";s.paused=false;s.undo=null
+  s.p.path=[];s.p.intent="";s.paused=false;s.undo=null;delete s.p.jump
   for(const i of s.items) if(i.owner===previous)i.owner=owner
   for(const u of s.units)u.credit=u.credit.map(a=>a===previous?owner:a).filter(a=>a===owner)
   if(s.p.seat&&!s.items.some(i=>i.id===s.p.seat&&i.owner===owner))s.p.seat=""
@@ -270,9 +270,10 @@ export class SharedGame {
     if(!this.online.has(id))return
     this.withPlayer(id,()=>{
       const s=this.game.s
-      s.p.path=[];s.p.intent="";s.paused=false;s.undo=null
+      s.p.path=[];s.p.intent="";s.paused=false;s.undo=null;delete s.p.jump
       this.game.stand()
       if(s.p.stair)s.p.stair.direction=0
+      delete s.p.jump
 
     })
     this.online.delete(id)
@@ -334,7 +335,7 @@ export class SharedGame {
     for(const id of this.sleepVotes){
       const p=this.archive.people[id]?.p
       const s=this.game.s
-      if(!p||!this.online.has(id)||p.dead||p.stair||s.time<day||s.wave||!s.items.some(i=>(i.kind==="bed"||furnishing(i.kind)?.shape==="bed")&&i.on&&i.hp>0&&i.f===p.f&&dist(i,p)<=range(i)))this.sleepVotes.delete(id)
+      if(!p||!this.online.has(id)||p.dead||p.stair||p.jump||s.time<day||s.wave||!s.items.some(i=>(i.kind==="bed"||furnishing(i.kind)?.shape==="bed")&&i.on&&i.hp>0&&i.f===p.f&&dist(i,p)<=range(i)))this.sleepVotes.delete(id)
     }
     if(this.online.size&&this.sleepVotes.size===this.online.size){
       for(const id of this.online.keys())this.withPlayer(id,()=>this.game.healSleep())
@@ -391,7 +392,7 @@ export class SharedGame {
         const m=this.archive.people[other],p=m.p
         const held=m.work.weapon||p.held||"bat"
         const shot=this.shots.get(other)
-        players.push({id:other,name:presence.name,x:p.x,z:p.z,f:p.f,angle:p.angle,look:p.look,stair:p.stair,dead:p.dead,cool:p.cool,seat:p.seat,carry:m.carry,held:p.bag[held]?held:"",wear:m.work.wear,pack:m.work.pack,...(shot&&s.tick-shot.tick<5?{shot}:{})})
+        players.push({id:other,name:presence.name,x:p.x,z:p.z,f:p.f,angle:p.angle,look:{...p.look},stair:p.stair?{...p.stair}:undefined,...(p.jump?{jump:{...p.jump}}:{}),dead:p.dead,cool:p.cool,seat:p.seat,carry:m.carry,held:p.bag[held]?held:"",wear:m.work.wear,pack:m.work.pack,...(shot&&s.tick-shot.tick<5?{shot}:{})})
       }
       const {groups,...work}=kit(s)
       const state=structuredClone({...s,work,undo:null,roomPlayers:undefined,

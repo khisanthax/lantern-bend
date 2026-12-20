@@ -44,6 +44,7 @@ import {
   Axe,
   Hammer,
   Swords,
+  ArrowUpFromLine,
   Sun,
   Moon,
   Menu,
@@ -105,6 +106,7 @@ const icons = {
   Axe,
   Hammer,
   Swords,
+  ArrowUpFromLine,
   Sun,
   Moon,
   Menu,
@@ -635,7 +637,7 @@ function renderPanel() {
   const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
   if (panel === "username")
     html = heading("Username") + '<section id="username-settings"></section>' + btn(player?"account":"menu",player?"Account":"Menu")
-  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Worlds")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Sign-in settings","House"):"")+'<section class="shared-world-settings"></section>'+btn("menu","Menu")
+  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Worlds")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players"):"")+'<section class="shared-world-settings"></section>'+btn("menu","Menu")
   if (panel === "menu") {
     const toggle = (on: boolean) => (on ? "On" : "Off")
     html =
@@ -664,7 +666,7 @@ function renderPanel() {
       btn("export", "Export") +
       btn("import", "Import") +
       "</div>") +
-      "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag · Look<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>"
+      "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag sideways · Look around<br>Drag up or down · Raise or lower camera<br>Recenter · Return to default view<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Jump (press twice to double jump)<br>F · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>"
   }
   if (panel === "recovery")
     html =
@@ -1410,6 +1412,7 @@ function doAction(key: string) {
       break
     case "smash":
     case "swing":
+    case "jump":
     case "eat":
     case "drink":
     case "mat":
@@ -1452,7 +1455,7 @@ document.addEventListener("click", (e) => {
     return
   }
   const key = (e.target as HTMLElement).closest("button")?.dataset.do
-  if (key === "swing" && e.detail > 0) return
+  if ((key === "swing"||key==="jump") && e.detail > 0) return
   if (key) doAction(key)
 })
 function zoom(m: number) {
@@ -1470,7 +1473,7 @@ const deck = document.createElement("div")
 deck.id = "deck"
 deck.innerHTML =
   '<div id="stick" aria-label="Movement joystick"><i></i></div><div id="tools"></div>' +
-  btn("swing", "Attack", "Swords", "attack")
+  '<div id="combat-controls">'+btn("jump","Jump","ArrowUpFromLine","jump-action")+btn("swing", "Attack", "Swords", "attack")+'</div>'
 document.body.append(deck)
 const journalTracker=document.createElement("section")
 journalTracker.id="quest-tracker"
@@ -1486,8 +1489,8 @@ let trackerWorld:State|undefined
 let trackerXp:State["p"]["xp"]|undefined
 let trackerKey=""
 // Mobile browsers suppress compatibility clicks during multi-touch.
-$(".attack").onpointerdown = (e) => {
-  if (e.button === 0 && !panel && !recovery) cmd({ type: "swing" })
+for(const [selector,type] of [[".attack","swing"],[".jump-action","jump"]] as const)$(selector).onpointerdown=e=>{
+  if(e.button===0&&!panel&&!recovery){e.preventDefault();cmd({type})}
 }
 const pad = controls(
   canvas,
@@ -1497,7 +1500,7 @@ const pad = controls(
     if (panel || recovery) return
     followPlayer()
     view.yaw += x
-    view.pitch = Math.max(0.43, Math.min(1.18, view.pitch + y))
+    view.pitch = Math.max(0.08, Math.min(1.18, view.pitch + y))
   },
   worldTap,
 )
@@ -1508,6 +1511,7 @@ function worldTap(e: PointerEvent, start: number) {
     return
   }
   const { id, to } = view.pick(e.clientX, e.clientY)
+  if (!to) return
   if (view.zoom > 50) {
     const i = s.items.find(
       (i) => i.kind === "locked" && Math.abs(i.x - to.x) <= 10 && Math.abs(i.z - to.z) <= 10,
@@ -1582,9 +1586,9 @@ window.onkeydown = (e) => {
     return
   }
   if (panel) return
-  if (e.code === "Space") {
+  if(e.code==="Space"||e.code==="KeyF"){
     e.preventDefault()
-    cmd({ type: "swing" })
+    if(!e.repeat)cmd({type:e.code==="Space"?"jump":"swing"})
   }
   if (e.code === "KeyE" && !e.repeat) doAction("interact")
   if (e.code === "KeyR" && !e.repeat) doAction("rotate")
@@ -1929,6 +1933,7 @@ function update() {
   if (streaming) for (const q of places) if (dist(q, p) < view.span) tag(q, 3, q.name)
   function tag(q: Point, y: number, name: string) {
     const c = view.screen(q, y)
+    if(c.x<0||c.x>innerWidth||c.y<0||c.y>innerHeight)return
     tags.push('<span style="left:' + c.x + "px;top:" + c.y + 'px">' + name + "</span>")
   }
   if (!p.f && !p.stair && view.zoom < 25) {
@@ -2103,8 +2108,11 @@ guardPlayer(async () => {
 })
 const invitedWorld=sessionStorage.getItem("lb-enter-shared")||sessionStorage.getItem(sharedKey)
 sessionStorage.removeItem("lb-enter-shared")
-if(sharedEnabled&&invitedWorld&&!recovery)void enterShared(invitedWorld)
+const openAccount=location.hash==="#account"
+if(openAccount)history.replaceState(null,"",location.pathname)
+if(sharedEnabled&&invitedWorld&&!recovery&&!openAccount)void enterShared(invitedWorld)
 if (recovery) open("recovery")
+else if(openAccount&&player)open("account")
 else if (s.paused) open("room")
 if (streaming) {
   const info = document.createElement("div")

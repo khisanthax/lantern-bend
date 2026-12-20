@@ -53,6 +53,7 @@ export const player = point.extend({
   id: z.string(),
   f: floor,
   stair: z.object({ progress: z.number().min(0).max(1), direction: z.int().min(-1).max(1), flight:z.string().optional() }).optional(),
+  jump: z.strictObject({age:count.max(20),from:z.number().min(0).max(.46),launches:z.union([z.literal(1),z.literal(2)])}).optional(),
   look,
   held: z.enum(["bat", "axe", "cup"]).optional(),
   hp: count.max(100),
@@ -131,6 +132,12 @@ export const schema = z.object({
   radius: z.number().nonnegative(),
 })
 export type Player = z.infer<typeof player>
+// The simulation owns a short, bounded arc. Horizontal navigation continues on the same floor.
+export function jumpHeight(p:Pick<Player,"jump">){
+ if(!p.jump)return 0
+ const t=p.jump.age/T
+ return Math.max(0,Math.min(.82,p.jump.from+3*t-5*t*t))
+}
 export type State = z.infer<typeof schema> & {
   roomCarried?: string[]
   roomPlayers?: Pick<Player,"id"|"x"|"z"|"f"|"dead">[]
@@ -149,6 +156,7 @@ export type RoomHooks = {
 export const carriedByAnyone = (s: Pick<State, "carry" | "roomCarried">, id: string) => s.carry === id || !!s.roomCarried?.includes(id)
 export function restriction(s: State, clothes = true) {
   const next = clothes ? "change clothes" : "decorate"
+  if(s.p.jump)return "Land first, then try again."
   if (s.wave)
     return "ZOMBIE WAVE IN PROGRESS!\nYou can " + next + " when the attack ends and you're safe inside."
   if (clothes ? !insideHouse(s,s.p) : !propertyContains(s,s.p)) return clothes?"GO INSIDE TO CHANGE CLOTHES.":"Go home or into your garden to decorate."
@@ -176,6 +184,7 @@ export function canReachGlass(s: State) {
   )
 }
 export const action = z.discriminatedUnion("type", [
+  z.strictObject({type:z.literal("jump")}),
   z.object({type:z.literal("journal-view"),page:z.enum(["bag","inspect"]),key:z.string().optional()}),
   z.object({type:z.literal("journal-track"),id:z.string()}),
   z.object({type:z.literal("journal-settings"),tab:z.int().min(0).max(2).optional(),selected:z.int().min(0).max(30).optional(),collapsed:z.boolean().optional()}),
@@ -312,6 +321,7 @@ export function validate(data: unknown, slot: Slot) {
     }
    }
   }
+  if(s.p.jump&&(s.p.stair||s.p.dead||s.p.seat||s.paused||s.carry))delete s.p.jump
   if (
     s.slot !== slot ||
     new Set(s.items.map((i) => i.id)).size !== s.items.length ||
@@ -458,7 +468,7 @@ export class Game {
     if (s.paused) return this.note("Finish your makeover to walk")
     if (p.seat) this.stand()
     const stairs = get(s, id)?.kind === "stairs"
-    const boxes = obstacles(s, p.f)
+    const boxes = obstacles(s, p.f,!!p.jump)
     const a=stairs?findFlight(s,id):undefined
     const gate=a?endpoint(a,p.f):landingOn(s,p.f)
     const path = stairs ? route(p.f,p,gate,boxes,s.layout?.45:.26) : route(p.f, p, to, boxes, radius)
@@ -644,6 +654,16 @@ export class Game {
     if (p.dead) return
     const refused=this.room?.authorize(a)
     if(refused)return this.note(refused)
+    if(a.type==="jump"){
+      if(s.paused||p.stair||s.carry||p.jump?.launches===2||p.jump?.age===0)return this.note(p.stair?"Finish the stairs before jumping":s.carry?"Put down the furniture to jump":p.jump?"Land before jumping again":"Finish your room edit first")
+      if(!valid(p.f,p,obstacles(s,p.f,true)))return this.note("Move clear of the doorway or furniture to jump")
+      const launches=p.jump?2:1,from=jumpHeight(p)
+      this.stand();p.intent="";p.jump={age:0,from,launches};s.seq++;this.changed=true
+      if(launches===1)this.note("Jump again in the air to double jump")
+      else this.note("Double jump!")
+      return
+    }
+    if(p.jump&&!['walk','swing','smash','hold','gear','bind','journal-view','journal-settings','journal-track','cancel','stand','resume'].includes(a.type))return this.note("Land first, then try again")
     if(a.type==="house-build"){
       if(!housesEnabled)return this.note("House construction is temporarily paused")
       const result=applyHouse(s,a.choice,a.revision,this.room?.housingActors()??[s.p],this.room?.housingCarries()??[])
@@ -1248,6 +1268,7 @@ export class Game {
     if (p.cool) p.cool--
     if (p.shield) p.shield--
     if (p.dead) {
+      delete p.jump
       if (!--p.dead) {
         const boxes=obstacles(s,1)
         const safe=[spawn,landingOn(s,1),...Array.from({length:187},(_,n)=>pos(n%17-8,Math.floor(n/17)-5))].find(q=>valid(1,q,boxes)&&(!this.room||!this.participants().some(other=>other.id!==p.id&&!other.dead&&other.f===1&&dist(other,q)<.85)))
@@ -1256,6 +1277,7 @@ export class Game {
         this.note("Home safe · Protected for 10 s")
       }
     } else {
+      if(p.jump){p.jump.age++;if(jumpHeight(p)<=0)delete p.jump}
       if(active(s,"regen")&&s.tick%T===0)p.hp=Math.min(100,p.hp+1)
       p.food = Math.max(0, p.food - (active(s,"full")?.3:1) / 1200)
       p.water = Math.max(0, p.water - 1.5 / 1200)
@@ -1279,8 +1301,8 @@ export class Game {
         p.intent = ""
         if(this.room)this.clearRoomRoute(p.id)
         p.angle = Math.atan2(input.x, input.z)
-        const boxes = obstacles(s, p.f)
-        const a=flightAt(s,p.f).find(a=>{
+        const boxes = obstacles(s,p.f,!!p.jump)
+        const a=!p.jump&&flightAt(s,p.f).find(a=>{
           const gate=endpoint(a,p.f),other=endpoint(a,p.f===a.low?a.high:a.low)
           return (input.x*(other.x-gate.x)+input.z*(other.z-gate.z))>0&&Math.abs(input.z)+1e-6>=Math.abs(input.x)&&Math.abs(p.x-gate.x)<.41&&Math.abs(p.z-gate.z)<.43&&this.openStairs(a)&&clear(p,gate,boxes,.4)
         })
@@ -1309,9 +1331,20 @@ export class Game {
           }
         }
         p.angle = Math.atan2(a.x - p.x, a.z - p.z)
-        follow(p, p.path, speed)
-        if (!p.path.length){if(this.room)this.clearRoomRoute(p.id);if(p.intent)this.arrive()}
-      } else if (p.intent && !p.cool) this.arrive()
+        if(p.jump){
+          const boxes=obstacles(s,p.f,true)
+          let budget=speed
+          while(p.path.length&&budget>0){
+            const target=p.path[0],length=dist(p,target)
+            if(length<1e-7){p.path.shift();continue}
+            const step=Math.min(budget,length),fraction=step/length,next=pos(p.x+(target.x-p.x)*fraction,p.z+(target.z-p.z)*fraction)
+            if(!valid(p.f,next,boxes)||!clear(p,next,boxes))break
+            Object.assign(p,next);budget-=step
+            if(step===length)p.path.shift()
+          }
+        }else follow(p, p.path, speed)
+        if (!p.path.length){if(this.room)this.clearRoomRoute(p.id);if(p.intent&&!p.jump)this.arrive()}
+      } else if (p.intent && !p.cool&&!p.jump) this.arrive()
     }
     if(!p.dead&&!p.stair&&s.tick%T===0){
       if(p.f){if(p.x< -2)record(s,"room");else record(s,"hall")}
@@ -1496,6 +1529,7 @@ export class Game {
     if (!p.hp) {
           this.stand()
           delete p.stair
+          delete p.jump
           if(s.craft)settle(s,true)
           if(this.room){
             for(const u of s.units)if(u.focus==="player:"+p.id||(u.investigate>s.tick&&dist(u.noise,p)<.01)){

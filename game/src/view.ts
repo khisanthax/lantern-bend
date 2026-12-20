@@ -9,6 +9,7 @@ import { woodland } from "./woodland"
 import * as THREE from "three"
 import {
   climbPose,
+  jumpPose,
   avatar,
   model,
   gait,
@@ -18,12 +19,13 @@ import {
   releaseGeometry,
   type Style,
 } from "./art"
-import { label, pos, dist, day, type Point, type Look } from "./content"
-import { get, home, carriedByAnyone, type State, type Game } from "./sim"
+import { label, pos, dist, day, bounds, defenseBox, type Point, type Look } from "./content"
+import { get, home, carriedByAnyone, jumpHeight, type State, type Game } from "./sim"
 import type { Presence } from "./room"
 import { interior, exterior, landscape } from "./environment"
 import { moonInterior, moonExterior, moonGrounds, updateMoonWalls, floorAt, floorIndex } from "./house-art"
-import { layoutKey, elevation, findFlight, insideHouse, hasModule } from "./house"
+import { layoutKey, elevation, findFlight, insideHouse, hasModule, layoutWalls, floorAreas } from "./house"
+import { cameraProfile, cameraCollision, overheadPitch } from "./camera"
 export const gameplaySpan = 13.056
 
 function dispose(m: THREE.Object3D) {
@@ -64,16 +66,17 @@ export class View {
         this.scene.add(body)
         this.remotes.set(p.id,a={body,tag,key})
       }
-      const q=seat||p,altitude=elevation(s,p)
+      const q=seat||p,altitude=elevation(s,p),air=jumpHeight(p)
       const walking=dist(q,a.body.position)>.025
-      a.body.position.lerp(new THREE.Vector3(q.x,altitude+.003+(seat?.id?.length? .36:0),q.z),dist(q,a.body.position)>2?1:Math.min(1,dt*15))
+      a.body.position.lerp(new THREE.Vector3(q.x,altitude+air+.003+(seat?.id?.length? .36:0),q.z),dist(q,a.body.position)>2?1:Math.min(1,dt*15))
       a.body.rotation.y=p.angle
       const swing=this.reduced?0:p.cool?Math.sin(Math.PI*(1-p.cool/14)):0
       a.body.rotation.z=p.dead?1.4:-.155*swing
       gait(a.body,t,walking&&!this.reduced,swing,!!seat)
       if(p.stair)climbPose(a.body,(altitude/rise)*treads,p.angle===0?-1:1,!!p.carry)
+      else if(p.jump)jumpPose(a.body,air,swing)
       else if(p.carry)for(const i of [1,3])a.body.userData.joints[i].rotation.x=-1.25
-      a.body.visible=(p.f===s.p.f||!!p.stair||!!s.p.stair||(!p.f&&!home(p)))&&dist(q,this.at)<this.span*(innerWidth/innerHeight+1)
+      a.body.visible=(p.f===s.p.f||!!p.stair||!!s.p.stair||(!p.f&&!home(p)))&&dist(q,this.at)<(this.camera===this.perspective?this.viewRange:this.span*(innerWidth/innerHeight+1))
       if(a.carry&&a.carryId!==p.carry){dispose(a.carry);a.carry=undefined}
       const item=p.carry&&get(s,p.carry)
       if(item&&!a.carry){a.carry=model(item,this.style,s.day);a.carryId=p.carry;a.carry.scale.setScalar(.46);this.scene.add(a.carry)}
@@ -122,7 +125,11 @@ export class View {
   step = 0
   lastHero = pos(0, 0)
   carry: THREE.Mesh | null = null
-  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 620)
+  private overhead = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 620)
+  private perspective = new THREE.PerspectiveCamera(45, 1, .1, 620)
+  camera: THREE.OrthographicCamera | THREE.PerspectiveCamera = this.overhead
+  private viewRange = Infinity
+  private cameraDistance = 263
   renderer: THREE.WebGLRenderer
   private present = new Set<string>()
   items = new Map<string, THREE.Mesh>()
@@ -136,8 +143,8 @@ export class View {
   > & { scenery: Scenery; walkers: WalkerModels | undefined }
   private scenery: Scenery
   border: THREE.Group
-  lot: THREE.Mesh
-  world: THREE.Mesh
+  lot: THREE.Group
+  world: THREE.Group
   house: THREE.Mesh
   floors: THREE.Mesh[]
   hero: THREE.Mesh
@@ -152,6 +159,7 @@ export class View {
     new THREE.MeshBasicMaterial({ color: 0xffed9e, side: THREE.DoubleSide }),
   )
   at = pos(-5.9, -3.22)
+  private entryAt=pos(-5.9,-3.22)
   shadows = contactShadows()
   height = 0
   zoom = gameplaySpan
@@ -164,7 +172,7 @@ export class View {
     const aspect = innerWidth/innerHeight
     const wide=this.zoom>50
     const yaw=wide||this.preview?initialYaw:this.yaw
-    const pitch=wide||this.preview?initialPitch:this.pitch
+    const pitch=wide||this.preview?initialPitch:Math.max(overheadPitch,this.pitch)
     const span=Math.max(this.span,this.zoom*Math.max(1,(wide?1.39:.79)/aspect))
     const sin=Math.sin(yaw),cos=Math.cos(yaw)
     const covers=(center:Point)=>{
@@ -172,7 +180,7 @@ export class View {
       return Math.abs(x*cos-z*sin)<span*.5*aspect+1.4 &&
         Math.abs((x*sin+z*cos)*Math.sin(pitch))<span*.5+2+this.height
     }
-    return covers(this.at)||covers(player)||!!this.focus&&covers(this.focus)
+    return covers(this.entryAt)||covers(player)||!!this.focus&&covers(this.focus)
   }
   reduced = false
   init = true
@@ -228,7 +236,7 @@ export class View {
     this.sun.shadow.mapSize.set(1536, 1536)
     this.sun.shadow.normalBias = 0.028
     this.sun.shadow.bias = -0.00035
-    this.scene.add(this.sun, this.ambient, this.marker, this.ring, this.flies)
+    this.scene.add(this.sun, this.sun.target, this.ambient, this.marker, this.ring, this.flies)
     this.ring.rotation.x = -Math.PI / 2
     const lamp = this.light
     this.scene.add(this.shadows.mesh)
@@ -354,7 +362,9 @@ export class View {
     this.walkers = undefined
   }
   screen(p: Point, h = 0) {
-    const v = new THREE.Vector3(p.x, h + this.height, p.z).project(this.camera)
+    const v = new THREE.Vector3(p.x, h + this.height, p.z)
+    if(this.camera===this.perspective && v.clone().applyMatrix4(this.camera.matrixWorldInverse).z>=-.1)return {x:-1,y:-1}
+    v.project(this.camera)
     return { x: ((1 + v.x) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 }
   }
   pick(x: number, y: number) {
@@ -388,8 +398,9 @@ export class View {
         )
       })
     const v = new THREE.Vector3()
-    this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.height), v)
-    return { id: hit?.object.userData.id as string | undefined, to: pos(v.x, v.z) }
+    const ground=this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.height), v)
+    const to=ground&&dist(ground,this.at)<=this.viewRange?pos(v.x,v.z):hit?pos(hit.point.x,hit.point.z):undefined
+    return { id: hit?.object.userData.id as string | undefined, to }
   }
   draw(s: State, dt: number, t: number, houseInspection=false) {
     this.adapt(dt)
@@ -414,6 +425,9 @@ export class View {
     const wide = this.zoom > 50
     this.border.visible =
       wide || this.span > 23 || Math.abs(this.at.z + 8) > 27 || Math.abs(this.at.x - 18) > 53
+    const pitch = this.preview || wide ? initialPitch : s.carry||houseInspection||this.focus ? Math.max(overheadPitch,this.pitch) : this.pitch
+    const profile=cameraProfile(pitch,this.span,this.economical)
+    this.viewRange=profile.blend>0 ? profile.range+(1-profile.blend)*(60-profile.range) : Infinity
     const bedroom =
       f && !this.preview && this.zoom >= 9 && Math.abs(this.yaw - initialYaw) < 0.001
         ? THREE.MathUtils.smoothstep(-p.x, 1.8, 3.85) * THREE.MathUtils.smoothstep(-p.z, 0, 1.2)
@@ -428,29 +442,67 @@ export class View {
             THREE.MathUtils.lerp(p.x, -5.9 + (p.x + 4) * 0.26, bedroom),
             THREE.MathUtils.lerp(p.z, -3.22 + (p.z + 1.25) * 0.26, bedroom),
           ))
-    this.at.x += (aim.x - this.at.x) * k
-    this.at.z += (aim.z - this.at.z) * k
+    this.entryAt.x+=(aim.x-this.entryAt.x)*k
+    this.entryAt.z+=(aim.z-this.entryAt.z)*k
+    const blended=this.focus||wide?aim:pos(THREE.MathUtils.lerp(aim.x,p.x,profile.blend),THREE.MathUtils.lerp(aim.z,p.z,profile.blend))
+    this.at.x += (blended.x - this.at.x) * k
+    this.at.z += (blended.z - this.at.z) * k
     const span = this.zoom * (this.preview ? 1 : Math.max(1, (wide ? 1.39 : 0.79) / asp))
     this.span += (span - this.span) * k
-    this.lot.visible =
+    this.lot.visible = profile.blend===0 &&
       Math.max(Math.abs(this.at.x), Math.abs(this.at.z)) + (asp + 1.4) * this.span * 0.37 < 21
     this.world.visible = !this.lot.visible
+    if(this.world.visible)for(const child of this.world.children){
+      const lod=child.userData.lod
+      if(!lod)continue
+      const distance=Math.hypot(lod.x-this.at.x,lod.z-this.at.z)
+      const far=profile.blend>.5&&distance>(lod.low.visible?28:33)
+      child.visible=!far&&distance<this.viewRange+20
+      lod.low.visible=far&&distance<this.viewRange+20
+    }
     if(s.layout&&altitude<-.4){this.world.visible=false;this.lot.visible=false}
     if(this.grounds)this.grounds.visible=altitude>=-.4
     const v = this.span / 2
-    Object.assign(this.camera, { left: -v * asp, right: v * asp, top: v, bottom: -v })
-    const yaw = this.preview || wide ? initialYaw : this.yaw,
-      pitch = this.preview || wide ? initialPitch : this.pitch
-    const sx = Math.sin(yaw),
-      sz = Math.cos(yaw),
-      distance = 263 * Math.cos(pitch)
-    lighting.sight.value.set(sx / Math.tan(pitch), sz / Math.tan(pitch))
-    this.camera.position.set(
-      this.at.x + distance * sx,
-      0.79 + 263 * Math.sin(pitch) + this.height,
-      this.at.z + distance * sz,
-    )
-    this.camera.lookAt(this.at.x, 0.79 + this.height, this.at.z)
+    const yaw = this.preview || wide ? initialYaw : this.yaw
+    const sx = Math.sin(yaw), sz = Math.cos(yaw)
+    let cameraPitch=pitch
+    const target=this.height+profile.target
+    let desired=profile.distance
+    if(profile.blend>0 && desired<65){
+      const boxes=layoutWalls(s,f).filter(w=>{
+        const dx=w.x-p.x,dz=w.z-p.z
+        const fence=f===0&&(Math.abs(w.x)>=17.9||Math.abs(w.z+15)<.01||Math.abs(w.z-13)<.01||Math.abs(w.x)>10.1&&Math.abs(w.z+4)<.01)
+        return fence||f===-1||!s.layout||!(dx*sx+dz*sz>-.08&&dx*sx+dz*sz<14&&Math.abs(dx*sz-dz*sx)<Math.abs(w.w*sz)/2+Math.abs(w.d*sx)/2+1.4)
+      }).map(w=>({...w,base:f*rise,height:3}))
+      if(insideHouse(s,p)&&!p.stair)for(const area of floorAreas(s,f))boxes.push({...area,base:(f+1)*rise-.12,height:.24})
+      for(const i of s.items)if(i.f===f&&i.on&&i.gone<0&&!carriedByAnyone(s,i.id)&&dist(i,p)<40){
+        if(i.hp>0&&(i.kind==='window'||i.kind==='door'&&dist(i,p)>=1.97||/^(bars|steel_bars|iron_grille|shutter|armored_shutter|steel_gate|iron_door)$/.test(i.kind))){boxes.push({...defenseBox(i),base:f*rise,height:2.8});continue}
+        if(i.kind==='tree'){boxes.push({x:i.x,z:i.z,w:.8,d:.8,base:0,height:5});continue}
+        if(i.w>0&&i.d>0&&!outsideKinds.has(i.kind)&&!['stairs','rug','door','window'].includes(i.kind))boxes.push({...bounds(i),base:f*rise,height:i.kind==='locked'?8:/wardrobe|bookcase|cabinet|shelf/.test(i.kind)?2:1})
+      }
+      const clear=(angle:number)=>cameraCollision(this.at,target,sx*Math.cos(angle),Math.sin(angle),sz*Math.cos(angle),profile.distance,boxes)
+      desired=clear(pitch)
+      // Pull in first. If a tall furnishing would fill the screen, look down
+      // from a slightly higher unobstructed position instead.
+      if(desired<3.5){for(const angle of [.24,.38,.52,.7])if(angle>pitch){const open=clear(angle);if(open>desired){cameraPitch=angle;desired=open}if(desired>=3.5)break}}
+    }
+    const usePerspective=profile.blend>0&&desired>.4
+    if(!usePerspective){desired=263;cameraPitch=Math.max(overheadPitch,pitch)}
+    this.cameraDistance=desired<this.cameraDistance||!usePerspective?desired:Math.min(desired,this.cameraDistance+dt*70)
+    if(usePerspective){
+      this.camera=this.perspective
+      this.perspective.aspect=asp
+      this.perspective.fov=Math.min(90,THREE.MathUtils.radToDeg(2*Math.atan(v/this.cameraDistance)))
+      this.perspective.far=Math.min(620,this.cameraDistance+this.viewRange+20)
+    }else{
+      this.camera=this.overhead
+      Object.assign(this.overhead,{left:-v*asp,right:v*asp,top:v,bottom:-v})
+    }
+    const cp=Math.cos(cameraPitch),sp=Math.sin(cameraPitch)
+    lighting.sight.value.set(sx / Math.tan(Math.max(.16,cameraPitch)), sz / Math.tan(Math.max(.16,cameraPitch)))
+    this.camera.position.set(this.at.x+this.cameraDistance*cp*sx,target+this.cameraDistance*sp,this.at.z+this.cameraDistance*cp*sz)
+    lighting.cameraEye.value.copy(this.camera.position)
+    this.camera.lookAt(this.at.x,target,this.at.z)
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
     const story = this.style === "Storybook"
@@ -479,6 +531,8 @@ export class View {
     )
     this.deskLamp.visible = s.carry !== "desk" && desk.on && desk.f === f
     lighting.evening.value = warm
+    lighting.fog.value.set(this.viewRange===Infinity?1000:this.viewRange*.65,this.viewRange===Infinity?1001:this.viewRange,profile.blend)
+    ;(this.scene.background as THREE.Color).set('#8fab74').lerp(new THREE.Color(f===-1?'#302923':'#89979a').multiplyScalar(1-warm*.81),profile.blend)
     lighting.siege.value = 0
     if (!f)
       for (const u of s.units) {
@@ -505,6 +559,9 @@ export class View {
     }
     this.sun.castShadow =
       !this.house.visible && !this.software && (this.mode === 3 || (this.mode === 0 && !this.economical))
+    const shadowX=profile.blend>.5?p.x:0,shadowZ=profile.blend>.5?p.z:0
+    this.sun.position.set(shadowX+5,14+profile.blend*this.height,shadowZ+3)
+    this.sun.target.position.set(shadowX,profile.blend*this.height,shadowZ)
     const look = this.preview || p.look,
       key = JSON.stringify(look) + !!seat+(this.preview?"":JSON.stringify([s.work?.wear,s.work?.pack]))
     if (key !== this.key) {
@@ -516,16 +573,16 @@ export class View {
       this.scene.add(this.hero)
     }
     this.hero.visible=!houseInspection
-    const q = seat || p
+    const q = seat || p,air=jumpHeight(p)
     const walking = !!p.path.length || dist(q, this.lastHero) > 0.012 || dist(q, this.hero.position) > 0.075
     this.lastHero = pos(q.x, q.z)
     if (walking) this.step = t
     this.hero.position.lerp(
       new THREE.Vector3(
         q.x,
-        this.height +
+        this.height + air +
           0.003 +
-          (seat ? 0.36 : walking && !this.reduced ? 0.04 * Math.abs(Math.sin(t * 0.012)) : 0),
+          (seat ? 0.36 : walking && !this.reduced && !p.jump ? 0.04 * Math.abs(Math.sin(t * 0.012)) : 0),
         q.z,
       ),
       this.init || seat || dist(q, this.hero.position) > 2 ? 1 : Math.min(1, dt * 20),
@@ -533,12 +590,14 @@ export class View {
     this.hero.rotation.y = this.preview ? 0.8 + this.turn : seat ? (seat.rot * Math.PI) / 2 : p.angle
     const swing = this.reduced ? 0 : p.cool ? Math.sin(Math.PI * (1 - p.cool / 14)) : 0
     this.hero.rotation.z = p.dead ? 1.4 : -0.155 * swing
-    if (!seat && !wide && !p.stair) this.shadows.add(q.x, this.height + 0.088, q.z, 1.43, 1.25)
+    if (!seat && !wide && !p.stair&&!houseInspection) this.shadows.add(q.x, this.height + 0.088, q.z, 1.43-air*.28, 1.25-air*.24)
     gait(this.hero, this.step, walking && !this.reduced, swing, !!seat)
     if (p.stair) {
       const phase = p.stair.progress*treads
       this.hero.position.y = .003+altitude
       climbPose(this.hero, phase, p.angle === 0 ? -1 : 1, !!s.carry)
+    } else if(p.jump){
+      jumpPose(this.hero,air,swing)
     } else if (s.carry && !s.paused) {
       for (const i of [1, 3]) this.hero.userData.joints[i].rotation.x = -1.25
     }
@@ -586,7 +645,7 @@ export class View {
     this.ring.visible = !!p.path.length && !p.stair
     const goal = p.path.at(-1)
     if (goal) this.ring.position.set(goal.x, this.height + 0.088, goal.z)
-    const retireDistance2 = Math.max(48, this.span * (asp + 2)) ** 2
+    const retireDistance2 = Math.max(48, (Number.isFinite(this.viewRange)?this.viewRange+10:0),this.span * (asp + 2)) ** 2
     this.present.clear()
     for (const i of s.items) {
       // Keep harvested state in the save, release distant grove meshes.
@@ -607,8 +666,8 @@ export class View {
         (i.on || ((heavyKinds.has(i.kind)||ordinaryFurniture(i.kind))&&!i.hp)) &&
         (i.gone < 0 || i.kind === "tree") &&
         !carriedByAnyone(s,i.id) &&
-        Math.abs(dx * sz - dz * sx) < v * asp + 3 &&
-        Math.abs(dx * sx + dz * sz) * Math.sin(pitch) < v + (i.kind === "tree" ? 10 : 5)
+        (profile.blend>0?Math.hypot(dx,dz)<this.viewRange+5:Math.abs(dx * sz - dz * sx) < v * asp + 3 &&
+        Math.abs(dx * sx + dz * sz) * Math.sin(pitch) < v + (i.kind === "tree" ? 10 : 5))
       if (!visible) {
         if (m) m.visible = false
         continue
@@ -629,11 +688,12 @@ export class View {
             : (heavyKinds.has(i.kind)||ordinaryFurniture(i.kind))
               ? Number(i.hp > 0)
               : exteriorKinds.has(i.kind)?Math.ceil(i.hp/maximum(i.kind)*2):i.hp
-      const key = i.kind + ":" + damage + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)
+      const distant=i.kind==='tree'&&profile.blend>.5&&Math.hypot(dx,dz)>(m?.userData.distant?26:30)
+      const key = i.kind + ":" + damage + ":" + i.charges + ":" + (i.gone < 0 ? 0 : s.day - i.gone + 1)+":"+Number(distant)
       if (!m || m.userData.key !== key) {
         if (m) this.scenery.remove(m)
-        m = this.scenery.create(i, s.day)
-        m.userData = { id: i.id, key, kind: i.kind, fallback: !label[i.kind] }
+        m = this.scenery.create(i, s.day,distant)
+        m.userData = { id: i.id, key, kind: i.kind, distant, fallback: !label[i.kind] }
         this.items.set(i.id, m)
         this.scene.add(m)
       }
@@ -652,7 +712,7 @@ export class View {
         m.castShadow = edge < limit
         for (const o of m.children) o.visible = edge < limit - 1.2
       } else {
-        m.castShadow = true
+        m.castShadow = !distant && (profile.blend<.5||Math.hypot(dx,dz)<18)
         for (const o of m.children) o.visible = i.kind !== "window" || lighting.siege.value < 0.18
       }
       const a=i.kind==="stairs"?findFlight(s,i.id):undefined
@@ -724,7 +784,7 @@ export class View {
       const enemyFloor=u.f??0,enemyY=u.stair?(-1+u.stair.progress)*rise:enemyFloor*rise
       if(enemyFloor===f||u.stair)this.shadows.add(u.x,enemyY+.074,u.z,1.17,1.22)
       m.visible =
-        (enemyFloor===f||!!u.stair||enemyFloor===0&&f>0&&(Math.abs(u.x)>10||Math.abs(u.z)>7)) && dist(u, this.at) < this.span * (asp + 0.7)
+        (enemyFloor===f||!!u.stair||enemyFloor===0&&f>0&&(Math.abs(u.x)>10||Math.abs(u.z)>7)) && dist(u, this.at) < (profile.blend>0?this.viewRange:this.span * (asp + 0.7))
       if (!m.visible) continue
       if (m.userData.low !== this.economical) {
         m.userData.low = this.economical
@@ -786,7 +846,7 @@ export class View {
       this.border.visible = false
       // The town's continuous ground plane would otherwise cover the walkout cellar.
       this.streets.root.visible = !s.layout || altitude>=-.4
-      if(this.streets.root.visible)this.streets.update(this.at.x, this.at.z, Math.hypot(asp, 1 / Math.max(0.22, Math.sin(pitch))) * v + 22)
+      if(this.streets.root.visible)this.streets.update(this.at.x, this.at.z, Math.min(this.viewRange+22,Math.hypot(asp, 1 / Math.max(0.22, Math.sin(pitch))) * v + 22))
     }
     this.drawRemotes(s,dt,t)
     this.renderer.render(this.scene, this.camera)

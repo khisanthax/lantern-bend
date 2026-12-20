@@ -82,6 +82,10 @@ const combat = multiplayer&&process.argv.includes("combat")
 const furniture = multiplayer&&process.argv.includes("furniture")
 const housing=multiplayer&&process.argv.includes("housing")
 const accountExpansion=multiplayer&&process.argv.includes("account-expansion")
+const bridge=accountExpansion&&process.argv.includes('bridge')
+let assetDirectory='game/dist'
+const rollbackAssets=process.env.LB_QA_ROLLBACK_ASSETS
+if(bridge)assert(rollbackAssets&&existsSync(join(rollbackAssets,'index.html')),'verified local rollback asset directory required')
 const sockets=new WebSocketServer({noServer:true})
 server.on("upgrade",async(req,socket,head)=>{
  socket.on("error",()=>{})
@@ -143,7 +147,7 @@ const settings = (stage,sharedMode=multiplayer?"enabled":"disabled") =>
           woff: "font/woff",
           woff2: "font/woff2",
         }[file.split(".").pop()]
-        return new LocalResponse(readFileSync(join("game/dist", file)), { headers: { "Content-Type": type } })
+        return new LocalResponse(readFileSync(join(assetDirectory, file)), { headers: { "Content-Type": type } })
       },
     },
   })
@@ -379,18 +383,37 @@ try {
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
     if(accountExpansion){
       const state=p=>actions.get(p).state
+      for(const jumper of clients){
+        const id=state(jumper).p.id
+        await button(jumper,'jump').click()
+        await until(()=>!!state(jumper).p.jump,'authoritative first jump')
+        await until(()=>clients.filter(p=>p!==jumper).every(p=>actions.get(p).players.some(r=>r.id===id&&r.jump?.age>0)),'remote airborne position',2500)
+        await until(()=>!state(jumper).p.jump,'landing resets jump',4000)
+      }
+      await a.keyboard.press('Space');await until(()=>state(a).p.jump?.age>=2,'keyboard takeoff');await a.keyboard.press('Space');await until(()=>state(a).p.jump?.launches===2,'authoritative double jump');await until(()=>!state(a).p.jump,'landing')
+      console.log(mode,'all four authenticated browser clients jumped, remote presence synchronized')
       const playerId=p=>p.locator('meta[name="lb-player"]').getAttribute('content')
       const first=clients[1],second=clients[2],third=clients[3],id=await playerId(first),secondId=await playerId(second),thirdId=await playerId(third),world=state(a).id
       await account(a);await click(a,"Managed players");assert.equal(await a.locator('[aria-label="Create managed player"]').count(),0)
       for(let i=1;i<=3;i++)await a.getByText('Forest Friend '+i,{exact:true}).waitFor()
-      await click(a,"Forest Friend 1");await a.getByText('Forest Friend 1',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();assert.equal(await a.locator('code').first().textContent(),guestWords[0]);await click(a,'I’ve saved it')
-      await click(a,'Managed players');await click(a,'Forest Friend 2');await a.getByText('Forest Friend 2',{exact:true}).locator('..').locator('[aria-label="Replace words"]').click();const replacement=await a.locator('code').allTextContents();assert.notEqual(replacement[0],guestWords[1]);await click(a,'I’ve saved it')
+      await click(a,"Forest Friend 1");await a.getByText('Forest Friend 1',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),guestWords[0]);await click(a,'I’ve saved it')
+      await click(a,'Managed players');await click(a,'Forest Friend 2');await a.getByText('Forest Friend 2',{exact:true}).locator('..').locator('[aria-label="Replace words"]').click();await a.locator('code').nth(1).waitFor();const replacement=await a.locator('code').allTextContents();assert.notEqual(replacement[0],guestWords[1]);await click(a,'I’ve saved it')
       await second.reload();await second.getByText('Managed Player Login',{exact:true}).waitFor();await enter(second,replacement[0],replacement[1]);assert.equal(await playerId(second),secondId)
       await account(first);await click(first,'Connect Google');await first.locator('input[name="words"]').fill(guestWords[0]);await first.locator('form input[type=checkbox]').check();await first.locator('form button').click();await click(first,'Fixture Google');await first.locator('[aria-label="Sign out"]').waitFor();assert.equal(await first.getByText('Forest Friend 1',{exact:true}).count(),1)
       assert.equal(await first.locator('a[href="/google/connect"]').count(),0);await click(first,'Play Lantern Bend');await signed(first);assert.equal(await playerId(first),id)
       await first.getByText('Connected',{exact:true}).waitFor({state:'attached'});await until(()=>state(first).id===world,'linked player retained shared world')
       await a.reload();await click(a,'Managed players');assert.equal(await a.getByText('Forest Friend 1',{exact:true}).count(),0);assert.equal(await a.getByText('Forest Friend 2',{exact:true}).count(),1);assert.equal(await playerId(third),thirdId)
       await a.screenshot({path:'evidence/account-expansion-roster-'+mode+'.png'});console.log(mode,'actual scoped three-friend manager, starting password, replacement, Google link and immutable shared membership passed');assert.deepEqual(errors,[])
+      if(bridge){
+        const request=(p,task,data)=>p.evaluate(async({task,data})=>{const r=await fetch('/world/'+task,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});return {status:r.status,body:await r.json()}},{task,data})
+        assert.equal((await request(a,'remove',{world,id:thirdId})).status,200)
+        const pending=await request(a,'invite',{world});assert.equal(pending.status,200);assert.equal(pending.body.managed,true)
+        assetDirectory=rollbackAssets;await mf.setOptions(settings('players','enabled'))
+        await second.reload();await signed(second);assert.equal(await playerId(second),secondId);await second.getByText('Connected',{exact:true}).waitFor({state:'attached'});assert.equal(await button(second,'jump').count(),0)
+        const fourth=await newPlayer('bridge-guest');observe(fourth);await fourth.goto(origin+'/invite#'+pending.body.token);await fourth.getByRole('textbox',{name:'Choose your username'}).fill('Bridge Friend');await fourth.getByText('Name available',{exact:true}).waitFor();await fourth.locator('input[type=checkbox]').first().check();await click(fourth,'Join World');await fourth.getByText('You’re in!',{exact:true}).waitFor();const words=await fourth.locator('code').first().textContent();await click(fourth,'Play');await signed(fourth);await fourth.getByText('Connected',{exact:true}).waitFor({state:'attached'});const fourthId=await playerId(fourth)
+        await a.reload();await click(a,'Managed players');await a.getByText('Bridge Friend',{exact:true}).waitFor();await click(a,'Bridge Friend');await a.getByText('Bridge Friend',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),words);await click(a,'I’ve saved it')
+        assetDirectory='game/dist';await mf.setOptions(settings('players','enabled'));await fourth.reload();await signed(fourth);await fourth.getByText('Connected',{exact:true}).waitFor({state:'attached'});assert.equal(await playerId(fourth),fourthId);assert.equal(state(fourth).id,world);await button(fourth,'jump').click();await until(()=>state(fourth).p.jump?.age>0,'upgraded bridge guest jumps');console.log(mode,'account-aware old-assets bridge accepted a pending new invite, retained scoped password, player ID, shared room and re-upgrade access')
+      }
     }else if(housing){
       const state=p=>actions.get(p).state
       await button(a,"room").click(); await button(a,"house").click()

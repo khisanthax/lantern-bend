@@ -37,3 +37,16 @@ aside .plans{max-height:27dvh;overflow:auto}
  #hud .side{grid-template-columns:repeat(2,48px);top:145px}
 }
 @media(max-height:540px) and (min-width:620px){#deck #stick{bottom:16px}#hud .slot{bottom:126px}}
+
+/* One right-thumb cluster. Pointer events are confined to the two buttons. */
+#deck #combat-controls{right:calc(var(--edge) + 24px);bottom:calc(var(--edge) + 73px);display:flex;align-items:center;gap:7px;pointer-events:none}
+#deck #combat-controls button{pointer-events:auto;touch-action:none;flex:none}
+#deck .jump-action{width:72px;height:72px;min-width:48px;min-height:48px;border-radius:50%;border:3px solid #f7d59a;background:linear-gradient(#286761,#173e42);flex-direction:column;gap:1px;color:#fff0d6}
+.jump-action svg{width:28px;height:28px}
+@media(max-width:850px){#deck #combat-controls{right:calc(var(--edge) + 12px)}#deck .jump-action{width:64px;height:64px}}
+@media(max-width:720px){#deck #combat-controls{bottom:154px}}
+@media(max-width:600px){#deck #combat-controls{bottom:120px}}
+@media(max-width:522px){#deck #combat-controls{bottom:180px;right:var(--edge);gap:5px}#deck .jump-action{width:58px;height:58px}#deck #combat-controls .attack{width:65px;height:65px}}
+@media(max-height:540px) and (min-width:620px){#deck #combat-controls{bottom:68px;right:var(--edge);gap:5px}#deck .jump-action{width:55px;height:55px}#deck #combat-controls .attack{width:64px;height:64px}}
+@media(max-height:540px) and (min-width:620px) and (max-width:740px){#deck #combat-controls{bottom:122px}#deck #combat-controls .attack{width:54px;height:54px}#deck .jump-action{width:50px;height:50px}}
+@media(max-width:380px) and (max-height:650px){#deck #combat-controls{bottom:114px}}

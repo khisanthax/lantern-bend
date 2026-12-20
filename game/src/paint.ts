@@ -97,6 +97,8 @@ export const lighting = {
   bulb: { value: new THREE.Vector3() },
   sight: { value: new THREE.Vector2(1, 1) },
   eye: { value: new THREE.Vector3() },
+  fog: {value:new THREE.Vector3(1000,1001,0)},
+  cameraEye: {value:new THREE.Vector3()},
   asphalt: { value: null as THREE.CanvasTexture | null },
   paper: { value: null as THREE.DataTexture | null },
 }
@@ -149,6 +151,7 @@ export function painted(soft: boolean) {
     uniform float reveal,evening,siege;
     uniform float lampStrength; uniform vec3 bulb,eye;
     uniform vec2 sight;
+    uniform vec3 fog,cameraEye;
     float pool(vec3 d){return 1./(1.+dot(d,d)*1.4);}
     float pane(vec2 p){
       vec2 uv=abs(p);
@@ -217,6 +220,14 @@ export function painted(soft: boolean) {
         float dy=room.y-eye.y-.85;
         float distanceToHero=length(room.xz-eye.xz-dy*sight);
         if(dy>-.64 && smoothstep(.4,1.94,distanceToHero)+.11<fract(dot(gl_FragCoord.xy,vec2(.381,.721))))discard;
+        if(fog.z>.25){
+          vec3 hero=eye+vec3(0.,1.06,0.);
+          vec3 ray=cameraEye-hero;
+          float along=dot(room-hero,ray)/max(.01,dot(ray,ray));
+          vec3 gap=room-hero-ray*clamp(along,0.,1.);
+          float cut=smoothstep(.65,1.8,length(gap*vec3(1.,.55,1.)));
+          if(along>0. && along<1.1 && cut<fract(dot(gl_FragCoord.xy,vec2(.381,.721))))discard;
+        }
       }
       vec2 uv=mark.xy;
       vec3 pigment=texture2D(paper,uv*.54).rgb-.5;
@@ -305,10 +316,11 @@ export function painted(soft: boolean) {
         outgoingLight+=diffuseColor.rgb*vec3(1.44,.82,.45)*pane(sideLight)*(1.-evening)*(1.-smoothstep(.01,.58,abs(local.y)));
       }
       float haze=smoothstep(8.,31.,length(room.xz-eye.xz));
-      outgoingLight=mix(outgoingLight,vec3(.34,.39,.41)*(1.-evening*.81),haze*.56);
+      outgoingLight=mix(outgoingLight,vec3(.34,.39,.41)*(1.-evening*.81),haze*.56*(1.-fog.z));
       `
           : ""
       }
+      outgoingLight=mix(outgoingLight,vec3(.34,.39,.41)*(1.-evening*.81),smoothstep(fog.x,fog.y,length(room.xz-eye.xz))*fog.z);
       #include <opaque_fragment>
     `,
         )
