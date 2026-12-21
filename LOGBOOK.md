@@ -1420,3 +1420,7 @@ codex/compact-menus from c21d6f5 · PRs 43–45 retained. Verified both Dropbox 
 ## 2026-12-21 16:38:41 -05:00 · Compact menus
 
 Compact menu QA · Chrome and Windows WebKit opened every one of 50 Journal details with actual progression, tracking and untracking where eligible. Fixed pager hit interference and explicitly selected standard mode for five-size tracker checks. All six overlays fit eight viewports from 320 to 1888, including 534 px square at 1888 by 786. Captured private pairs. Radial check caught duplicate Close commands, split Back and Close for retest. Independent sign-in, QR, explicit Play, two-session upgrade recovery and rollback passed. Release remains on 598f37c9. Final performance, review and activation pending.
+
+## 2026-12-21 16:44:19 -05:00 · Compact menus
+
+codex/compact-menus on c21d6f5. All 1601 tests passed, audit clean. Chrome and simulated WebKit passed six compact panels at eight sizes and all 50 objective details. Local two-player accounts retained connections and world access. Updated the transfer QA route for Practice and corrected shared header targeting. Chrome furniture wheel timeout under investigation, WebKit passed. Desktop menu frame callbacks 102.3 to 102.6 FPS. Final review and release pending. Development unchanged at 598f37c9.
