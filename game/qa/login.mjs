@@ -163,7 +163,7 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
     },
   })
 // Model an upgrade of the existing manager in a disposable directory.
-const mf = new Miniflare(settings(multiplayer||installation||simplified?"players":"verify"))
+const mf = new Miniflare(settings(multiplayer||installation||simplified||process.argv.includes("menu-logout")?"players":"verify"))
 const errors = []
 let browser
 const sdk =
@@ -362,7 +362,17 @@ try {
     await a.getByText(/Day 1 · Downstairs/).first().waitFor()
     console.log(mode,"solo upstairs voices",await a.evaluate(()=>voices))
   }
-  if(simplified){
+  if(process.argv.includes("menu-logout")){
+    await button(a,"menu").click()
+    const logout=button(a,"logout")
+    assert.equal(await logout.innerText().then(t=>t.toLowerCase()),"log out")
+    assert(await logout.evaluate(el=>!el.nextElementSibling))
+    await logout.click()
+    await a.getByRole("button",{name:"Sign In",exact:true}).waitFor()
+    assert.equal(await a.evaluate(async()=> (await fetch("/access/profile",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json())).signed),false)
+    assert.deepEqual(errors,[])
+    console.log(mode,"bottom menu logout verified")
+  }else if(simplified){
     const activeWorld=p=>p.evaluate(()=>{const id=document.querySelector('meta[name="lb-player"]')?.content;return id?sessionStorage.getItem(id+":lb-active-shared"):null})
     const connected=async(p,previous)=>{
       if(previous!==undefined)await p.waitForFunction(old=>{const id=document.querySelector('meta[name="lb-player"]')?.content,world=id&&sessionStorage.getItem(id+":lb-active-shared");return !!world&&world!==old},previous,{timeout:30000})

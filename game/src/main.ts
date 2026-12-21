@@ -851,7 +851,8 @@ function renderPanel() {
       btn("import", "Import") +
       (player?btn("transfer","Copy Saves","Package","","Copy Saves"):"")+
       "</div>") +
-      "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag sideways · Look around<br>Drag up or down · Raise or lower camera<br>Recenter · Return to default view<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Jump (press twice to double jump)<br>F · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>"
+      "<details><summary>Help</summary><p>Stick or WASD · Move<br>Drag sideways · Look around<br>Drag up or down · Raise or lower camera<br>Recenter · Return to default view<br>Pinch · Zoom<br>Shift · Run<br>E · Use<br>Space · Jump (press twice to double jump)<br>F · Attack<br>R · Rotate<br>Esc · Cancel</p><p>Daylight brightens nights. Waves still arrive. Practice has a separate save.</p></details>" +
+      (player ? btn("logout", "Log Out") : "")
   }
   if (panel === "recovery")
     html =
@@ -1374,6 +1375,9 @@ function doAction(key: string) {
     case "worlds":
       if(player){if(recovery)location.assign("/players");else open(key)}
       break
+    case "logout":
+      void logOut()
+      break
     case "signin-settings":
       if(player)void save().then(ok=>{if(ok||recovery||confirm("Save failed. Leave the game anyway?")){sharedClient?.close();location.assign("/players")}})
       break
@@ -1787,6 +1791,26 @@ let last = performance.now(),
   html = "",
   lastHUD = 0
 let graphicsPaused = false
+let loggingOut = false
+async function logOut() {
+  if (!player || loggingOut || worldLoading || houseBusy) return
+  loggingOut = true
+  try {
+    if (!(await save()) && !confirm("Your latest changes couldn't be saved. Log out anyway?")) return
+    const response = await fetch("/access/logout", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
+    })
+    if (!response.ok) throw Error("Logout failed")
+    sharedClient?.close()
+    try { localStorage.setItem("lb-session-change", crypto.randomUUID()) } catch {}
+    location.replace("/")
+  } catch {
+    alert("Couldn't confirm logout. Check your connection and try again.")
+  } finally {
+    loggingOut = false
+  }
+}
 let accountPaused = false
 function suspend() {
   keys.clear()
