@@ -158,7 +158,7 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
           webp:"image/webp",png: "image/png",
           webmanifest: "application/manifest+json",
         }[file.split(".").pop()]
-        return new LocalResponse(readFileSync(join(assetDirectory, file)), { headers: { "Content-Type": type } })
+        return new LocalResponse(readFileSync(join(assetDirectory===rollbackAssets&&/^\/illustrated\/[1-8]\.webp$/.test(file)?"game/dist":assetDirectory,file)), { headers: { "Content-Type": type } })
       },
     },
   })

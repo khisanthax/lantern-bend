@@ -136,6 +136,35 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain
        assert.equal(await uid(p),p===a?owner:friend)
        await p.locator(".remote-player-tag").first().waitFor({state:"attached"})
      }))
+     if(prior){
+       const guest=await newPlayer("recovery-check")
+       const username="restore_only"
+       const code=await register(guest,username)
+       await button(guest,"worlds").waitFor()
+       const identity=await uid(guest)
+       for(const reset of [false,true]){
+         await guest.goto(origin+"/players");await press(guest,"Sign out")
+         await press(guest,"Sign In")
+         if(reset)await press(guest,"Account Recovery")
+         await guest.locator("[name=username]").fill(username)
+         if(reset){
+           await guest.locator("[name=code]").fill(code)
+           await press(guest,"Continue")
+           await guest.locator("[name=confirmPassword]").fill(password+"updated")
+         }
+         await guest.locator("[name=password]").fill(reset?password+"updated":password)
+         await press(guest,reset?"Reset password":"Sign In")
+         if(reset)await press(guest,"I’ve saved it")
+         await button(guest,"worlds").waitFor()
+         assert.equal(await uid(guest),identity)
+       }
+       for(let i=1;i<=8;i++){
+         const r=await guest.request.get(origin+"/illustrated/"+i+".webp")
+         assert.equal(r.status(),200)
+         assert.equal(r.headers()["content-type"],"image/webp")
+       }
+       console.log("Prior gameplay with current login artwork: fresh account, login, recovery, all eight images passed")
+     }
      console.log(mode,prior?"recovery assets":"re-upgrade","two independent sessions retained")
    }
  }

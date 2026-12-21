@@ -33,6 +33,8 @@ body:has(.plate) #error:not(:empty){position:fixed;top:0;right:0;padding:10px;ba
 #body .plate .extra [hidden]{display:none!important}
 #body .plate .mark:focus-visible{outline:3px solid #fff691;box-shadow:0 0 0 5px #341c13!important}
 #body .plate button.mark::after{content:"";position:absolute;inset:min(0px,calc(50% - 22px)) 0}
+#body .plate[data-page="2"] button.mark:nth-last-child(-n+3){min-height:44px!important}
+#body .plate[data-page="2"] button.mark:nth-last-child(-n+3)::after{inset:0}
 #body .plate .mark:hover{background:#ffed9822!important}
 #body .plate input.mark:not([type=checkbox]),#body .plate code.mark{font:bold max(16px,1.95cqw) Georgia,serif!important;color:#24120d!important;text-align:left;cursor:text;user-select:text;padding:0 1cqw!important;scroll-margin:90px}
 #body .plate input.mark::placeholder{color:transparent}

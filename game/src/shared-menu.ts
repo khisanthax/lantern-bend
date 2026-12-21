@@ -44,6 +44,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
    const words=el("code",data.code);words.className="world-code"
    const url=location.origin+"/#world="+data.code.replaceAll(" ","-")
    if(data.enabled){
+     status.setAttribute("aria-live","polite")
      box.append(words,el("small","Only share with friends. Anyone with this code can ask to join."))
      const img=el("img");img.alt="World QR code";img.width=240;img.hidden=true
      const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);status.textContent="Copied!"}catch{status.textContent="Select the three words to copy them."}}
@@ -240,6 +241,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
     if(requested!==revision||!box.isConnected)return
     const change=button("Regenerate Code",()=>access(world,"regenerate"))
     const allow=el("input");allow.type="checkbox";allow.checked=data.enabled;allow.setAttribute("aria-label","Allow new joins")
+    allow.title="Allow new joins"
     allow.onchange=async()=>{
       allow.disabled=true
       try{await worldRequest("code",{world:world.id,mode:allow.checked?"enable":"disable",confirm:true})}

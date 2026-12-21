@@ -64,3 +64,36 @@ aside .lb-plate .live-list>strong{color:#fff2cc}
 aside .lb-plate .live-list .shared-member button{padding:4px!important}
 aside .lb-plate .live-list .shared-member{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-evenly}
 aside:has(.lb-plate)>.shared-world-settings>.lb-plate+label{color:#fff5cf}
+
+/* A card is the original cut-out, with live text and a real Play button. */
+@media(min-width:760px) and (min-height:485px){
+ aside .lb-plate:is([data-screen="11"],[data-screen="12"]) .live-list{
+   padding:0!important;background:#241722!important;gap:.75cqw;align-items:start
+ }
+ aside:has(.lb-plate) .lb-plate .live-list .world-list-card{
+   display:block;position:relative;aspect-ratio:596/84;min-height:0;border:0;
+   background:url(/illustrated/12.webp) 50% 45.4% / 139.26% auto no-repeat;box-shadow:none;
+ }
+ aside:has(.lb-plate) .lb-plate .live-list .world-list-card:nth-child(3n+2){background-position-y:68.8%}
+ aside:has(.lb-plate) .lb-plate .live-list .world-list-card:nth-child(3n){background-position-y:92.4%}
+ aside .lb-plate .live-list .world-list-card:before{display:none}
+ aside .lb-plate .live-list .world-list-card :is(strong,small,button){position:absolute;left:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:35%;font-family:Georgia,serif}
+ aside .lb-plate .live-list .world-list-card strong{top:9%;font-size:1.9cqw}
+ aside .lb-plate .live-list .world-list-card small{top:38%;font-size:1.28cqw;width:32%}
+ aside .lb-plate .live-list .world-list-card small+small{top:61%;width:19%}
+ aside .lb-plate .live-list .world-list-card small+small+small{left:58%;width:11%;font-size:1cqw;top:65%}
+ aside:has(.lb-plate) .lb-plate .live-list .world-list-card button:first-of-type{
+   inset:12% 2% auto auto;width:21%!important;height:73%;font-size:0;background:none;border:none;box-shadow:none;color:transparent;margin:0
+ }
+ aside:has(.lb-plate) .lb-plate .live-list .world-list-card button:last-of-type{
+   left:69%;top:26%;width:7%!important;height:52%;min-width:0;min-height:32px!important;margin:0;padding:0;background:#492f20;color:#fff1be;font-size:1.35cqw
+ }
+}
+aside .lb-plate .live-list:has(>strong:only-child){background:#231527!important;align-content:center}
+aside .lb-plate .live-list>strong{font-size:max(16px,2cqw)}
+aside .lb-plate[data-screen="16"] input[type=checkbox]{
+ appearance:none;cursor:pointer;border-radius:20px!important;background:#4f3933!important;min-height:0!important;padding:0!important
+}
+aside .lb-plate[data-screen="16"] input[type=checkbox]:checked{background:#163b38!important}
+aside .lb-plate[data-screen="16"] input[type=checkbox]:before{content:"";position:absolute;left:4%;width:44%;height:90%;border-radius:50%;background:#ffd586;border:1px solid #31170d}
+aside .lb-plate[data-screen="16"] input[type=checkbox]:checked:before{left:52%}
