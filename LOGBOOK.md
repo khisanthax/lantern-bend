@@ -1408,3 +1408,7 @@ PR #45 merged as c21d6f5 after independent integration approval. Clean detached 
 ## 2026-12-21 16:13:39 -05:00 · Radio and yard
 
 Clean c21d6f5 passed 1664 checks. Independent deployment review APPROVED exact main, operator, prior and candidate for development only. Verified 383 prior runtime paths, installation metadata and anonymous login and room denial. Separate four-player Chrome run without concurrent regression load measured 99.0–99.3 FPS, both warning playbacks started on floor zero before climbing, ownership retained through recovery. Rollback pinned at 1a27a41d. Staging underway, activation and hosted confirmation outstanding.
+
+## 2026-12-21 16:19:11 -05:00 · Radio and yard
+
+PR #45 merged main c21d6f5 deployed to private development. Verified enabled 598f37c9-9140-4c2c-8048-1a2c1491f826 matches the approved release and active receipt. Rollback 1a27a41d-413d-4656-bf82-fa2d5ce53975 retained. Remembered disposable identity, membership and personal slot remained available. Protected movie, Skip, logout control and Audio menu passed. All 78 opening assets matched authenticated hashes and denied anonymous access. Fresh isolated hosted Chrome session played static, intro and one interrupted-call stairs warning with caption and direction while downstairs at the foot. No account or world resets. Four-player checks local. Physical iPad listening and external Google interaction unverified. Windows WebKit local MP4 playback limitation remains.
