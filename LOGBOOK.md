@@ -1444,3 +1444,7 @@ Main 68f6586 clean reconstruction matched all 392 tested files. Audit clean, 166
 ## 2026-12-21 17:12:07 -05:00 · Compact menus
 
 PR #46 main 68f6586 deployed and verified on private development, active e1a1c36f-6bef-4e4c-bbe4-dadcf06a00ca. Preflight 401 resolved after rechecking unchanged receipt and absence of activation intent. Approved fingerprint and all 80 protected media files matched, anonymous denial passed. Returning managed identity, personal slot, membership, protected movie, Skip, logout control and Audio verified. Two simultaneous disposable players passed QR, explicit Play, role-specific menus, reconnect and recovery. Hosted creator join 1400 ms, room reentry 310 ms. Retain 598f37c9-9140-4c2c-8048-1a2c1491f826 via guarded rollback:candidate. No resets. Physical devices and live external Google sign-in remain unverified. Private evidence retained locally.
+
+## 2026-12-21 17:32:16 -05:00 · Gameplay refinements
+
+Started codex/gameplay-refinements from 68f6586. Reviewed prior release and approved decisions. Radio and yard already implemented; confirm with existing QA. Reproduced source-level gaps: viewport-based tablet classification, bag capacity restrictions, bag-only ingredient checks, abrupt movie cut, no general furniture markers. Current live e1a1c36f, previous 598f37c9; no changes to live data. Acceptance matrix created.
