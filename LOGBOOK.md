@@ -903,3 +903,11 @@ Main 5542750 (PRs #32 and #33) independently approved and deployed to existing d
 - M4 tested. Sound mute is per listener and independent of music. Review found a missing stereo API could interrupt rendering. Added mono fallback and tested device errors.
 - M5 local production build passed, npm test 58 + 1,535 passed. Chromium solo and four authenticated shared listeners passed (login.mjs chromium multiplayer moans). Edge earlier solo/shared passed before fallback. First combat probe timed out. After Jump gestures in invited documents, combat moans recorded 6/3/3/3 total starts with at least two per client after wave detection. Solo sample 101.8 FPS, p95 10.7 ms. Disposable sessions only. No authentication or save format changes.
 - M6 pending. Windows WebKit lacked Web Audio. Physical iPad listening, release review and hosted verification remain. No deployment. Last recorded development 8ea1285d, rollback e3ce2e01.
+
+## 2026-12-20 20:02 -05:00 · Defense sounds · PR #35
+
+D1 TESTED. Monitor replicated and local durability, ignore repeated snapshots, repairs and stale ticks. Replace generic text tones. D2 TESTED. Door, barricade, furniture and window cues have three variants per damage stage. Scrapes follow movement. Critical double strikes at ≤25%, distinct collapse at zero. Five focused checks passed. Chrome offline render of twelve simultaneous breaks limited to three voices, peak 0.289, dominant channel reversed with camera.
+
+D3 TESTED locally. 1,598 tests and build passed. Four authenticated Chromium wave clients each played two impacts. Solo sample 102.6 FPS p95 10.6 ms. No visual, networking, authentication or storage changes. Prior development disposable identity, appearance and membership checks passed. Physical listening pending.
+
+D4 IN PROGRESS. Owner authorized private activation only after QA, independent approval, integration and fresh reproduction. Current 8ea1285d verified with matching rollback inputs. Use approved operator rollback:candidate on critical regression. No live change yet.

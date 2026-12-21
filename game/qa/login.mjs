@@ -183,7 +183,12 @@ async function newPlayer(identity = "fixture",standalone=false) {
     if(typeof AudioContext==="undefined")return
     const original=AudioNode.prototype.connect
     const targets=new WeakMap()
-    window.voices={played:0,active:0,peak:0}
+    const begin=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer?.sampleRate===22050&&targets.get(targets.get(this)) instanceof StereoPannerNode)voices.impacts++
+      return begin.apply(this,args)
+    }
+    window.voices={impacts:0,played:0,active:0,peak:0}
     AudioNode.prototype.connect=function(node,...args){
       if(node instanceof AudioNode)targets.set(this,node)
       return original.call(this,node,...args)
@@ -766,6 +771,7 @@ try {
       const counts=await Promise.all(clients.map(p=>p.evaluate(()=>voices.played)))
       await Promise.all(clients.map((p,i)=>p.waitForFunction(n=>voices.played>=n+2,counts[i],{timeout:40000})))
       for(const p of clients)assert((await p.evaluate(()=>voices.peak))<=2)
+      await Promise.all(clients.map(p=>p.waitForFunction(()=>voices.impacts>=2,null,{timeout:60000})))
       console.log(mode,"four active wave listeners",await Promise.all(clients.map(p=>p.evaluate(()=>voices))))
       assert.deepEqual(errors,[])
     }else if(process.argv.includes("moans")){
