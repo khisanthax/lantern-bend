@@ -1340,3 +1340,7 @@ Continuing PR 41 from e370ff5. Verified archive content hash and 26 source check
 ## 2026-12-21 10:25:30 -05:00 · Private illustrated workflow candidate
 
 4f93902 verified on GitHub PR 41. No originals or runtime images tracked. Chrome passed 80 screen and viewport source/overflow checks and both linking directions. Corrected list sizing and mobile preset controls, clean retest running. Four mixed players 1802 s, 10792/10792 actions, zero disconnects, peak 20 moves/s, p95 5167–5369 ms under heavy concurrent load. Subsequent Chrome multiplayer and account expansion passed, action p95 73–143 ms in shorter run. No live changes. Development 5830e334. Approval and compatible rollback version pending.
+
+## 2026-12-21 10:33:40 -05:00 · Rollback rehearsal passed with illustrated sign-in
+
+PR 41 head 1295c04. Clean private install and build, zero audit findings and 1616 tests at 4f93902. UI follow-up verified Chrome and WebKit full preview routes, four viewport captures per screen, 280 ms local cold landing, 1701 ms login, list 176 ms, room 175 ms and 96 MB Chrome heap. Prior gameplay with current Worker and eight sign-in assets passed fresh registration, sign-in, recovery and retention of two shared sessions through re-upgrade. Chrome and WebKit multiplayer passed. Review pending isolated endurance and remaining release gates. Development still 5830e334, compatible recovery deployment not activated.
