@@ -1238,3 +1238,7 @@ Chrome and Edge observed solo and four simultaneous signed listeners with indepe
 ## 2026-12-20 19:56:46 -05:00 · Zombie audio verified locally and queued in draft PR 35
 
 Independent reviewer APPROVED 69d587d on codex/zombie-moans for inclusion in the next release after mono fallback correction. Build and 1593 checks passed. Chromium solo sample 101.8 FPS, p95 10.7 ms. Four disposable signed listeners passed independent mute with music off and active wave checks (6/3/3/3 total calls, peak one each). Initial timeout resolved with explicit post-navigation Jump gestures. Windows WebKit lacks Web Audio. Physical listening and final integrated release verification pending. No login or save code changes. No deployment. Last recorded development 8ea1285d, rollback e3ce2e01.
+
+## 2026-12-20 19:57:47 -05:00 · Defensive audio expansion started
+
+69d587d on codex/zombie-moans. D1 IN PROGRESS replace notification tones with authoritative durability changes. D2 varied directional samples and bounded mixing, D3 solo and shared wave checks, D4 review, integration and private deployment NOT STARTED. Prior moan tests remain recorded. No new measurements, account or save changes or deployment. Last recorded 8ea1285d, rollback e3ce2e01.
