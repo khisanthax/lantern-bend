@@ -61,6 +61,11 @@ body:has(.plate) #error:not(:empty){position:fixed;top:0;right:0;padding:10px;ba
  body:has(.plate) main{overflow:clip visible}
  #body .plate code.mark{font-size:11px!important}
 }
+body:has(.plate[data-page="1"]){height:100dvh;overflow:hidden;background:#201622 url(/illustrated/1.webp) center/cover}
+body:has(.plate[data-page="1"]) main{height:100%;padding:0;background:rgba(28,16,33,.32);backdrop-filter:blur(16px)}
+#body:has(.plate[data-page="1"]){height:100dvh;display:grid;align-items:center}
+#body .plate[data-page="1"]{margin-block:0}
+#body .plate[data-page="1"] .extra{display:none}
 @media print{body:has(.plate) *{visibility:hidden}body:has(.plate) code.mark{visibility:visible!important;position:fixed!important;top:20%!important;left:10%!important;width:80%!important;color:black!important}}
 </style></head>
 <body>

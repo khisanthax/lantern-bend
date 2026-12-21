@@ -139,6 +139,7 @@ const icons = {
   UsersRound,
 }
 type Icon = keyof typeof icons
+const objectiveIcons:Record<string,Icon>={radio:"Volume2",camera:"RotateCw",journal:"BookOpen",cupboard:"Archive",store:"Package",stove:"CookingPot",inspect:"Square",workshop:"Hammer",bat:"Swords",swing:"Swords",target:"Shield",rest:"BedDouble",sleep:"Moon",look:"Shirt",move:"Armchair",window:"Square",map:"Map",exit:"DoorClosed",fiber:"Flower2",hand:"Hammer",pine:"TreePine",berries:"Cherry",water:"GlassWater",care:"Heart",trap:"Shield",weapon:"Swords",door:"DoorClosed",neighbor:"House",garden:"Flower2",scrap:"Box",landmark:"Map",trade:"Hammer",upgrade:"Hammer",sewing:"Shirt",forest:"TreePine",timber:"Axe",mine:"Mountain",cover:"Shield",wave:"Moon",repair:"Hammer"}
 const iconMarkup: Partial<Record<Icon, string>> = {}
 const ico = (i: Icon) => (iconMarkup[i] ??= createElement(icons[i]).outerHTML)
 let category:string="Bedroom",managedFurniture=""
@@ -284,6 +285,7 @@ let timeout = 0,
   rot = 0,
   ghost: Point | null = null
 toast.hidden = true
+import {trackButton,headingArt,setting,topic,phonograph,pages,tile} from "./compact"
 import {drawMenuArt} from "./drawer"
 import {Radio} from "./radio"
 import "./radio.css"
@@ -654,9 +656,11 @@ async function loadPersonalAfterConnectionFailure(message:string){
 }
 let backupRevision:State|undefined,canHost=false
 let inviteFromDrawer=false,createFromDrawer=false
-let drawer=1,helpPage=0,backupAvailable=false
+let gridPage=0,gearOpen=false,detailOpen=false
+let drawer=1,helpPage=-1,backupAvailable=false
 const parentPage:Record<number,number>={2:1,3:2,4:2,5:1,6:5,7:5,8:5,9:2,10:9,11:9,12:1,14:1,15:2,16:5}
 function navigateDrawer(page:number){
+ helpPage=-1
  drawer=page
  if(page===9){backupAvailable=false;backupRevision=undefined}
  if(page===3){canHost=false;void worldRequest<{host:boolean}>("list",{}).then(list=>{if(panel==="menu"&&drawer===3&&list.host){canHost=true;renderPanel()}}).catch(()=>{})}
@@ -732,6 +736,7 @@ function open(name: string) {
     recipe = ""
   }
   pad.reset()
+  if(panel!==name){gearOpen=false;gridPage=0}
   panel = name
   journalTracker.hidden=true
   if(s.slot==="normal"&&(name==="journal"||name==="town"||name==="map"))cmd({type:"lesson",key:name==="journal"?"journal":"map"})
@@ -816,18 +821,25 @@ function renderPanel() {
   let html = ""
   if(panel==="journal"){
     const group=quests.filter(q=>journalTab==="Completed"?completed(s,q):journalTab==="Upcoming"?!completed(s,q)&&!unlocked(s,q):!completed(s,q)&&unlocked(s,q))
-    const selected=quests.find(q=>q.id===journalSelected)
-    html=heading("Survivor’s Journal")+(player?"<details><summary>Playing together</summary><p>Open Worlds to create a shared world or copy your personal world. Invite from Account and send your friend the private QR. They choose a username and join. Follow names above teammates, defend the same house, and use the shared cupboard to exchange supplies. Return to My World from Menu; your personal save stays separate.</p></details>":"")+`<p>${quests.filter(q=>completed(s,q)).length}/${quests.length} · ${s.p.xp.survivor||0} XP</p><div class="journal-tabs">${["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")}</div>`
-    if(selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${s.slot==="normal"&&!completed(s,selected)&&canDefer(selected.id)?btn("later-"+selected.id,p.xp["later_"+selected.id]?"Resume objective":"Do later"):""}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
-    let lastChapter=0
-    html+=group.map(q=>{const n=progress(s,q);const chapter=q.chapter!==lastChapter?`<h2 class="quest-chapter">${["Welcome Home","Know Your House","Gather Supplies","Learn to Craft","Fortify Your Home","Survive the Night"][q.chapter-1]}</h2>`:"";lastChapter=q.chapter;return chapter+`<div class="quest-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<span>${completed(s,q)?"✓ ":""}${q.title}<small>${q.location} · ${n.done}/${n.total} · ${q.reward} XP</small></span>${btn("jdetail-"+q.id,"Details")}</div>`}).join("")
+    if(detailOpen)gridPage=Math.max(0,Math.floor(group.findIndex(q=>q.id===journalSelected)/6))
+    gridPage=Math.min(gridPage,Math.max(0,Math.ceil(group.length/6)-1))
+    const slice=group.slice(gridPage*6,gridPage*6+6)
+    const selected=(detailOpen?quests:slice).find(q=>q.id===journalSelected)||slice[0]
+    html=headingArt(0,detailOpen?"jgrid":"journalback")
+    if(detailOpen&&selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${s.slot==="normal"&&!completed(s,selected)&&canDefer(selected.id)?btn("later-"+selected.id,p.xp["later_"+selected.id]?"Resume objective":"Do later"):""}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
+    else{
+      html+='<div class="journal-tabs">'+["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")+'</div>'
+      html+='<div class="tiles-six">'+slice.map(q=>{
+        const n=progress(s,q)
+        return tile("jdetail-"+q.id,q.title,q.id,ico(objectiveIcons[q.id]||(q.icon in icons?q.icon:"Star") as Icon),q===selected,completed(s,q),n.done+"/"+n.total)
+      }).join("")+'</div><div class="panel-actions">'+pages(gridPage,group.length)
+      if(selected)html+=btn("jdetail-"+selected.id,selected.title,undefined,"",selected.title.length>18?"Details":selected.title)+(!completed(s,selected)&&unlocked(s,selected)?trackButton(selected.id,!!s.p.xp["track_"+selected.id]):"")
+      else html+="No objectives here"
+      html+='</div>'
+    }
+    if(detailOpen)html+='<p>'+quests.filter(q=>completed(s,q)).length+'/'+quests.length+' · '+(s.p.xp.survivor||0)+' XP</p>'+(player?'<details><summary>Playing together</summary><p>Add a code in My Worlds, then choose Play. Owners can share a world code. Follow teammates by name and use the cupboard to exchange supplies. Choose Solo to return to your separate personal save.</p></details>':'')
   }
   const itemIcon = (k: string) => picture(k, ico(supplyIcon(k)))
-  const setting = (id:string,word:string,value:string,_icon?:Icon)=>{
-    const page=id==="quiet"||id==="music"?7:["quality","swap","light","fps"].includes(id)?6:8
-    const index=["quality","swap","light","fps","reduced","tips","touchHUD","touchOpacity","quiet","music"].indexOf(id)%4
-    return '<button class="illustrated-setting" data-do="'+id+'" aria-label="'+word+' · '+value+'"><img alt="" src="/opening/label'+page+'-'+index+'.webp"><span>'+value+'</span></button>'
-  }
   const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
   if (panel === "username")
     html = heading("Username") + '<section id="username-settings"></section>' + btn(player?"account":"menu",player?"Account":"Menu")
@@ -835,7 +847,7 @@ function renderPanel() {
     html='<h1>Lantern Bend</h1>'+btn("single-player","Single Player","House","primary","Single Player")+btn("worlds","Multiplayer","UsersRound","","Multiplayer")
     if(!personalExists||!practiceExists)html+=btn("transfer","Copy Safari Saves","Package","","Copy Saves")
   }
-  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Multiplayer")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players"):"")+(sharedEnabled?'<section class="shared-world-settings"></section>':panel==="worlds"?'<p>Multiplayer is temporarily unavailable.</p>'+btn("single-player","Single Player","House"):"")+(startPending?btn("back-start","Back"):btn("menu","Menu"))
+  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Multiplayer")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players"):"")+(sharedEnabled?'<section class="shared-world-settings"></section>':panel==="worlds"?'<p>Multiplayer is temporarily unavailable.</p>'+btn("single-player","Single Player","House"):"")+(startPending?btn("back-start","Back"):btn("returnDrawer","Back"))
   if(panel==="install")
     html=heading("Add to Home Screen")+
       '<img class="install-icon" src="/app-icon-180.png" width="86" height="86" alt="Lantern Bend app icon">'+
@@ -853,14 +865,14 @@ function renderPanel() {
       '<label for="transfer-slots">Worlds to copy</label><select id="transfer-slots"><option value="both">Personal and Practice</option><option value="normal">Personal only</option><option value="practice">Practice only</option></select>'+
       btn("transfer-import","Open Copy","Package","primary","Open Copy")+
       '<p id="copy-status" role="status"></p>'+
-      (startPending?btn("back-start","Back"):btn("menu","Menu"))
+      (startPending?btn("back-start","Back"):btn("returnDrawer","Back"))
   if (panel === "menu") {
     const toggle = (on: boolean) => (on ? "On" : "Off")
     const page=drawer===1&&sharedClient?13:drawer===2&&sharedClient?14:drawer
     const nav=(n:number,name:string)=>btn("drawer"+n,name)
     const art=(key:string,name:string,img:string)=>'<button class="engraved" data-do="'+key+'" aria-label="'+name+'"><img src="/opening/'+img+'.webp" alt="'+name+'"></button>'
     const title=["","Personal World","Worlds","Multiplayer","Practice","Settings","Display","Audio","Controls","Saves","Transfer","Restore save?","Account","Shared World","Worlds","Practice","Help"][page]
-    html='<header>'+(drawer!==1?btn("drawerback","Back"):"")+'<h1>'+title+'</h1>'+square("close","Close","X")+'</header>'
+    html=[6,7,8,16].includes(page)?headingArt(({6:2,7:3,8:4,16:5} as Record<number,number>)[page],"drawerback"):'<header>'+(drawer!==1?btn("drawerback","Back"):"")+'<h1>'+title+'</h1>'+square("close","Close","X")+'</header>'
     switch(page){
       case 1:case 13:
         html+=(sharedClient?"<small>Friends keep playing</small>":"")+art("close","Resume","main0")+art("drawer2","Worlds","main1")+art("drawer5","Settings","main2")+(player?art("account","Account","main3")+btn("logout","Log Out"):btn("username","Username","Star"))
@@ -870,14 +882,14 @@ function renderPanel() {
       case 4:html+='<img class="scenelet" alt="" src="/opening/night.webp"><p>Night 3 · Separate save</p>'+btn("practice",practiceExists?"Resume":"Start","Play","primary");break
       case 5:html+=["Display","Audio","Controls","Help"].map((name,i)=>art("drawer"+[6,7,8,16][i],name,"settings"+i)).join("");break
       case 6:html+=setting("quality","Graphics",modes[view.mode],"Palette")+setting("swap","Art",view.style,"Palette")+setting("light","Daylight",toggle(view.daylight),"Sun")+setting("fps","Stats",toggle(!readout.hidden));break
-      case 7:html+='<img class="scenelet" alt="" src="/opening/gramophone.webp">'+setting("quiet","Sounds",toggle(!sound.silent),"Volume2")+setting("music","Music",toggle(sound.playing),"Music2");break
+      case 7:html+=phonograph+setting("quiet","Sounds",toggle(!sound.silent),"Volume2")+setting("music","Music",toggle(sound.playing),"Music2");break
       case 8:html+=setting("reduced","Motion",view.reduced?"Reduced":"Full")+setting("tips","Hints",toggle(tips),"Star")+setting("touchHUD","Touch HUD",radial.mode)+(radial.enabled?setting("touchOpacity","Opacity",radial.opacity):"");break
       case 9:html+=btn("save","Save","Save")+(backupAvailable?nav(11,"Restore"):"")+nav(10,"Transfer");break
       case 10:html+=btn("export","Export")+btn("import","Import")+(player?btn("transfer","Copy Saves","Package","","Copy"):"");break
       case 11:html+="<p>Replace current "+(slot==="normal"?"personal":"practice")+" progress with Day "+backupRevision?.day+" · revision "+backupRevision?.tick+"."+backupRevision?.seq+"?</p>"+nav(9,"Cancel")+btn("backup","Restore","Undo2");break
       case 14:html+="<p>Shared progress saves automatically.</p>"+(sharedRole==="owner"?btn("invitefromdrawer","Invite"):"")+nav(3,"Multiplayer")+btn("single-player","Solo")+btn("transfer","Copy Saves");break
       case 15:html+=art("close","Resume","main0")+btn("retry","Restart Night 3")+btn("return","Return to personal world");break
-      case 16:html+=["Movement","Combat","Building"].map((word,i)=>btn("help"+i,word)).join("")+"<p>"+["Use the stick or WASD. Drag to look. Pinch or scroll to zoom. Jump twice for a double jump. Shift to run.","Attack or press F. Select weapons in Bag. Tap nearby objects or press E to use.","Open Room. Carry furniture, rotate with R and place it. Choose Barricade near an opening. Escape cancels."][helpPage]+"</p>";break
+      case 16:html+=helpPage<0?["Movement","Combat","Building"].map((word,i)=>topic(i,word)).join(""):"<p>"+[radial.enabled?"Move with the stick. Drag to look, pinch to zoom. Tap Jump twice for a double jump.":"Use WASD or the stick. Drag to look. Pinch or scroll to zoom. Jump twice for a double jump. Shift to run.",radial.enabled?"Tap Attack. Open the equipment wheel to switch weapons. Tap nearby objects to use them.":"Attack or press F. Select weapons in Bag. Tap nearby objects or press E to use.",radial.enabled?"Open Actions, then Room. Carry furniture and use the furniture wheel to rotate, place or cancel. Choose Barricade near an opening.":"Open Room. Carry furniture, rotate with R and place it. Choose Barricade near an opening. Escape cancels."][helpPage]+"</p>";break
     }
   }
   if (panel === "recovery")
@@ -971,7 +983,7 @@ function renderPanel() {
       meal: "Eat",
     }
     html =
-      heading("Backpack") +
+      heading("Backpack") + btn("equipmentGrid","Equipment","Swords") +
       '<div class="counts">' +
       ico("Backpack") +
       slots(p.bag) +
@@ -1162,12 +1174,26 @@ function renderPanel() {
       btn("map", "Town map", "Map")
   }
   const scroll = aside.scrollTop
-  if(panel==="bag"&&p.xp.quest_radio)html+="<p>📻 Radio · Personal</p>"+(radio.replayable?btn("replaycue","Replay broadcast"):"")
-  if(panel==="journal"&&s.slot==="normal"&&!p.xp.done_camera)html=html.replace("</header>","</header>"+btn("skipcamera","Skip camera"))
-  aside.classList.toggle("parchment",panel==="menu")
+  if(panel==="bag"&&gearOpen){
+    const w=kit(s),keys=Object.keys(p.bag).filter(k=>p.bag[k]>0&&(tool(k)||weapon(k)||gearSlot(k)||packs[k]))
+    gridPage=Math.min(gridPage,Math.max(0,Math.ceil(keys.length/6)-1))
+    const slice=keys.slice(gridPage*6,gridPage*6+6)
+    const active=slice.includes(chosen)?chosen:slice[0]
+    const worn=(k:string)=>w.pack===k||Object.values(w.wear).includes(k)
+    const equipped=(k:string)=>worn(k)||(w.weapon||p.held||"bat")===k
+    html=headingArt(1,"backpackGrid")+'<div class="tiles-six">'+slice.map(k=>tile("selectgear-"+k,friendly(k),k,itemIcon(k),active===k,equipped(k),String(p.bag[k]))).join("")+'</div><div class="panel-actions">'+pages(gridPage,keys.length)
+    if(active)html+=btn("gearinfo-"+active,friendly(active))+(equipped(active)&&!worn(active)?"✓":btn("wearitem-"+active,worn(active)?"Remove":"Equip",undefined,"primary"))
+    html+='</div>'
+  }
+  if(panel==="bag"&&!gearOpen&&p.xp.quest_radio)html+="<p>📻 Radio · Personal</p>"+(radio.replayable?btn("replaycue","Replay broadcast"):"")
+  if(panel==="journal"&&detailOpen&&journalSelected==="camera"&&s.slot==="normal"&&!p.xp.done_camera)html+=btn("skipcamera","Skip camera")
+    const compact=panel==="journal"||panel==="bag"&&gearOpen||panel==="menu"&&[6,7,8,16].includes(drawer)
+  aside.classList.toggle("compact",compact)
+  aside.classList.toggle("parchment",panel==="menu"&&!compact)
   if(panel==="account"&&player&&!standalone)html+=btn("install","Add to Home Screen","ArrowUpFromLine","","Install")
+  const focus=aside.contains(document.activeElement)?(document.activeElement as HTMLElement)?.dataset.do:""
   aside.innerHTML = html
-  if(panel==="menu"||panel==="account"&&!startPending)drawMenuArt(aside,panel==="account"?12:drawer===1&&sharedClient?13:drawer===2&&sharedClient?14:drawer,slot==="practice",practiceExists)
+  if((!compact&&panel==="menu")||(panel==="account"&&!startPending))drawMenuArt(aside,panel==="account"?12:drawer===1&&sharedClient?13:drawer===2&&sharedClient?14:drawer,slot==="practice",practiceExists)
   if(panel==="start")illustrate(aside,9,[[aside.querySelector('[data-do="single-player"]'),52,87,111,97],[aside.querySelector('[data-do="worlds"]'),169,87,120,97]],166)
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
   if(sharedEnabled&&(panel==="account"||panel==="worlds"))void sharedMenu(aside.querySelector<HTMLElement>(".shared-world-settings")!,{
@@ -1178,6 +1204,16 @@ function renderPanel() {
   if (labelNode) labelNode.textContent = displayName()
   aside.dataset.panel = panel
   aside.scrollTop = scroll
+  if(compact){
+   const slider=aside.querySelector<HTMLInputElement>('input[type=range]')
+   if(slider)slider.oninput=()=>{
+    const value=[15,25,40][Number(slider.value)]
+    radial.setOpacity(value)
+    slider.setAttribute("aria-valuetext",radial.opacity)
+    slider.nextElementSibling!.textContent=radial.opacity
+   }
+   if(focus)(aside.querySelector<HTMLButtonElement>('[data-do="'+CSS.escape(focus)+'"]')||aside.querySelector("button"))?.focus({preventScroll:true})
+  }
 }
 function nearest(kind?: string) {
   let best: (typeof s.items)[number] | undefined
@@ -1229,6 +1265,8 @@ function doAction(key: string) {
   const quests=s.slot==="practice"?legacy:routeQuests
   if(key==="menu")drawer=1
   if(key==="backup"&&sharedClient)return
+  if(key==="returnDrawer"){navigateDrawer(drawer);return}
+  if(key==="drawerback"&&drawer===16&&helpPage>=0){helpPage=-1;renderPanel();return}
   if(key==="drawerback"){navigateDrawer(parentPage[drawer]||1);return}
   if(/^drawer[0-9]+$/.test(key)){navigateDrawer(Number(key.slice(6)));return}
   if(/^help[0-2]$/.test(key)){helpPage=Number(key.slice(4));renderPanel();return}
@@ -1265,10 +1303,17 @@ function doAction(key: string) {
   }
   if(key==="replaycue"){close();radio.replay(s);return}
   if(key==="skipcamera"){cmd({type:"lesson",key:"skip"});close();return}
-  if(key==="journal"){journalTab=["Active","Upcoming","Completed"][s.p.xp.journal_tab||0]||"Active";journalSelected=quests[(s.p.xp.journal_selected||0)-1]?.id||"";open("journal");return}
+  if(key==="equipmentGrid"||key==="backpackGrid"){gearOpen=key==="equipmentGrid";gridPage=0;renderPanel();aside.scrollTop=0;return}
+  if(key==="prevpage"||key==="nextpage"){gridPage=Math.max(0,gridPage+(key==="nextpage"?1:-1));renderPanel();return}
+  if(parts[0]==="selectgear"){chosen=parts[1];renderPanel();return}
+  if(parts[0]==="gearinfo"){gearOpen=false;doAction("item-"+parts[1]);return}
+  if(parts[0]==="wearitem"){chosen=parts[1];doAction(["bat","axe","cup"].includes(chosen)?"equip":"usegear-"+chosen);return}
+  if(key==="journalback"){close();return}
+  if(key==="jgrid"){detailOpen=false;renderPanel();aside.scrollTop=0;return}
+  if(key==="journal"){detailOpen=false;gridPage=0;journalTab=["Active","Upcoming","Completed"][s.p.xp.journal_tab||0]||"Active";journalSelected=quests[(s.p.xp.journal_selected||0)-1]?.id||"";open("journal");return}
   if(key==="jcollapse"){if(sharedClient)cmd({type:"journal-settings",collapsed:!s.p.xp.quest_collapsed});else{s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true}return}
-  if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";if(sharedClient)cmd({type:"journal-settings",tab:Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab)),selected:0});else{s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true}renderPanel();return}
-  if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";if(sharedClient)cmd({type:"journal-settings",selected:q.order+1,tab:["Active","Upcoming","Completed"].indexOf(journalTab)});else{s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true}open("journal")}return}
+  if(parts[0]==="jtab"){detailOpen=false;gridPage=0;journalTab=parts[1];journalSelected="";if(sharedClient)cmd({type:"journal-settings",tab:Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab)),selected:0});else{s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true}renderPanel();return}
+  if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){detailOpen=true;journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";if(sharedClient)cmd({type:"journal-settings",selected:q.order+1,tab:["Active","Upcoming","Completed"].indexOf(journalTab)});else{s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true}open("journal")}return}
   if(parts[0]==="later"){cmd({type:"journal-later",id:parts[1]});close();return}
   if(parts[0]==="patch"){
     const goal=({wood:"gather",berry:"berries"} as Record<string,string>)[parts[1]]||parts[1]
@@ -1823,7 +1868,9 @@ window.onkeydown = (e) => {
   if (e.code === "Escape") {
     if (!recovery) {
       if(!startPending&&["transfer","worlds","account"].includes(panel))navigateDrawer(drawer)
-      else if(panel==="menu"&&drawer!==1)navigateDrawer(parentPage[drawer]||1)
+      else if(panel==="menu"&&drawer!==1)doAction("drawerback")
+      else if(panel==="bag"&&gearOpen)doAction("backpackGrid")
+      else if(panel==="journal"&&detailOpen)doAction("jgrid")
       else if (panel) close()
       else doAction("cancel")
     }

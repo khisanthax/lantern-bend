@@ -8,6 +8,8 @@ try {
     hasTouch: true,
     deviceScaleFactor: mode === "webkit" ? 2 : 1,
   })
+  await p.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
+  p.setDefaultTimeout(6000)
   await p.goto("http://127.0.0.1:" + (Number(process.env.LB_QA_PORT) || 5199))
   await p.waitForFunction(() => window.lb && !lb.view.init)
   const quests = await p.evaluate(async () => (await import("/src/journal.ts")).quests)
@@ -27,8 +29,13 @@ try {
       : q.prerequisites.every((id) => state.req["done_" + id])
         ? "Active"
         : "Upcoming"
+    console.log(q.id,tab)
     await tap("jtab-" + tab)
-    await p.locator("aside [data-do='jdetail-" + q.id + "']").tap()
+    const choice=p.locator("aside .panel-tile[data-do='jdetail-"+q.id+"']")
+    for(let j=0;j<9&&!await choice.count();j++){
+      await tap("nextpage").catch(async e=>{console.log(await p.locator("aside").innerText());throw e})
+    }
+    await choice.tap()
     const detail = p.locator("aside .quest-detail")
     await detail.waitFor()
     const text = await detail.innerText()
@@ -50,8 +57,14 @@ try {
       await tap("jtrack-" + q.id)
       assert.equal(await p.evaluate((id) => lb.g.s.p.xp["track_" + id] || 0, q.id), 0)
     }
+    await tap("jgrid")
   }
+  // The standard HUD shows tracked objectives. Radial mode intentionally hides the tracker.
+  await tap("jtab-Active")
+  for(const id of ["walk","camera"]){await tap("jdetail-"+id);await tap("jtrack-"+id);await tap("jgrid")}
   await tap("close")
+  await tap("menu");await tap("drawer5");await tap("drawer8")
+  await tap("touchHUD");await tap("touchHUD");await tap("close")
   for (const [width, height] of [
     [320, 700],
     [390, 844],
@@ -74,7 +87,7 @@ try {
     assert.ok(await p.locator("aside .quest-detail").isVisible())
     await tap("close")
   }
-  console.log(mode, "30 journal details and tracker at five sizes passed")
+  console.log(mode, quests.length,"journal details and tracker at five sizes passed")
 } finally {
   await b.close()
 }

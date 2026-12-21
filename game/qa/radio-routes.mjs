@@ -31,7 +31,7 @@ try{
   if(scenario==="cleared")await p.evaluate(()=>lb.g.s.work.practiceHp=[0,0,0])
   if(["contact","idle","pickup","blocked"].includes(scenario)){
     await p.waitForFunction(()=>!lb.view.init&&lb.g.s.tick>5);await p.keyboard.down("d");await p.waitForFunction(()=>lb.g.s.p.xp.done_walk&&lb.g.s.p.x>-3.4);await p.keyboard.up("d")
-    await tap("journal");await tap("skipcamera")
+    await tap("journal");await tap("jdetail-camera");await tap("skipcamera")
     await p.waitForFunction(()=>clips.length>=2,null,{timeout:6000}).catch(async e=>{console.log(await p.evaluate(()=>[lb.g.s.p.xp,clips,document.querySelector("aside").hidden]));throw e})
     if(scenario==="idle")await p.waitForFunction(()=>table.ended)
   }

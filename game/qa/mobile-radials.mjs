@@ -216,6 +216,8 @@ try{
   await wheel.getByRole("button",{name:"Downstairs"}).tap()
   await p.evaluate(()=>{const g=lb.g;for(let i=0;i<900&&(g.s.p.path.length||g.s.p.stair);i++)g.tick()})
   await p.waitForFunction(()=>lb.g.s.p.f===0&&!lb.g.s.p.stair)
+  // The accelerated stair ticks finish before the next HUD refresh.
+  await p.locator('.travel [data-do="barricade"]').first().waitFor({state:"attached"})
   await choose(furniture,"barricade")
   await p.evaluate(()=>{const g=lb.g;for(let i=0;i<900&&g.s.p.path.length;i++)g.tick()})
   assert(await p.evaluate(()=>{
