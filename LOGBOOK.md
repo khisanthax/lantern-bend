@@ -1274,3 +1274,7 @@ C1-C4 local. First shared UI attempts stuck near stairs. Reproduced diagonal -1.
 ## 2026-12-20 20:34:09 -05:00 · Practice rollback guest regression reproduced and corrected
 
 C3 review found a missing case on b051721. On the previous server a new guest could become the saved actor with no practice state. Reproduced against the actual prior checkout. When world HP is absent, recover validated mirrored values from the same archive only. Replayed rollback, new guest joining and jumping, snapshot and re-upgrade. Both members retained [0,0,18] and the new action receipt. Ten focused tests passed. Chromium verification rerun, shared wave audio, four-player recovery and full gameplay preview passed. No live change or new performance claim. Active and rollback target 1783a10d. Renewed review required.
+
+## 2026-12-20 20:35:46 -05:00 · Practice combat approved and merged in PR 37
+
+Independent review approved c6b9368 after reproducing guest rollback and verifying the correction. 1606 tests passed. Four repeat Chrome clients confirmed bat, sling at 3 m, bat and eight impacts each without retaliation. Hostile wave impacts, normal login, verification fixtures and recovery passed. PR #37 merged 1d30292. No new performance claim. Active 1783a10d verified as intended rollback. Next fresh main, independent artifact approval and guarded development release.
