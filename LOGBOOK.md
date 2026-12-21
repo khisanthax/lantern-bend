@@ -1286,3 +1286,7 @@ C1–C5 verified for private development. Main 1d30292 independently APPROVED, c
 ## 2026-12-21 07:24:42 -05:00 · Visual creator baseline
 
 Milestone A · codex/visual-creator from 25f2ab7. A1 first entry and invitations, A2 illustrated features, A3 preview and Dress, A4 account and room persistence, A5 device and regression evidence, A6 independent review and private rollout. A1–A5 in investigation, A6 pending. Existing wardrobe uses text cycling and world-local cosmetics. No login or save changes yet. Timing pending. Last verified development 7a9529fe, rollback 1783a10d.
+
+## 2026-12-21 07:29:23 -05:00 · Avatar implementation and first browser pass
+
+A1–A4 implemented locally on codex/visual-creator. New identities have a pending appearance, legacy accounts skip creation. Existing avatar mesh supplies previews. A5 in progress. Build and 58 + 1,548 checks passed. Chrome 120-frame idle FPS before → first pass by width 1280 101.6 → 105.6, 390 102.8 → 109.4, 844 103.1 → 103.5, 1024 101.8 → 102.3. Desktop touch emulation, no physical mobile claim or significant speedup inferred. Full account, room, persistence and review gates pending. No deployment, last verified 7a9529fe / prior 1783a10d.
