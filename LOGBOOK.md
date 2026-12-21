@@ -963,3 +963,7 @@ L1 VERIFIED on codex/menu-logout from a4bf526. Authenticated Menu ends with Log 
 ## 2026-12-21 15:04:10 -05:00 Opening v2 local checkpoint
 
 On codex/opening-v2 following 747ee71. Full run passed 63 plus 1582 checks including fresh 50-credit simulation and save validation. Audit clean. Chrome exposed authenticated media seeking failure and intermittent subtitle frame crash. Added authenticated byte ranges and clamped negative elapsed time. Chrome playback, Skip and logout passed. All ten radio scenarios passed after timing fix. Five Chrome/WebKit viewport checks passed. Local four-client fixture reported 16.8 ms p95 in one viewport before timing correction. See docs/playtesting/opening-v2.md for outstanding checks. No live changes or resets. Development e10132d7 retained as proposed rollback pending approval.
+
+## 2026-12-21T20:15:53.017Z · Opening v2 review corrections
+
+PR #44 following 1b5d3f4. Review required in-panel missing material hints, emergency precedence and correct legacy stair placement. Updated all three. Local production build and 1,649 tests passed including both 50-credit routes. Chrome intro fallback modes and four-client radio recovery passed. Four desktop Chrome clients measured 80.9–81.3 FPS each. Login fixtures and simulated mobile evidence are separate from physical acceptance. See docs/playtesting/opening-v2.md. Fresh approval pending. No activation. Development e10132d7 remains the verified recovery target.

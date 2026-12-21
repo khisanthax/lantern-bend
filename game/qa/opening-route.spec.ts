@@ -4,12 +4,29 @@ import {dist} from '../src/content'
 import test from "node:test"
 import assert from "node:assert/strict"
 
-test("fresh solo character earns all 50 credits through normal commands, including out-of-order cover and survival",()=>{
-const s=fresh("normal"),g=new Game(s),p=s.p
-const tick=(n=1)=>{for(let i=0;i<n;i++)g.tick()}
+import {SharedGame,createArchive,readArchive} from "../src/room"
+for(const shared of [false,true])test((shared?"depleted shared":"fresh solo")+" character earns all 50 credits through normal commands, including out-of-order cover and survival",()=>{
+const owner="A".repeat(26),other="B".repeat(26)
+const room=shared?new SharedGame(createArchive("W".repeat(26),owner)):null
+if(room){
+ room.connect(other,"Gatherer","helper")
+ room.receive(other,{type:"action",seq:1,action:{type:"walk",to:{x:0,z:7.8}}})
+ for(let n=0;n<300;n++)room.step()
+ room.receive(other,{type:"action",seq:2,action:{type:"use",id:"supply_starter_yard_wood"}})
+ for(let n=0;n<600;n++)room.step()
+ assert.ok(room.archive.people[other].p.bag.wood>=4)
+ room.disconnect(other)
+ room.connect(owner,"Owner","owner")
+ room.step()
+}
+const g=room?.game??new Game(fresh("normal")),s=g.s,p=s.p
+const tick=(n=1)=>{for(let i=0;i<n;i++)room?room.step():g.tick()}
 const cmd=(a:Action,n=1)=>{
- g.events=[];g.command(a);tick(n)
- for(let i=0;i<6000&&(p.path.length||p.stair||p.intent||s.craft);i++)g.tick()
+ g.events=[]
+ if(room)room.receive(owner,{type:"action",seq:room.archive.people[owner].ack+1,action:a})
+ else g.command(a)
+ tick(n)
+ for(let i=0;i<6000&&(p.path.length||p.stair||p.intent||s.craft);i++)tick()
 }
 const use=(id:string)=>{tick(p.cool);cmd({type:'use',id});tick(21)}
 const walk=(x:number,z:number)=>{cmd({type:'walk',to:{x,z}});tick(21)}
@@ -27,7 +44,7 @@ for(const q of [[-4,-2],[5,-4],[-5,2]]){walk(q[0],q[1]);cmd({type:"swing"},21)}
 use("bed");cmd({type:"pause"});cmd({type:"equip",look:p.look});cmd({type:"resume"});use("shelf");use("stairs-up");use("window");cmd({type:"lesson",key:"map"})
 walk(0,7.8)
 const supply=(location:string,k:string)=>use("supply_"+location+"_"+k)
-for(const k of ["wood","fiber","stone"])supply("starter_yard",k)
+for(const k of ["wood","fiber","stone"])supply(shared&&k==="wood"?"residential_gardens":"starter_yard",k)
 make("pick");cmd({type:"hold",tool:"axe"})
 use("cupboard");for(const key of ["stone","sling","fiber","pick"])cmd({type:"transfer",key,take:false})
 for(let i=0;i<3;i++)use("pine")
@@ -38,7 +55,7 @@ use("sofa");use("front")
 use("cupboard")
 for(const key of ["berry","resin","fiber","meal"])cmd({type:"transfer",key,take:false})
 for(const key of ["sling","pick"])cmd({type:"transfer",key,take:true})
-supply("residential_gardens","wood")
+supply(shared?"forest_edge":"residential_gardens","wood")
 walk(26,8);walk(36,8)
 supply("abandoned_cars","scrap");supply("residential_salvage","scrap")
 use("bench");make("nails","bench");cmd({type:"upgrade",id:"tool_rack",station:"bench"})
@@ -51,9 +68,10 @@ for(const [x,z] of [[-36,8],[-36,13],[-36,34],[-45,42],[-45,52]])walk(x,z)
 for(let j=1;j<=14;j++)walk(-32*j,52+8*j)
 cmd({type:"travel",name:"Home"},40)
 use("stairs-down");use("bed")
-for(let j=0;j<160000&&!p.xp.done_wave;j++)g.tick()
+for(let j=0;j<160000&&!p.xp.done_wave;j++)tick()
 use("stairs-up");use("window");cmd({type:"repair"});tick(45)
 assert.equal(quests.length,50)
-for(const q of quests)assert.equal(p.xp["done_"+q.id],1,q.id)
-validate(structuredClone(s),"normal")
+assert.deepEqual(quests.filter(q=>p.xp["done_"+q.id]!==1).map(q=>q.id),[])
+if(room)readArchive(structuredClone(room.snapshot()))
+else validate(structuredClone(s),"normal")
 })

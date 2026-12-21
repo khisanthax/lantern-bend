@@ -389,6 +389,21 @@ try {
   }
   if(process.argv.includes("menu-logout")){
     await button(a,"menu").click()
+    if(process.argv.includes("opening")){
+      await button(a,"account").click()
+      await button(a,"username").waitFor()
+      await button(a,"close").click()
+      await button(a,"menu").click()
+      if(multiplayer){
+        await drawer(a,"worlds")
+        await button(a,"worlds").waitFor()
+      }else{
+        await button(a,"drawer2").click()
+        assert.equal(await button(a,"drawer3").count(),0)
+      }
+      await button(a,"close").click()
+      await button(a,"menu").click()
+    }
     const logout=button(a,"logout")
     assert.equal(await logout.innerText().then(t=>t.toLowerCase()),"log out")
     assert(await logout.evaluate(el=>!el.nextElementSibling))
@@ -1253,6 +1268,17 @@ try {
     await guest.reload();await signed(guest)
     await guest.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     assert.equal(actions.get(guest).state.id,sharedId)
+    if(process.argv.includes("radio-test")){
+      assert.equal(actions.get(guest).state.p.xp.quest_radio,1)
+      assert(!actions.get(guest).state.p.xp.radio_warned)
+      const warned=clients[2]
+      await warned.reload();await signed(warned)
+      await warned.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+      assert.equal(actions.get(warned).state.id,sharedId)
+      assert.equal(actions.get(warned).state.p.xp.radio_warned,1)
+      assert(!actions.get(warned).state.p.xp.quest_radio)
+      console.log("Radio ownership and warning receipts survived room recovery")
+    }
     assert.equal(actions.get(guest).state.p.id,id)
     console.log(mode,"compatible rollback disabled room entry, preserved invited identity; re-upgrade recovered room and player")
     await a.reload();await signed(a)

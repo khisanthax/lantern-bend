@@ -1,3 +1,4 @@
+import {landingOn} from "./house"
 import {day,T,B} from "./content"
 import {radioPosition,type State} from "./sim"
 import {upstairsResidents} from "./upstairs"
@@ -110,6 +111,16 @@ export class Radio {
    this.text=n===5&&s.p.bag.clean_water?help[n].split(".")[0]+".":help[n]
    this.until=performance.now()+5500
  }
+ requirements(s:State,inputs:Record<string,number>){
+   const {xp,bag}=s.p
+   if(!xp.quest_radio||performance.now()<this.emergency||s.wave)return ""
+   const short=(key:string)=>(inputs[key]||0)>(bag[key]||0)
+   const n=!xp.done_cook&&(short("berry")||short("clean_water"))?5:
+     !xp.done_scrap&&short("scrap")?6:!xp.done_upgrade&&short("nails")?7:0
+   if(!n)return ""
+   this.lastCue=n
+   return '<p class="radio-tip"><span aria-hidden="true">📻</span> '+(n===5&&bag.clean_water?help[n].split(".")[0]+".":help[n])+'</p>'
+ }
  hint(msg:string,s:State){
    const xp=s.p.xp
    if(s.carry&&!xp.done_window&&/fit|blocked|closer|space/i.test(msg))this.say(3,s)
@@ -127,6 +138,13 @@ export class Radio {
      if(this.contact&&!owned)this.next=t+4000+4000*Math.random()
    }
    if(!key)return
+   const alert=!!s.wave||(s.day%3===0&&s.time>=day-T*Math.max(...B.clock.waveWarningsBeforeDusk)&&s.time<day)
+   if(alert&&!this.wave){
+     if(this.clip)this.stop()
+     this.say(8,s,true);this.emergency=t+5500
+     if(!owned&&this.contact)this.next=t+8000
+   }
+   this.wave=alert
    if(!owned&&x.radio_warned&&x.radio_contact&&!this.warned)this.contact=true
    if(owned!==this.owned){this.stop();this.owned=owned;this.marker.hidden=true;if(t<this.emergency){this.text=help[8];this.until=this.emergency}}
    if(!owned&&!this.warned&&x.radio_warned){
@@ -136,14 +154,8 @@ export class Radio {
      else {this.text="Pick up the radio downstairs.";this.until=t+5000;if(this.contact)this.next=t+6000}
    }
    if(!owned&&!this.contact&&x.radio_contact&&!this.clip&&!p.f&&!p.stair&&t>=this.emergency&&!s.wave){this.contact=true;this.start()}
-   if(owned&&t>=this.emergency&&!this.seen.has(2)&&!p.f&&Math.hypot(p.x-1,p.z+.55)<1.7&&upstairsResidents(s).length)this.say(2,s)
-   const alert=!!s.wave||(s.day%3===0&&s.time>=day-T*Math.max(...B.clock.waveWarningsBeforeDusk)&&s.time<day)
-   if(alert&&!this.wave){
-     if(this.clip)this.stop()
-     this.say(8,s,true);this.emergency=t+5500
-     if(!owned&&this.contact)this.next=t+8000
-   }
-   this.wave=alert
+   if(owned&&t>=this.emergency&&!this.seen.has(2)&&!p.f&&Math.hypot(p.x-landingOn(s,0).x,p.z-landingOn(s,0).z)<1.7&&upstairsResidents(s).length)this.say(2,s)
+
    if(!owned&&t>=this.emergency&&t>=this.next)this.play("static")
    if(this.clip){
      this.audio.muted=this.sound.silent

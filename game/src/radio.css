@@ -28,3 +28,5 @@ aside[data-panel=account]>.engraved{max-width:100%;background:none;box-shadow:no
 aside.parchment button.illustrated-setting{width:100%;display:flex;align-items:center;justify-content:space-between;background:transparent;border:1px solid #714427;border-radius:12px;min-height:48px;padding:4px;box-shadow:none}
 .illustrated-setting img{width:54%;max-height:64px;object-fit:contain;object-position:left;pointer-events:none}
 .illustrated-setting span{background:#1a3437;color:#ffe8b7;border:2px solid #865931;border-radius:12px;padding:6px 4px;font:bold clamp(14px,3vw,18px) Georgia;overflow-wrap:anywhere}
+.radio-tip{background:#2c241e;color:#ffedbc;padding:.6em;border-radius:.6em;font-size:1rem}
+@media(prefers-reduced-motion:no-preference){.radio-tip span{animation:signal .9s infinite alternate}}

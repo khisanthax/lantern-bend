@@ -1075,8 +1075,8 @@ function renderPanel() {
  (site?'<section class="improve">'+(sharedClient&&sharedRole==="helper"?"<p>Ask the owner for construction permission to move or upgrade this station.</p>":btn("shiftstation","Move","Armchair"))+(up?
  '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+(p.bag[k]||0)+'/'+n+((p.bag[k]||0)>=n?" ✓":"")+'</span>').join("")+'</div>'+
  btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft||!!sharedClient&&sharedRole==="helper"?"<button disabled":"<button")+
- '<b>'+missing(up)+'</b><details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
- '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+
+ '<b>'+missing(up)+'</b>'+(sharedClient&&sharedRole==="helper"?"":radio.requirements(s,up.inputs))+'<details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
+ '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+radio.requirements(s,active.inputs)+
       '<div class="plans">' +
       list
         .map(

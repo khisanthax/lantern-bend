@@ -2,7 +2,7 @@ import {chromium} from "playwright"
 import assert from "node:assert/strict"
 const browser=await chromium.launch({channel:"chrome",args:["--autoplay-policy=no-user-gesture-required"]})
 try{
- for(const scenario of ["early","static","contact","idle","muted","blocked","cleared","pickup","return","emergency"]){
+ for(const scenario of ["simultaneous","early","static","contact","idle","muted","blocked","cleared","pickup","return","emergency"]){
   if(process.argv.length>2&&!process.argv.slice(2).includes(scenario))continue
   console.log("begin",scenario)
   const p=await browser.newPage({viewport:{width:1024,height:768}})
@@ -43,6 +43,15 @@ try{
       // Isolate the first committed stair tick within the 720 ms burst.
       await p.evaluate(()=>{const g=lb.g;Object.assign(g.s.p,{x:1,z:-.55});g.learn("walk");g.command({type:"lesson",key:"skip"})})
       await p.waitForFunction(()=>clips.length===1)
+    }
+    if(scenario==="simultaneous"){
+      await p.evaluate(()=>{const s=lb.g.s;s.day=3;s.time=1500*20;s.p.xp.radio_warned=1})
+      await p.waitForFunction(()=>document.querySelector(".radio-line").textContent.includes("coming"))
+      assert(!await p.evaluate(()=>clips.some(e=>e.file==="stairs.mp3")))
+      assert.deepEqual(errors,[])
+      await p.close()
+      console.log("same-frame emergency wins")
+      continue
     }
     await tap("stairs-main")
     await p.waitForFunction(()=>lb.g.s.p.xp.radio_warned,null,{timeout:11000}).catch(async err=>{console.log(await p.evaluate(()=>[lb.g.s.p.x,lb.g.s.p.z,lb.g.s.p.xp,lb.g.s.p.intent,lb.g.s.tick,lb.g.s.paused,lb.g.s.p.path.length,document.visibilityState,document.querySelector("#toast").innerText,clips]));throw err})

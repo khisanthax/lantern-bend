@@ -54,3 +54,19 @@ test("practice keeps prior objectives and never starts radio",()=>{
  assert(!s.p.xp.radio_contact&&!s.p.xp.quest_rotate&&!s.p.xp.quest_radio)
  assert(!recommended(s).some(q=>q.id==="camera"||q.id==="radio"))
 })
+
+import {Radio} from "../src/radio"
+for(const [key,message,goal] of [["berry","Three berries","cook"],["scrap","abandoned cars","scrap"],["nails","Make nails","upgrade"]]){
+ test("missing "+key+" explains a disabled control only with a personal radio",()=>{
+  const s=fresh("normal"),radio=Object.create(Radio.prototype) as Radio
+  const read=()=>radio.requirements(s,{[key]:3})
+  s.p.bag[key]=0
+  assert.equal(read(),"")
+  s.p.xp.quest_radio=1
+  assert.ok(read().includes(message))
+  s.p.bag[key]=3
+  assert.equal(read(),"")
+  s.p.bag[key]=0;s.p.xp["done_"+goal]=1
+  assert.equal(read(),"")
+ })
+}
