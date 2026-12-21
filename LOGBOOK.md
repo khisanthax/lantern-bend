@@ -1364,3 +1364,7 @@ Main 42c382b PR 41. Reviewer approved revised denial probe, malformed 426 and cu
 ## 2026-12-21 12:23:36 -05:00 · In-game logout 4a711ca
 
 L1 VERIFIED on codex/menu-logout from a4bf526. Authenticated Menu ends with Log Out. L2 VERIFIED for normal session logout in local Chromium and WebKit using disposable Google fixtures. Both reached Sign In and confirmed unsigned profile. First test expected the wrong Google control in legacy verification mode. Corrected fixture to players mode. TypeScript and build passed. Existing save routine runs before logout. Save failure prompt, live sessions and physical devices untested. No storage changes or performance measurements. Review and release pending. Development e10132d7 and rollback 59bcbfdd unchanged.
+
+## 2026-12-21 14:16:58 -05:00 · Opening v2
+
+codex/opening-v2 from 4a711ca. Verified 13 private inputs and added intro, personal radio and 50-step journal in progress. Nine initial regression failures including shot credit and practice replay. Corrected blocked-shot handling, preserved practice counters and updated changed objectives. Focused journal, room and simulation tests 315/315 including save receipts and replay. Menu, route walkthrough, audio timing, performance, auth checks and review pending. No release. Development e10132d7 and recovery 59bcbfdd unchanged.
