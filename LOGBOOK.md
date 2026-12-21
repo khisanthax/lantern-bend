@@ -1368,3 +1368,7 @@ L1 VERIFIED on codex/menu-logout from a4bf526. Authenticated Menu ends with Log 
 ## 2026-12-21 14:16:58 -05:00 · Opening v2
 
 codex/opening-v2 from 4a711ca. Verified 13 private inputs and added intro, personal radio and 50-step journal in progress. Nine initial regression failures including shot credit and practice replay. Corrected blocked-shot handling, preserved practice counters and updated changed objectives. Focused journal, room and simulation tests 315/315 including save receipts and replay. Menu, route walkthrough, audio timing, performance, auth checks and review pending. No release. Development e10132d7 and recovery 59bcbfdd unchanged.
+
+## 2026-12-21 14:34:11 -05:00 · Opening v2
+
+Local 747ee71. First four-client pickup failed for a farther spawn. Added validated walk-to-table pickup. Four authenticated Chromium fixtures then climbed with two collected and two warned. Reconnect and rollback fixture passed. Captured 20 s intro, 0.72 s static, 12.32 s contact and next static after 7.05 s. Missed pickup interrupted contact with 14.92 s warning. Browser-only evidence. 63 + 1578 automated checks passed. Mobile shortcut test corrected to use More actions. Five responsive Chrome and WebKit sizes passed pickup-first ascent and reload. Prior WebKit logout passed. All 20 existing art source hashes match. Earlier Chrome solo sample 120.4 FPS. Full walkthrough, release review, media access policy and physical acceptance pending. No rollout. Development e10132d7, fallback 59bcbfdd.
