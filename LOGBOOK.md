@@ -1246,3 +1246,7 @@ Independent reviewer APPROVED 69d587d on codex/zombie-moans for inclusion in the
 ## 2026-12-20 20:00:57 -05:00 · Structural sound and four-listener wave check
 
 D1–D3 implemented on codex/zombie-moans. Five focused tests passed for four durability stages, panning, repeat snapshots, repairs and placement. Build passed. Chromium four shared listeners each played two impacts, solo 102.6 FPS p95 10.6 ms. Live prior disposable identity and save check passed. Development 8ea1285d enabled, matching prior assets retained for rollback. No activation. Full suite, review and integration pending.
+
+## 2026-12-20 20:07:27 -05:00 · Defensive audio integrated after independent approval
+
+D1–D3 local approval 86a8b2a, PR #35 merged 796f846. 1598 checks passed, audit clean, Chromium/WebKit normal and verify login and four-player mute passed. Default preview hit unrelated old local server and timed out. Dedicated candidate port passed full preview including mid-wave reload and dawn. Legacy pre-jump rollback assertion failed because both current builds preserve jump. Isolated same-generation check required exact jump retention and passed personal, practice, shared and continued progress. Chrome offline 12 breaks limited to 3, peak 0.289, stereo reversed. Development unchanged 8ea1285d retained for rollback. D4 pending fresh build and final approval, deployment and live tests. Physical listening not verified.
