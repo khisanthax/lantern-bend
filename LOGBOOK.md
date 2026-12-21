@@ -1344,3 +1344,7 @@ Continuing PR 41 from e370ff5. Verified archive content hash and 26 source check
 ## 2026-12-21 10:33:40 -05:00 · Rollback rehearsal passed with illustrated sign-in
 
 PR 41 head 1295c04. Clean private install and build, zero audit findings and 1616 tests at 4f93902. UI follow-up verified Chrome and WebKit full preview routes, four viewport captures per screen, 280 ms local cold landing, 1701 ms login, list 176 ms, room 175 ms and 96 MB Chrome heap. Prior gameplay with current Worker and eight sign-in assets passed fresh registration, sign-in, recovery and retention of two shared sessions through re-upgrade. Chrome and WebKit multiplayer passed. Review pending isolated endurance and remaining release gates. Development still 5830e334, compatible recovery deployment not activated.
+
+## 2026-12-21 11:06:37 -05:00 · Isolated four-player endurance and regression gates
+
+Candidate 1295c04 PR 41. All 14 local login, setup, install, recovery, account, world and multiplayer browser runs passed. Chrome desktop, Edge and Windows WebKit simulators, no physical iPad. Mixed two Google fixtures and two password accounts isolated for 1802 seconds. Zero unexpected closes, duplicate receipts, identity mismatches or menu returns. 10792 of 10792 actions acknowledged. Movement peak 20/s each. P95 per client 61, 50, 63 and 33 ms versus 5167–5369 ms under overlapping test workloads. No rate limit change. Integration review requested. Active 5830e334. No rollout until matching recovery assets and final release approval.
