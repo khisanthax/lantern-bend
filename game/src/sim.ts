@@ -6,6 +6,7 @@ import { furnitureChoice, furnishing, ordinaryFurniture, inProperty, storedFurni
 import { combatRules,rangedWeapon,rangedStats } from "./combat"
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
 import {stream,roam,retire,forget,capped,waveSize} from "./population"
+import {seedYard,supplyGoal,yardSite} from "./yard"
 import {gather,seedSites} from "./forage"
 import {useGear,active,takeHit,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
@@ -191,6 +192,7 @@ export function canReachGlass(s: State) {
 }
 export const action = z.discriminatedUnion("type", [
   z.strictObject({type:z.literal("jump")}),
+  z.object({type:z.literal("broadcast"),cue:z.int().min(2).max(8)}),
   z.object({type:z.literal("lesson"),key:z.enum(["rotate","zoom","map","journal","skip","radio"])}),
   z.object({type:z.literal("journal-view"),page:z.enum(["bag","inspect"]),key:z.string().optional()}),
   z.object({type:z.literal("journal-later"),id:z.string().max(24)}),
@@ -451,7 +453,7 @@ export class Game {
   private plannedBoxes=new Map<string,Set<string>>()
   clearRoomRoute(id:string){this.plannedBoxes.delete(id)}
   private boxKey(b:ReturnType<typeof bounds>){return [b.x,b.z,b.w,b.d].join(":")}
-  constructor(public s: State) {strengthen(s)}
+  constructor(public s: State) {strengthen(s);if(s.items.some(i=>i.id.startsWith("supply_")))seedYard(s)}
   participants(): Player[] {return this.room?.players() ?? [this.s.p]}
   withPlayer<T>(id: string, visit: () => T): T | undefined {
     return this.room ? this.room.withPlayer(id, visit) : id === this.s.p.id ? visit() : undefined
@@ -544,16 +546,12 @@ export class Game {
       0,
       Math.min(1, stair.progress + (direction * speed) / Math.hypot(dist(a.from,a.to),rise)),
     )
-    if(s.slot==="normal"&&a.low===0&&a.high===1&&direction>0&&p.f===0&&stair.progress>0&&!p.xp.quest_radio&&!p.xp.radio_warned){
-      p.xp.radio_warned=1
-      this.changed=true
-    }
     Object.assign(p,progressPoint(a,stair.progress))
     if (stair.progress > 0 && stair.progress < 1) return
     const previousFloor=p.f
     p.f = stair.progress === 1 ? a.high : a.low
     if(previousFloor!==p.f)this.learn("stairs")
-    if(previousFloor===0&&p.f===1&&s.slot==="normal"){this.learn("upstairs");if(!p.xp.quest_radio)p.xp.radio_warned=1}
+    if(previousFloor===0&&p.f===1&&s.slot==="normal")this.learn("upstairs")
     if(previousFloor===1&&p.f===0&&s.carry)this.learn("carried_down")
     delete p.stair
     p.path = []
@@ -693,6 +691,14 @@ export class Game {
     if (p.dead) return
     const refused=this.room?.authorize(a)
     if(refused)return this.note(refused)
+    if(a.type==="broadcast"){
+      // Cosmetic receipt only. The room selects the authenticated actor.
+      if(s.slot==="normal"&&p.xp.quest_radio){
+        const key="radio_"+"abcdefgh"[a.cue-1]
+        if(!p.xp[key]){p.xp[key]=1;p.xp.radio_last=a.cue;s.seq++;this.changed=true}
+      }
+      return
+    }
     if(a.type==="jump"){
       if(s.paused||p.stair||s.carry||p.jump?.launches===2||p.jump?.age===0)return this.note(p.stair?"Finish the stairs before jumping":s.carry?"Put down the furniture to jump":p.jump?"Land before jumping again":"Finish your room edit first")
       if(!valid(p.f,p,obstacles(s,p.f,true)))return this.note("Move clear of the doorway or furniture to jump")
@@ -708,6 +714,7 @@ export class Game {
       const result=applyHouse(s,a.choice,a.revision,this.room?.housingActors()??[s.p],this.room?.housingCarries()??[])
       if(!result.ok)return this.note(result.reason)
       s.items=result.state.items;s.layout=result.state.layout;s.undo=null; s.seq++;this.changed=true;strengthen(s)
+      if(s.items.some(yardSite))seedYard(s)
       this.note("House updated · Saved with your furniture","room");return
     }
     if (s.paused && !["equip", "toggle", "carry", "place", "undo", "cancel", "resume", "free-furnish", "furniture-remove", "furniture-discard", "furniture-damage", "furniture-repair"].includes(a.type))
@@ -745,7 +752,7 @@ export class Game {
       case "journal-later":defer(s,a.id);this.changed=true;break
       case "journal-track": {
         const quest=(s.slot==="practice"?legacy:quests).find(q=>q.id===a.id)
-        if(quest){toggleTrack(s,quest);this.changed=true}
+        if(quest){toggleTrack(s,quest);if(s.slot==="normal"&&supplyGoal(a.id)&&!s.items.some(yardSite))seedSites(s);this.changed=true}
         break
       }
       case "travel": {
@@ -804,6 +811,7 @@ export class Game {
       case "undo":
         if (s.paused && s.undo) {
           s.items = s.undo.items
+          if(s.items.some(i=>i.id.startsWith("supply_")))seedYard(s)
           if(p.xp.avatar_base!==undefined)setAppearance(p,s.undo.look)
           else p.look = s.undo.look
           s.carry=s.undo.pending&&s.items.some(i=>i.id===s.undo?.pending&&!i.on&&i.gone<0&&(i.id.startsWith("made_")||i.id.startsWith("free_")))?s.undo.pending:""
@@ -1114,6 +1122,7 @@ export class Game {
     if(["pennant","bouquet"].includes(i.kind))i.charges=Number(s.items.some(a=>a.kind==="folding_ladder"&&a.f===p.f&&a.on&&dist(a,{x,z})<3))
     Object.assign(i, { x, z, rot, f: p.f, on: !!i.hp||!maximum(i.kind),gone:-1 })
     s.carry = ""
+    if(!p.f&&s.items.some(yardSite))seedYard(s)
     if(heavyKinds.has(i.kind))this.learn("place")
     if(snap&&p.f===0&&heavyKinds.has(i.kind))this.learn("carried_down")
     if(snap)this.learn(snap.kind==="window"?"window":"door")
@@ -1420,11 +1429,15 @@ export class Game {
         }else follow(p, p.path, speed)
         if (!p.path.length){if(this.room)this.clearRoomRoute(p.id);if(p.intent&&!p.jump)this.arrive()}
       } else if (p.intent && !p.cool&&!p.jump) this.arrive()
+      // Allow for media startup and remote snapshot cadence before the first step.
+      if(!p.f&&!p.stair&&!p.dead&&s.slot==="normal"&&!p.xp.quest_radio&&!p.xp.radio_warned){
+        const foot=landingOn(s,0)
+        if(dist(p,foot)<=1.6&&clear(p,foot,obstacles(s,0),.05)){
+          p.xp.radio_warned=1
+          this.changed=true
+        }
+      }
       if(!p.f&&!p.stair&&(p.x!==oldX||p.z!==oldZ)&&!p.xp.quest_walk&&insideHouse(s,p))record(s,"walk")
-    }
-    if(!p.dead&&!p.stair&&!p.f&&s.slot==="normal"&&p.xp.done_walk&&p.xp.done_camera&&!p.xp.quest_radio&&!p.xp.radio_contact&&!s.wave){
-      p.xp.radio_contact=1
-      this.changed=true
     }
     if(!p.dead&&!p.stair&&s.tick%T===0){
       if(s.slot==="normal"&&!p.f&&insideHouse(s,p)){

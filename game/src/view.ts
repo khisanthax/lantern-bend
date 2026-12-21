@@ -166,6 +166,7 @@ export class View {
     new THREE.RingGeometry(0.4, 0.45, 36),
     new THREE.MeshBasicMaterial({ color: 0xffed9e, side: THREE.DoubleSide }),
   )
+  supplyRing=this.ring.clone()
   at = pos(-5.9, -3.22)
   private entryAt=pos(-5.9,-3.22)
   shadows = contactShadows()
@@ -244,8 +245,9 @@ export class View {
     this.sun.shadow.mapSize.set(1536, 1536)
     this.sun.shadow.normalBias = 0.028
     this.sun.shadow.bias = -0.00035
-    this.scene.add(this.sun, this.sun.target, this.ambient, this.marker, this.ring, this.flies)
-    this.ring.rotation.x = -Math.PI / 2
+    this.scene.add(this.sun, this.sun.target, this.ambient, this.marker, this.ring, this.supplyRing, this.flies)
+    this.supplyRing.visible=false
+    this.supplyRing.rotation.x=this.ring.rotation.x = -Math.PI / 2
     const lamp = this.light
     this.scene.add(this.shadows.mesh)
     const glow = new THREE.PointLight(0xffb854, 5.1, 5)

@@ -1,3 +1,4 @@
+import {readySite} from "./yard"
 import { forestContains } from "./district"
 import type { State } from "./sim"
 
@@ -417,12 +418,12 @@ export const legacy: Quest[] = rows.map(
 )
 // Save receipts keep their original identifiers. Retired kill credit stays in XP.
 const tips:Record<string,string>={
- camera:"Rotate and zoom, or choose Skip camera.",radio:"Tap the radio on the table beside the green chair.",bag:"Open Bag and tap an item.",cupboard:"Near the stove on the west side.",store:"Store one spare meal.",inspect:"Check the west kitchen window.",workshop:"Look in the southeast workshop.",aim:"Equip the sling. Fire into open space downstairs.",target:"Hit one upstairs target. If clear, practice downstairs.",welcome:"Visit both bedrooms and the office.",move:"Take a heavy piece downstairs.",window:"Carry it close to the kitchen window and choose Barricade.",exit:"Go to the south exit or use another clear door.",gather:"Collect four loose wood in the yard.",hand:"Craft by hand with 2 wood and 3 stone.",pine:"Chop the pine in the yard three times.",berries:"Gather three. Try the garden or forest if short.",water:"Use your cup at the yard well.",cook:"Use three berries and one clean water.",trap:"Use two wood and one fiber. Place near an entrance.",door:"Leave another way out.",scrap:"Check cars, school or library grounds.",trade:"Make three nails from one scrap.",upgrade:"Use three wood and one nail at the bench.",sewing:"Use six wood and two scrap at the bench.",mine:"Bring a pick to the rocky forest.",cover:"Shoot outward through an open or barred gap.",wave:"Every third night. Keep exploring until then."
+ camera:"Rotate and zoom, or choose Skip camera.",radio:"Tap the radio on the table beside the green chair.",bag:"Open Bag and tap an item.",cupboard:"Near the stove on the west side.",store:"Store one spare meal.",inspect:"Check the west kitchen window.",workshop:"Look in the southeast workshop.",aim:"Equip the sling. Fire into open space downstairs.",target:"Hit one upstairs target. If clear, practice downstairs.",welcome:"Visit both bedrooms and the office.",move:"Take a heavy piece downstairs.",window:"Carry it close to the kitchen window and choose Barricade.",exit:"Go to the south exit or use another clear door.",gather:"Follow the gold ring to loose branches beside the back door.",hand:"Craft by hand with 2 wood and 3 stone.",pine:"Chop the backyard pine three times or follow the ring to another tree.",berries:"Pick three berries in the backyard. More grow in gardens and the forest.",water:"Use your cup at the yard well.",cook:"Use three berries and one clean water.",trap:"Use two wood and one fiber. Place near an entrance.",door:"Leave another way out.",scrap:"Search the scrap piles beside the backyard. Try cars or salvage piles farther out.",trade:"Make three nails from one scrap.",upgrade:"Use three wood and one nail at the bench.",sewing:"Use six wood and two scrap at the bench.",mine:"Bring a pick to the rocky forest.",cover:"Shoot outward through an open or barred gap.",wave:"Every third night. Keep exploring until then."
 }
 const route: [string,string,Record<string,number>][] = [
+  ["radio","Take your radio",{"radio":1}],
   ["walk","Walk across the lounge",{"walk":1}],
   ["camera","Look around",{"rotate":1,"zoom":1}],
-  ["radio","Take your radio",{"radio":1}],
   ["bag","Check your bag",{"bag":1,"inspect":1}],
   ["journal","Open Journal",{"journal":1}],
   ["cupboard","Open the cupboard",{"cupboard":1}],
@@ -566,7 +567,7 @@ export function recommended(s: State) {
     const material=sourceFor[q.id]
     if(material&&s.work?.depleted){
       const sources=s.items.filter(i=>i.kind==="supply_"+material)
-      if(sources.length&&sources.every(i=>(s.work?.depleted[i.id]||0)>s.day))return false
+      if(sources.length&&sources.every(i=>!readySite(s,i)))return false
     }
     return true
   }

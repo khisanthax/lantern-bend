@@ -1,3 +1,4 @@
+import {seedYard,stock,withdraw,yardSite,yardMax} from "./yard"
 import {record} from "./journal"
 import data from "./workshop.private.json"
 import { initial, prop, dist, label, type Item, T } from "./content"
@@ -51,6 +52,7 @@ export function seedSites(s: State) {
   const ids = new Set(s.items.map((i) => i.id))
   const missing = sites.filter((i) => !ids.has(i.id))
   if (s.items.length + missing.length <= 1000) s.items.push(...missing.map((i) => ({ ...i })))
+  seedYard(s)
 }
 export function gather(s: State, i: Item) {
   const p = s.p,
@@ -64,14 +66,17 @@ export function gather(s: State, i: Item) {
   const tool = k === "resin" ? "axe" : k === "raw_water" ? "cup" : i.id.includes("rocky_forest") ? "pick" : ""
   const held = tool && owns(tool)
   if (tool && !held && !(tool === "cup" && b.bucket)) return "Bring a " + tool
-  const amount = ["wood", "fiber", "stone", "scrap"].includes(k)
+  const patch=yardSite(i)
+  const amount = patch?Math.min(stock(s,i),yardMax[k]/20):["wood", "fiber", "stone", "scrap"].includes(k)
     ? 4
     : k === "raw_water"
       ? b.bucket
         ? 4
         : 1
       : 2
+  if(!amount)return "Picked clean · More grows every 10 minutes"
   if (!fits(b, k, amount, capacity(s))) return "Store items to free bag space"
+  if(patch&&!withdraw(s,i,amount))return "Wait until ready"
   b[k] = (b[k] || 0) + amount
   if(!tool && (k==="wood"||k==="fiber"))record(s,k+"_hand",amount)
   if(tool==="pick")record(s,"mine")
@@ -82,8 +87,8 @@ export function gather(s: State, i: Item) {
   if(k==="raw_water")record(s,"water",amount)
   p.xp.gathering = (p.xp.gathering || 0) + 1
   const recovery = /cars|kitchens|salvage|grounds/.test(i.id) ? 3 : tool === "pick" ? 5 : 2
-  i.gone = s.day
-  kit(s).depleted[i.id] = s.day + recovery
+  if(!patch){i.gone=s.day;kit(s).depleted[i.id]=s.day+recovery}
   p.cool = Math.ceil((tool === "pick" ? T : 9) / (held ? tier(held) : 1) / (kit(s).wear.hands ? 1.3 : 1))
+  if(patch)return "+"+amount+" "+friendly(k)+" · "+stock(s,i)+" left · renews every 10 min"
   return "+" + amount + " " + friendly(k) + " · back day " + (s.day + recovery)
 }

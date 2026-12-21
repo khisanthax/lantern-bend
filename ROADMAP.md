@@ -82,3 +82,7 @@ Track the [53-item acceptance matrix](docs/playtesting/account-movement-camera.m
 Verified development release 2026-12-20, PR #23, deployed source `19db2837`, serving `25c1dc83` with compatible account-aware rollback `7abe7a24`. All 1,573 automated checks, browser regression and exact independent review passed. Live protected assets, returning existing manager and disposable managed login, save continuity and real two-player invitation/jump/reconnect passed. Physical iPad numeric performance and independent live Google linking remain pending; retain the complete acceptance matrix and previously outstanding Milestone A requirements.
 
 Milestone A opening v2 and menu logout remain in release QA. See [acceptance](docs/playtesting/opening-v2.md).
+
+## Milestone A · Radio and yard
+
+Owner-approved radio-first guidance with five-second stationary activation, repeated calls, contextual private broadcasts and shared renewable starter resources. Preserve quest keys, early credits and later exploration. [Availability and QA](docs/playtesting/radio-yard.md). Deployment tracked separately in the progress log.

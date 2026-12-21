@@ -3,8 +3,11 @@
 .table-radio i{display:block;margin:auto;width:34px;height:23px;border-radius:5px;border:2px solid #3b271d;background:radial-gradient(circle at 76% 45%,#ffd063 0 3px,#a75920 4px,transparent 5px),repeating-linear-gradient(90deg,#38271d 0 2px,#865a3c 2px 4px);box-shadow:0 3px #36241a}
 .table-radio i:before{content:"";position:absolute;top:3px;left:15px;height:16px;width:2px;background:#eedcba;transform:rotate(-26deg)}
 .table-radio span{position:absolute;right:0;top:0;font:bold 15px sans-serif;color:#ffdb82;text-shadow:1px 1px 2px #271506}
-.table-radio.calling:not(.steady) span{animation:signal .75s infinite alternate}
-@keyframes signal{to{opacity:.42;transform:scale(.82)}}
+.table-radio span b{display:inline-block}
+.table-radio.calling:not(.steady) span b{animation:signal 1.2s infinite}
+.table-radio.calling span b:nth-child(2){animation-delay:.18s}
+.table-radio.calling span b:nth-child(3){animation-delay:.36s}
+@keyframes signal{0%,80%,100%{opacity:.35;transform:scale(.82)}35%{opacity:1;transform:scale(1.15)}}
 .radio-line{pointer-events:none;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 16%);padding:7px 12px;border-radius:12px;background:#201711ec;color:#ffe2a1;font:bold 16px system-ui;width:max-content;max-width:80vw}
 .radio-line span:first-child{display:inline-block;margin-right:6px}
 .table-radio[hidden],.radio-line[hidden]{display:none}
@@ -30,3 +33,5 @@ aside.parchment button.illustrated-setting{width:100%;display:flex;align-items:c
 .illustrated-setting span{background:#1a3437;color:#ffe8b7;border:2px solid #865931;border-radius:12px;padding:6px 4px;font:bold clamp(14px,3vw,18px) Georgia;overflow-wrap:anywhere}
 .radio-tip{background:#2c241e;color:#ffedbc;padding:.6em;border-radius:.6em;font-size:1rem}
 @media(prefers-reduced-motion:no-preference){.radio-tip span{animation:signal .9s infinite alternate}}
+
+.radio-line:not([hidden]){z-index:1000}

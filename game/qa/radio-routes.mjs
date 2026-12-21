@@ -14,7 +14,9 @@ try{
    window.clips=[]
    const Old=window.Audio
    window.Audio=class extends Old{
-    constructor(){super();window.table=this}
+    constructor(){super();window.table=this;this.addEventListener("playing",()=>{
+      if(this.src.endsWith("stairs.mp3"))window.warningStart={floor:lb.g.s.p.f,flight:!!lb.g.s.p.stair}
+    })}
     play(){
      window.clips.push({file:this.src.split('/').at(-1),time:Math.round(performance.now()),muted:this.muted})
      if(scenario==="blocked")return Promise.reject(new Error("blocked"))
@@ -40,8 +42,8 @@ try{
     await p.waitForFunction(()=>lb.g.s.p.f===1&&!lb.g.s.p.stair)
   }else{
     if(scenario==="static"){
-      // Isolate the first committed stair tick within the 720 ms burst.
-      await p.evaluate(()=>{const g=lb.g;Object.assign(g.s.p,{x:1,z:-.55});g.learn("walk");g.command({type:"lesson",key:"skip"})})
+      // Enter the landing radius during the initial static burst.
+      await p.evaluate(()=>{const g=lb.g;Object.assign(g.s.p,{x:1,z:1.25});g.learn("walk");g.command({type:"lesson",key:"skip"})})
       await p.waitForFunction(()=>clips.length===1)
     }
     if(scenario==="simultaneous"){
@@ -76,7 +78,9 @@ try{
     }
   }
   const entries=await p.evaluate(()=>clips)
-  console.log(scenario,JSON.stringify(entries))
+  const start=await p.evaluate(()=>window.warningStart)
+  if(["early","static","contact","idle","return"].includes(scenario))assert.deepEqual(start,{floor:0,flight:false})
+  console.log(scenario,JSON.stringify(entries),start)
   assert.equal(entries.filter(e=>e.file==="stairs.mp3").length,["cleared","pickup"].includes(scenario)?0:1)
   assert.deepEqual(errors,[])
   await p.close()

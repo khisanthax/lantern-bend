@@ -301,7 +301,7 @@ async function serve(request, env) {
   }
   if (!/^[A-Z2-9]{26}$/.test(player)) return reply(503)
   const file = path === "/" ? "/index.html" : path
-  if (!/^\/opening\/(?:intro\.mp4|stairs\.mp3|contact\.wav|static\.wav|(?:title(?:[1-9]|1[0-6])|action(?:[2349]|1[0-6])-[0-3]|label[678]-[0-3]|main[0-3]|settings[0-3]|night|paper|gramophone)\.webp)$/.test(file) && file !== "/index.html" && !/^\/illustrated\/(?:9|1\d|20)\.webp$/.test(file) && !/^\/assets\/[A-Za-z0-9_-]+\.(js|css|woff2?|svg)$/.test(file))
+  if (!/^\/opening\/(?:intro\.mp4|stairs\.mp3|cue[2-8]\.wav|contact\.wav|static\.wav|(?:title(?:[1-9]|1[0-6])|action(?:[2349]|1[0-6])-[0-3]|label[678]-[0-3]|main[0-3]|settings[0-3]|night|paper|gramophone)\.webp)$/.test(file) && file !== "/index.html" && !/^\/illustrated\/(?:9|1\d|20)\.webp$/.test(file) && !/^\/assets\/[A-Za-z0-9_-]+\.(js|css|woff2?|svg)$/.test(file))
     return reply(404)
   // Media players seek before playback. Handle single ranges only after authorization.
   const range = request.method==="GET" && /^\/opening\/.+\.(mp4|wav|mp3)$/.test(file) && request.headers.get("Range")
