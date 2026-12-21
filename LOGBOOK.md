@@ -1424,3 +1424,7 @@ Compact menu QA · Chrome and Windows WebKit opened every one of 50 Journal deta
 ## 2026-12-21 16:44:19 -05:00 · Compact menus
 
 codex/compact-menus on c21d6f5. All 1601 tests passed, audit clean. Chrome and simulated WebKit passed six compact panels at eight sizes and all 50 objective details. Local two-player accounts retained connections and world access. Updated the transfer QA route for Practice and corrected shared header targeting. Chrome furniture wheel timeout under investigation, WebKit passed. Desktop menu frame callbacks 102.3 to 102.6 FPS. Final review and release pending. Development unchanged at 598f37c9.
+
+## 2026-12-21 16:52:24 -05:00 · Compact menus
+
+PR #46 at 085d3ef. Reviewer blocked integration for Display performance. Isolated 2x Windows WebKit Display 20.1 to 11.5 FPS, p95 57 to 98 ms. Separating Bag from Equipment and profiling panel compositing. Full suite total 1664 including 63 additional checks. Chrome furniture passed after waiting for refreshed stair actions. Installation transfer, four concurrent radio clients, room recovery and rollback passed after updating navigation locators. No live changes. Development 598f37c9 retained.
