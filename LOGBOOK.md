@@ -1476,3 +1476,7 @@ VERIFIED LIVE. Main b09721cc PR #47. Cloudflare active f57a38d8-0027-4829-b838-9
 ## 2026-12-21 18:23:26 -05:00 · Crafting permissions
 
 Started codex/crafting-permissions from b09721c. Prior development f57a38d8 verified in progress record, no mutations. Found existing illustrated station reference and separate Select buttons; room and UI restrict helper gameplay, owner-only house expansion, and placed item ownership blocks shared edits. Plan effective equal member gameplay with unchanged authenticated membership and administrative authority. Matrix created.
+
+## 2026-12-21 18:41:05 -05:00 · Crafting permissions
+
+Implemented equal shared-house gameplay for admitted members, including all legacy helper leases and memberships; owner/admin checks unchanged, old role route cannot restrict gameplay, original item attribution retained. Focused 958 checks passed, including all 370 owner/invited recipe combinations, guest all four house modules, stale revision, concurrent upgrade, stock and saves. Login directory 36 checks passed. Initial full 2038 checks passed and both 185-action browser catalog runs passed. Rebuilt compact panels using existing approved station illustrations, 81 private protected media assets, direct-selection tiles, real costs, disabled actions and teal outline. Visual revision reduced panel height; narrow footer/subtitle overlap correction under retest. Four signed clients verified guest-built four house additions and reconnect. No deployment yet, active f57a38d8.
