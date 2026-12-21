@@ -1440,3 +1440,7 @@ Integration APPROVED by independent review at d2cf044. PR #46 merged into main 6
 ## 2026-12-21 17:03:26 -05:00 · Compact menus
 
 Main 68f6586 clean reconstruction matched all 392 tested files. Audit clean, 1664 checks passed without skips. Independent deployment approval for that tree and the pinned private operator. Preflight verified free plan, active receipt, matching prior assets, managed test session, membership and personal slot. Final simulated WebKit Display 19.6 to 22.3 FPS, Journal 9.2 to 23.1, Bag 20.2 to 18.5. Staging requested, no activation yet. Rollback 598f37c9-9140-4c2c-8048-1a2c1491f826.
+
+## 2026-12-21 17:12:07 -05:00 · Compact menus
+
+PR #46 main 68f6586 deployed and verified on private development, active e1a1c36f-6bef-4e4c-bbe4-dadcf06a00ca. Preflight 401 resolved after rechecking unchanged receipt and absence of activation intent. Approved fingerprint and all 80 protected media files matched, anonymous denial passed. Returning managed identity, personal slot, membership, protected movie, Skip, logout control and Audio verified. Two simultaneous disposable players passed QR, explicit Play, role-specific menus, reconnect and recovery. Hosted creator join 1400 ms, room reentry 310 ms. Retain 598f37c9-9140-4c2c-8048-1a2c1491f826 via guarded rollback:candidate. No resets. Physical devices and live external Google sign-in remain unverified. Private evidence retained locally.
