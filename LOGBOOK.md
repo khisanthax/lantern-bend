@@ -1436,3 +1436,7 @@ PR #46 d2cf044. Corrected panel compositing and separated Bag from Equipment mea
 ## 2026-12-21 17:00:21 -05:00 · Compact menus
 
 Integration APPROVED by independent review at d2cf044. PR #46 merged into main 68f6586 with identical tree, no private artwork committed. Preparing clean asset reconstruction and deployment review. No live update yet. Retain 598f37c9, no data operations.
+
+## 2026-12-21 17:03:26 -05:00 · Compact menus
+
+Main 68f6586 clean reconstruction matched all 392 tested files. Audit clean, 1664 checks passed without skips. Independent deployment approval for that tree and the pinned private operator. Preflight verified free plan, active receipt, matching prior assets, managed test session, membership and personal slot. Final simulated WebKit Display 19.6 to 22.3 FPS, Journal 9.2 to 23.1, Bag 20.2 to 18.5. Staging requested, no activation yet. Rollback 598f37c9-9140-4c2c-8048-1a2c1491f826.
