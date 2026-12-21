@@ -1428,3 +1428,7 @@ codex/compact-menus on c21d6f5. All 1601 tests passed, audit clean. Chrome and s
 ## 2026-12-21 16:52:24 -05:00 · Compact menus
 
 PR #46 at 085d3ef. Reviewer blocked integration for Display performance. Isolated 2x Windows WebKit Display 20.1 to 11.5 FPS, p95 57 to 98 ms. Separating Bag from Equipment and profiling panel compositing. Full suite total 1664 including 63 additional checks. Chrome furniture passed after waiting for refreshed stair actions. Installation transfer, four concurrent radio clients, room recovery and rollback passed after updating navigation locators. No live changes. Development 598f37c9 retained.
+
+## 2026-12-21 16:59:11 -05:00 · Compact menus
+
+PR #46 d2cf044. Corrected panel compositing and separated Bag from Equipment measurements. Focused simulated 2x WebKit Display 22.7 FPS versus 11.5 in the rejected draft, Journal 22.7, Equipment 25.8. Eight layout sizes passed again. Updated private comparisons. No account or storage changes. Re-review requested, release blocked pending verdict and final checks. Retain 598f37c9.
