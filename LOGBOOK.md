@@ -1250,3 +1250,7 @@ D1–D3 implemented on codex/zombie-moans. Five focused tests passed for four du
 ## 2026-12-20 20:07:27 -05:00 · Defensive audio integrated after independent approval
 
 D1–D3 local approval 86a8b2a, PR #35 merged 796f846. 1598 checks passed, audit clean, Chromium/WebKit normal and verify login and four-player mute passed. Default preview hit unrelated old local server and timed out. Dedicated candidate port passed full preview including mid-wave reload and dawn. Legacy pre-jump rollback assertion failed because both current builds preserve jump. Isolated same-generation check required exact jump retention and passed personal, practice, shared and continued progress. Chrome offline 12 breaks limited to 3, peak 0.289, stereo reversed. Development unchanged 8ea1285d retained for rollback. D4 pending fresh build and final approval, deployment and live tests. Physical listening not verified.
+
+## 2026-12-20 20:12:28 -05:00 · Audio candidate approved and free plan reverified
+
+Fresh merged main 796f846 clean installation, build and all 1598 tests passed. Independent APPROVED for exact Worker and 292 assets. Prior 8ea1285d pinned. Staging stopped before version creation when billing API denied plan lookup after previous evidence expired. Verified matching account and Free Current plan in dashboard. Resumed guarded operation. No activation claimed. Login and rollback results unchanged. Next verify receipt and hosted game.
