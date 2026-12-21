@@ -1472,3 +1472,7 @@ Cloudflare activated f57a38d8-0027-4829-b838-98b6a6660b7b; active version, recei
 ## 2026-12-21 18:20:02 -05:00 · Gameplay refinements
 
 VERIFIED LIVE. Main b09721cc PR #47. Cloudflare active f57a38d8-0027-4829-b838-98b6a6660b7b confirmed matching approved receipt/fingerprint. 1853 automated checks, audit zero, 392 reproduced files, protected 80 denied anonymously. Disposable managed returning identity, membership, personal save, two live independently authenticated players, QR, explicit Play, menu roles, recovery and reconnect passed. Corrected live smoke asserted extra clean water (starter two), raw water shared stock 2→1 and remaining guest connection; passed. Join with creator 1411 ms, room reentry 225 ms. Rollback e1a1c36f-6bef-4e4c-bbe4-dadcf06a00ca via pinned approved rollback:candidate. Retain newer data. Physical iPad/phone, native home-screen and external Google provider pending. Private QA records local pending Dropbox folder confirmation.
+
+## 2026-12-21 18:23:26 -05:00 · Crafting permissions
+
+Started codex/crafting-permissions from b09721c. Prior development f57a38d8 verified in progress record, no mutations. Found existing illustrated station reference and separate Select buttons; room and UI restrict helper gameplay, owner-only house expansion, and placed item ownership blocks shared edits. Plan effective equal member gameplay with unchanged authenticated membership and administrative authority. Matrix created.
