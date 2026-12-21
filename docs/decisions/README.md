@@ -2,6 +2,8 @@
 
 These decisions record the owner's setup requirements.
 
+On 2026-12-21 the owner authorized the compact Stove-derived universal crafting interface, direct tile selection as a permanent standard, and normal gameplay permissions for all admitted shared-world members. See [shared worlds](shared-worlds.md) and [crafting permissions](../playtesting/crafting-permissions.md).
+
 On 2026-12-21 the owner authorized radio and quest clarity, cinematic transitions, automatic phone-only radial controls, unlimited player inventory, house-wide storage crafting and functional furniture markers. Preserve player data, existing recipes, permissions and artwork. This supersedes earlier player bag-capacity progression. Backpack cosmetics, upgrade records and ten quick slots remain. See the [acceptance matrix](../playtesting/gameplay-refinements.md).
 
 The [2026-12-19 shared-world decision](shared-worlds.md) supersedes the earlier deferral of live multiplayer to B and the reusable admission-code proposal. Keep superseded entries and link their successors. Record the date, owner approval, impact on existing saves and verification for future changes.

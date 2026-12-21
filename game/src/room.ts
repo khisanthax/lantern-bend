@@ -2,9 +2,7 @@ import { z } from "zod"
 import { zombieHit, Game, action, fresh, downstairsStart, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
 import { type Floor, type Box, type Item, pos, near, dist, day, bounds } from "./content"
 import { kit, newKit, workshop } from "./workshop"
-import { heavyKinds,repairable } from "./defense"
-import { storageKinds } from "./mechanisms"
-import { furnishing,ordinaryFurniture,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
+import { furnishing,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
 import { validateLayoutItems,validateLayoutPlayer } from "./house"
 import {housesEnabled} from "./house-release"
 
@@ -215,30 +213,15 @@ export class SharedGame {
   private authorize(a:Action):string|undefined {
     const c=this.online.get(this.current)
     if(!c)return "Join the world again"
-    const builder=c.role==="builder"||c.role==="owner"
     const s=this.game.s
-    if(a.type==="house-build"&&c.role!=="owner")return "Only the shared world owner can build a house addition"
     if(a.type==="dusk")return "Shared worlds use the normal clock"
     if(s.paused&&["equip","toggle","carry","place","free-furnish","furniture-remove","furniture-discard","furniture-damage","furniture-repair"].includes(a.type)&&restriction(s,a.type==="equip"))return restriction(s,a.type==="equip")
     if(a.type==="undo")return "Shared edits are already saved. Move or repair to change them."
-    if(["carry","place","furnish","free-furnish","pause-room","furniture-remove","furniture-discard","furniture-damage","furniture-repair","toggle","upgrade","mat","smash"].includes(a.type)&&!builder)return "Ask the world owner for building permission"
     if(a.type==="carry"||a.type==="toggle"||a.type==="use"||a.type==="furniture-remove"||a.type==="furniture-discard"||a.type==="furniture-damage"||a.type==="furniture-repair"){
       const i=get(s,a.id)
       if(!i)return "That object is unavailable"
       if(s.roomCarried?.includes(i.id))return "Another player is carrying this"
-      const owner=Object.hasOwn(this.archive.itemOwners,i.id)?this.archive.itemOwners[i.id]:undefined
-      if(a.type!=="use"||i.kind==="bookcase"){
-        if(!builder)return "Ask the world owner for building permission"
-        if(owner&&owner!==this.current&&c.role!=="owner")return "That belongs to another player"
-      }
       if(a.type==="use"&&i.owner&&i.owner!==s.p.id&&["seat","armchair"].includes(i.kind))return "This seat is taken"
-    }
-    if(a.type==="repair"){
-      const i=repairable(s)[0]
-      if(i&&ordinaryFurniture(i.kind)&&!heavyKinds.has(i.kind)){
-        if(!builder)return "Ask the world owner for building permission"
-        const owner=this.archive.itemOwners[i.id];if(owner&&owner!==this.current&&c.role!=="owner")return "That belongs to another player"
-      }
     }
     if(a.type==="equip"&&restriction(s,true))return restriction(s,true)
     if(a.type==="cancel"&&s.carry){
@@ -261,9 +244,8 @@ export class SharedGame {
     this.game.clearRoomRoute(id)
     p.path=[];p.intent=""
     if(p.stair)p.stair.direction=0
-    this.online.set(id,{name,role,input:noInput,inputAt:0,number:-1,events:[],sprinting:false,exhausted:false})
-    if(role==="helper"&&this.archive.people[id].carry)this.pendingReturns.add(id)
-    else this.pendingReturns.delete(id)
+    this.online.set(id,{name,role:role==="owner"?"owner":"builder",input:noInput,inputAt:0,number:-1,events:[],sprinting:false,exhausted:false})
+    this.pendingReturns.delete(id)
     this.resolveReturns()
     this.syncPresence()
     this.changed=true
@@ -271,9 +253,8 @@ export class SharedGame {
   updateMember(id:string,name:string,role:RoomRole){
     const c=this.online.get(id)
     if(c){
-      c.name=name;c.role=role
-      if(role==="helper"&&this.archive.people[id].carry)this.pendingReturns.add(id)
-      else this.pendingReturns.delete(id)
+      c.name=name;c.role=role==="owner"?"owner":"builder"
+      this.pendingReturns.delete(id)
       this.resolveReturns()
     }
   }
@@ -366,7 +347,7 @@ export class SharedGame {
     if(g.advanceClock()){
       for(const [id,c] of this.online)this.withPlayer(id,()=>{
         if(g.s.paused&&restriction(g.s,false)){g.s.paused=false;g.note(restriction(g.s,false));this.changed=true}
-        g.tickPlayer(now-c.inputAt<=750?c.input:noInput,c.role==="helper")
+        g.tickPlayer(now-c.inputAt<=750?c.input:noInput)
         c.sprinting=g.isSprinting;c.exhausted=g.sprintExhausted
       })
       this.audience=null

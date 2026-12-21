@@ -121,15 +121,16 @@ test("sleep requires connected votes, empty pause, owner offline, archive replay
  assert.equal(receipt.seq,ack)
  assert.equal(g.game.s.day,2)
 })
-test("approved one wave scaling, helper cannot carry or destroy, explicit copy",()=>{
+test("approved one wave scaling, invited members can act, explicit copy",()=>{
  const solo=fresh("normal");solo.p.gold=52;solo.house=17
  const g=new SharedGame(createArchive(world,ids[0],solo))
  assert.equal(solo.id,"normal");assert.equal(solo.p.gold,52)
  g.connect(ids[0],"Owner","owner");g.connect(ids[1],"Friend","helper")
  const s=g.game.s;stage(g,1,-8.5,3.5)
- const before=s.seq
- send(g,1,{type:"smash"});assert.equal(s.seq,before)
- stage(g,1,-8.75,-5.5,1);send(g,1,{type:"use",id:"shelf"});assert.equal(g.archive.people[ids[1]].carry,"")
+ const before=get(s,"window").hp
+ send(g,1,{type:"smash"});assert(get(s,"window").hp<before)
+ stage(g,1,-8.75,-5.5,1);send(g,1,{type:"carry",id:"shelf"});assert.equal(g.archive.people[ids[1]].carry,"shelf")
+ send(g,1,{type:"cancel"});assert.equal(g.archive.people[ids[1]].carry,"")
  s.day=3;s.time=day-1;g.step(1000)
  assert.equal(s.wave,B.clock.waveLimit*T)
  assert.equal(s.reserve+s.units.filter(u=>u.wave).length,Math.round(waveSize(3)*(1+B.waves.additionalFractionPerExtraPlayer)))

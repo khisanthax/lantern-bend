@@ -79,11 +79,17 @@ export async function worldAction(ctx){
  const grant=p=>p?.manager&&one("SELECT * FROM lb_world_grants WHERE person=? AND manager=?",p.id,p.manager)
  const canHost=p=>active(p)&&(!!p.subject||!!one("SELECT 1 FROM lb_password_v1 WHERE person=? AND independent=1",p.id)||!!grant(p)?.host)
  const canJoin=(p,w)=>active(p)&&(!p.manager||p.manager===w.owner||p.id===w.owner&&!!grant(p)?.host||!!grant(p)?.other_join)
+ // Legacy helper records remain valid. Membership grants the same gameplay
+ // permissions to every admitted non-owner; owner checks stay separate.
+ const gameplayRole=stored=>{
+  requireTrue(["owner","builder","helper"].includes(stored),403)
+  return stored==="owner"?"owner":"builder"
+ }
  const authority=(p,id)=>{
   requireTrue(active(p)&&idPattern.test(id),403)
   const m=membership(p.id,id),w=world(id)
   requireTrue(active(p)&&w?.ready===1&&m?.world===id&&canJoin(p,w),403)
-  return {id:p.id,world:id,role:m.role,name:p.alias||"Player",handle:p.handle}
+  return {id:p.id,world:id,role:gameplayRole(m.role),name:p.alias||"Player",handle:p.handle}
  }
  const ownerOf=(p,id)=>{
   const w=world(id)
@@ -151,7 +157,7 @@ export async function worldAction(ctx){
      requireTrue(member||size(w.id)<4,409)
      if(task==="world-add"&&!member){
        requireTrue(a.confirm===true&&(!a.world||a.world===w.id),400)
-       sql("INSERT INTO lb_members VALUES(?,?,?,?)",p.id,w.id,"helper",now())
+       sql("INSERT INTO lb_members VALUES(?,?,?,?)",p.id,w.id,"builder",now())
        rememberWorld(p.id,w)
      }
      return out({world:w.id,name:w.name,joined:!!member||task==="world-add"})
@@ -180,7 +186,7 @@ export async function worldAction(ctx){
   const p=signed(),last=one("SELECT world FROM lb_world_last WHERE person=?",p.id)?.world
   const memberships=sql("SELECT w.*,m.role,m.joined,owner.alias AS ownerName FROM lb_members m JOIN lb_worlds w ON w.id=m.world JOIN people owner ON owner.id=w.owner WHERE m.person=? ORDER BY m.joined DESC,w.id",p.id)
   const former=sql("SELECT h.* FROM lb_world_history h WHERE h.person=? AND NOT EXISTS(SELECT 1 FROM lb_members m WHERE m.person=h.person AND m.world=h.world)",p.id)
-  const worlds=[...memberships.map(w=>({id:w.id,name:w.name,ownerName:w.ownerName||"Player",ready:!!w.ready,role:w.role,allowed:!!(w.ready&&canJoin(p,w)),joined:w.joined,...(w.role==="owner"&&!w.ready?{seed:w.seed}:{})})),...former.map(w=>({id:w.world,name:w.name,ownerName:w.owner_name,role:"former",ready:true,allowed:false,joined:w.joined}))].sort((a,b)=>b.joined-a.joined||a.id.localeCompare(b.id))
+  const worlds=[...memberships.map(w=>({id:w.id,name:w.name,ownerName:w.ownerName||"Player",ready:!!w.ready,role:gameplayRole(w.role),allowed:!!(w.ready&&canJoin(p,w)),joined:w.joined,...(w.role==="owner"&&!w.ready?{seed:w.seed}:{})})),...former.map(w=>({id:w.world,name:w.name,ownerName:w.owner_name,role:"former",ready:true,allowed:false,joined:w.joined}))].sort((a,b)=>b.joined-a.joined||a.id.localeCompare(b.id))
   const selected=worlds.find(w=>w.id===last&&w.allowed)||worlds.find(w=>w.allowed)||worlds[0]||null
   const offset=Number.isSafeInteger(a.offset)&&a.offset>=0?a.offset:0
   return out({worlds:worlds.slice(offset,offset+20),nextOffset:offset+20<worlds.length?offset+20:null,world:selected,lastWorld:last||null,pending:worlds.find(w=>w.role==="owner"&&!w.ready)||null,
@@ -252,7 +258,7 @@ export async function worldAction(ctx){
   const invites=auth.role==="owner"?sql("SELECT id,expires,status,redeemed FROM lb_invites WHERE world=? AND issued>? ORDER BY issued DESC LIMIT 32",auth.world,now()-7*86400).map(i=>({ ...i,status:i.status==="waiting"&&i.expires<=now()?"expired":i.status })): []
   const transfer=one("SELECT sender,recipient,expires FROM lb_world_transfer WHERE world=? AND expires>?",auth.world,now())
   const removed=auth.role==="owner"?sql("SELECT b.person AS id,p.alias AS name FROM lb_blocked_v1 b JOIN people p ON p.id=b.person WHERE b.world=?",auth.world):[]
-  return out({removed,members:rows.map(member=>({...member,canOwn:!!canHost(person(member.id))})),invites,owner:auth.role==="owner",transfer:transfer&&(auth.role==="owner"||transfer.recipient===p.id)?transfer:null})
+  return out({removed,members:rows.map(member=>({...member,role:gameplayRole(member.role),canOwn:!!canHost(person(member.id))})),invites,owner:auth.role==="owner",transfer:transfer&&(auth.role==="owner"||transfer.recipient===p.id)?transfer:null})
  }
  if(task==="world-invite"){
   const p=signed(),w=ownerOf(p,a.world)
@@ -314,7 +320,8 @@ export async function worldAction(ctx){
   requireTrue(idPattern.test(a.id)&&a.id!==p.id&&!!membership(a.id,a.world),403)
   if(task==="world-role"){
     requireTrue(["builder","helper"].includes(a.role),400)
-    sql("UPDATE lb_members SET role=? WHERE person=? AND world=?",a.role,a.id,a.world)
+    // Keep old clients compatible without allowing construction restrictions.
+    return out({changed:a.id,role:"builder"})
   }else atomic(()=>{
     sql("INSERT OR IGNORE INTO lb_blocked_v1 VALUES(?,?)",a.world,a.id)
     sql("DELETE FROM lb_members WHERE person=? AND world=?",a.id,a.world)
@@ -393,7 +400,7 @@ export async function worldAction(ctx){
     const current=membership(self.id,w.id)
     if(!current){
       requireTrue(size(w.id)<4,409)
-      sql("INSERT INTO lb_members VALUES(?,?,?,?)",self.id,w.id,"helper",now())
+      sql("INSERT INTO lb_members VALUES(?,?,?,?)",self.id,w.id,"builder",now())
       rememberWorld(self.id,w)
     }
     sql("UPDATE lb_invites SET status='joined',redeemed=?,claim=? WHERE id=?",self.id,claim,row.id)
@@ -427,7 +434,7 @@ export async function worldAction(ctx){
    if(managed)sql("INSERT INTO lb_invited_managers VALUES(?,?,?,?,?,?,?)",id,row.inviter,row.id,now(),now()+86400,wordDigest,starting)
    sql("INSERT INTO browsers VALUES(?,?,?)",id,proof,now()+365*86400)
    sql("INSERT INTO passes VALUES(?,?,?)",id,passDigest,now()+86400)
-   sql("INSERT INTO lb_members VALUES(?,?,?,?)",id,w.id,"helper",now())
+   sql("INSERT INTO lb_members VALUES(?,?,?,?)",id,w.id,"builder",now())
    rememberWorld(id,w)
    sql("UPDATE lb_invites SET status='joined',redeemed=?,claim=?,sealed=? WHERE id=?",id,claim,sealed,row.id)
    const result=addSession(person(id),"words",proof,[cookie("browser",browser,365*86400)])

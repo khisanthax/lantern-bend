@@ -89,7 +89,7 @@ test("house stock spans basement, second floor and expansions but excludes carri
  s.carry="";chest.hp=0;assert.equal(ingredientCount(s,"wood"),2)
  chest.hp=20;Object.assign(chest,{f:0,x:35,z:35});assert.equal(ingredientCount(s,"wood"),2)
 })
-test("upgrade loses authorization before completion without spending stock",()=>{
+test("legacy role changes cannot remove gameplay permissions mid-upgrade",()=>{
  const ids=["A".repeat(26),"B".repeat(26)],world="W".repeat(26)
  const s=fresh("normal",world,ids[0]),room=new SharedGame(createArchive(world,ids[0],s))
  room.connect(ids[0],"Owner","owner");room.connect(ids[1],"Builder","builder")
@@ -104,6 +104,6 @@ test("upgrade loses authorization before completion without spending stock",()=>
  assert(room.archive.people[ids[1]].craft>0)
  room.updateMember(ids[1],"Helper","helper")
  for(let n=0;n<=upgrade.seconds*T;n++)room.step(1000+50*n)
- assert.equal(station.charges,0)
- assert.deepEqual(room.game.s.storage,upgrade.inputs)
+ assert.equal(station.charges,1)
+ for(const key in upgrade.inputs)assert.equal(room.game.s.storage[key],0)
 })

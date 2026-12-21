@@ -35,14 +35,14 @@ const clips=timings.map((c,i)=>{
  assert.equal(start,words.length,"check word boundaries "+id+" "+words.length)
  return {id,seconds,data,lines:[[0,"[Radio static]"],...lines,[seconds-.72,"[Radio static]"]]}
 })
-const receipt=JSON.parse(read(".work/opening.private.json")).filter(e=>e.name!=="leaf.webp"&&e.name!=="compact.webp"&&!/^cue[2-8]\.wav$/.test(e.name))
+const receipt=JSON.parse(read(".work/opening.private.json")).filter(e=>e.name!=="leaf.webp"&&e.name!=="compact.webp"&&e.name!=="craft-art.webp"&&!/^cue[2-8]\.wav$/.test(e.name))
 assert.equal(receipt.length,71)
 for(const {id,data} of clips){
  const name="cue"+id+".wav"
  write(join(out,name),data)
  receipt.push({name,bytes:data.length,hash:hash(data)})
 }
-assert.equal(readdirSync(out).filter(n=>n!=="leaf.webp"&&n!=="compact.webp").length,78)
+assert.equal(readdirSync(out).filter(n=>n!=="leaf.webp"&&n!=="compact.webp"&&n!=="craft-art.webp").length,78)
 for(const item of receipt)assert.equal(hash(read(join(out,item.name))),item.hash)
 write("game/src/broadcasts.private.ts","export const broadcasts:Record<number,{seconds:number,lines:[number,string][]}>="+JSON.stringify(Object.fromEntries(clips.map(({id,seconds,lines})=>[id,{seconds,lines}])))+"\n")
 write(".work/opening.private.json",JSON.stringify(receipt,null,2))
