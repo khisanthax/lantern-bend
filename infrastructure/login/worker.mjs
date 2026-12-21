@@ -107,7 +107,7 @@ function signInPage(google, status = 200) {
     : csp
   return reply(status, page(google, nonce), "text/html; charset=utf-8", { "Content-Security-Policy": policy })
 }
-const worldTasks=new Set(["code","add","inspect","list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","leave","grant","offer-owner","cancel-owner","accept-owner"])
+const worldTasks=new Set(["code","add","inspect","list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","unblock","leave","grant","offer-owner","cancel-owner","accept-owner"])
 function roomsEnabled(env){return env.LB_MODE==="players"&&env.LB_SHARED_MODE==="enabled"&&!!env.ROOMS}
 function roomFor(env,id){return env.ROOMS.get(env.ROOMS.idFromName(id))}
 const resetChecks=new WeakMap()
@@ -269,7 +269,7 @@ async function serve(request, env) {
     return reply(200,asset.body,path.endsWith(".png")?"image/png":"application/manifest+json")
   }
   if (path === "/players") return signInPage(false)
-  if (["/google", "/google/replace", "/google/remove", "/google/connect","/google/link-password"].includes(path) && env.LB_GOOGLE_CLIENT)
+  if (["/google", "/google/replace", "/google/remove", "/google/connect","/google/link-password","/google/attach"].includes(path) && env.LB_GOOGLE_CLIENT)
     return signInPage(true)
   if (path === "/players.js" || path === "/google.js")
     return reply(200, "(" + browser.toString() + ")("+roomsEnabled(env)+")", "text/javascript; charset=utf-8")

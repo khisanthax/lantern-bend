@@ -112,7 +112,7 @@ export async function worldAction(ctx){
    if(!key.replace&&keyFor(id))return
    requireTrue(!one("SELECT 1 FROM lb_invite_codes WHERE digest=?",key.digest),409)
    sql("INSERT INTO lb_invite_codes VALUES(?,?)",key.digest,"reserved:"+key.digest)
-   sql("INSERT INTO lb_keys_v1 VALUES(?,?,?,1) ON CONFLICT(world) DO UPDATE SET digest=excluded.digest,sealed=excluded.sealed,enabled=1",id,key.digest,key.sealed)
+   sql("INSERT INTO lb_keys_v1 VALUES(?,?,?,1) ON CONFLICT(world) DO UPDATE SET digest=excluded.digest,sealed=excluded.sealed",id,key.digest,key.sealed)
  }
  if(task==="world-code"){
    const p=signed(),w=ownerOf(p,a.world)
@@ -251,7 +251,8 @@ export async function worldAction(ctx){
   const rows=sql("SELECT m.person AS id,m.role,p.alias AS name,p.paused FROM lb_members m JOIN people p ON p.id=m.person WHERE m.world=? ORDER BY m.joined,m.person",auth.world)
   const invites=auth.role==="owner"?sql("SELECT id,expires,status,redeemed FROM lb_invites WHERE world=? AND issued>? ORDER BY issued DESC LIMIT 32",auth.world,now()-7*86400).map(i=>({ ...i,status:i.status==="waiting"&&i.expires<=now()?"expired":i.status })): []
   const transfer=one("SELECT sender,recipient,expires FROM lb_world_transfer WHERE world=? AND expires>?",auth.world,now())
-  return out({members:rows.map(member=>({...member,canOwn:!!canHost(person(member.id))})),invites,owner:auth.role==="owner",transfer:transfer&&(auth.role==="owner"||transfer.recipient===p.id)?transfer:null})
+  const removed=auth.role==="owner"?sql("SELECT b.person AS id,p.alias AS name FROM lb_blocked_v1 b JOIN people p ON p.id=b.person WHERE b.world=?",auth.world):[]
+  return out({removed,members:rows.map(member=>({...member,canOwn:!!canHost(person(member.id))})),invites,owner:auth.role==="owner",transfer:transfer&&(auth.role==="owner"||transfer.recipient===p.id)?transfer:null})
  }
  if(task==="world-invite"){
   const p=signed(),w=ownerOf(p,a.world)
@@ -301,6 +302,12 @@ export async function worldAction(ctx){
    sql("DELETE FROM lb_world_transfer WHERE world=?",w.id)
    return out({changed:[self.id,w.owner],world:w.id})
   })
+ }
+ if(task==="world-unblock"){
+  ownerOf(signed(),a.world)
+  requireTrue(a.confirm===true&&idPattern.test(a.id),400)
+  sql("DELETE FROM lb_blocked_v1 WHERE world=? AND person=?",a.world,a.id)
+  return out({ok:true})
  }
  if(task==="world-role"||task==="world-remove"){
   const p=signed();ownerOf(p,a.world)

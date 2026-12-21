@@ -933,11 +933,19 @@ test("reusable membership only, idempotent, rotated, disabled and blocked",async
  assert((await a.world("list")).worlds[0].allowed)
  const next=await change("regenerate")
  await c.world("add",add,404)
+ assert.equal(next.enabled,false)
+ await c.world("add",{...add,code:next.code},410)
+ await change("enable")
  add.code=next.code
  await c.world("add",add)
  await d.world("add",add,409)
  await owner.world("remove",{world:w.id,id:(await a.call("profile")).id})
  await a.world("add",add,403)
+ const unblock={world:w.id,id:(await a.call("profile")).id,confirm:true}
+ await b.world("unblock",unblock,403)
+ await owner.world("unblock",unblock)
+ await a.world("add",add)
+ await a.world("leave",{world:w.id,confirm:true})
  await d.world("add",add)
 })
 
@@ -956,4 +964,21 @@ test("adding a login requires fresh proof for the same Google player and browser
  await c.call("password-login",data)
  assert.equal((await c.call("profile")).id,original)
  assert.equal((await b.call("profile")).id,original)
+})
+
+test("password player can explicitly attach an unused Google subject without replacing identity",async()=>{
+ const {env,device}=await fixture();env.LB_MODE="players"
+ const a=device(),b=device(),c=device(),password=secret()
+ await a.call("password-create",{username:"mountain_owl",password,confirmPassword:password})
+ const id=(await a.call("profile")).id
+ await b.google("existing")
+ await a.call("start",{purpose:"attach",confirm:true,password:secret()},403)
+ await a.call("google",await a.signed("existing","attach",{},{password}),409)
+ const proof=await a.signed("fresh","attach",{},{password})
+ await a.call("google",proof)
+ await a.call("google",proof,403)
+ await c.google("fresh")
+ assert.equal((await c.call("profile")).id,id)
+ assert.equal((await a.call("profile")).id,id)
+ assert.notEqual((await b.call("profile")).id,id)
 })

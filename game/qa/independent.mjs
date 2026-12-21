@@ -2,12 +2,12 @@ import assert from "node:assert/strict"
 import {randomBytes} from "node:crypto"
 import {PNG} from "pngjs"
 import jsQR from "jsqr"
-export async function checkAccess({a,newPlayer,mode,origin,button,errors}){
+export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain,swap}){
  const press=(p,name)=>p.getByRole("button",{name,exact:true}).first().click()
  const shot=async(p,name)=>{
    await p.waitForTimeout(300)
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"overflow "+name)
-   await p.screenshot({path:".work/access-"+mode+"-"+name+".jpg",fullPage:true,mask:[p.locator("input,code,.shared-world-settings img")]})
+   await p.screenshot({path:".work/access-"+mode+"-"+name+"-"+p.viewportSize().width+".jpg",fullPage:true,mask:[p.locator("input,code,.shared-world-settings img")]})
  }
  const connected=p=>p.getByText("Connected",{exact:true}).waitFor({state:"attached",timeout:30000})
  const active=p=>p.evaluate(()=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared"))
@@ -71,6 +71,36 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors}){
  assert.equal(await active(b),id)
  console.log(mode,"join with creator ms",Date.now()-t)
  await a.locator(".remote-player-tag").first().waitFor({state:"attached"})
+ if(sustain){
+   const players=[a,b]
+   for(const label of ["third","fourth"]){
+    const g=await newPlayer(label,label==="fourth")
+    await g.getByRole("link",{name:"Continue with Google",exact:true}).first().click();await g.getByText("Fixture Google",{exact:true}).click()
+    await button(g,"worlds").click()
+    await press(g,"Join a World")
+    await g.getByLabel("Three-word world code").fill(words)
+    await press(g,"Add World")
+    await g.getByText(/is in My Worlds/).waitFor()
+    assert.equal(await active(g),null)
+    await press(g,"Play Maple Lodge");await connected(g)
+    players.push(g)
+   }
+   await sustain(players,errors)
+   return
+ }
+ if(swap){
+   const friend=await uid(b)
+   for(const prior of [true,false]){
+     await swap(prior)
+     await Promise.all([a,b].map(async p=>{
+       await p.reload();await connected(p)
+       assert.equal(await active(p),id)
+       assert.equal(await uid(p),p===a?owner:friend)
+       await p.locator(".remote-player-tag").first().waitFor({state:"attached"})
+     }))
+     console.log(mode,prior?"recovery assets":"re-upgrade","two independent sessions retained")
+   }
+ }
  await b.reload();await connected(b)
  assert.equal(await active(b),id)
  await b.goto(origin+"/players")
@@ -102,6 +132,56 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors}){
  await press(a,"Reset password");await press(a,"I’ve saved it")
  await button(a,"worlds").waitFor()
  assert.equal(await uid(a),owner)
+ if(process.argv.includes("linking")){
+   await a.goto(origin+"/players")
+   await a.getByRole("link",{name:"Connect Google"}).click()
+   await a.locator("[name=password]").fill(password+"x")
+   await press(a,"Continue with Google")
+   await press(a,"Fixture Google")
+   await a.locator('[aria-label="Sign out"]').waitFor()
+   await press(a,"Sign out")
+   await press(a,"Sign In")
+   await a.getByRole("link",{name:"Continue with Google"}).click()
+   await press(a,"Fixture Google")
+   await button(a,"worlds").waitFor()
+   assert.equal(await uid(a),owner)
+   await button(a,"worlds").click()
+   await press(a,"Manage Maple Lodge")
+   await press(a,"Invite")
+   const accept=async label=>{
+     a.once("dialog",async d=>{assert.match(d.message(),/Change whether|Replace the code/);await d.accept()})
+     await press(a,label)
+   }
+   await accept("Disable new joins")
+   await a.getByText(/New joins are off/).waitFor()
+   await accept("Regenerate Code")
+   await a.getByRole("button",{name:"Enable new joins"}).waitFor()
+   await accept("Enable new joins")
+   await a.locator(".world-code").waitFor()
+   assert.notEqual(await a.locator(".world-code").innerText(),words)
+   await press(a,"Manage Access")
+   await shot(a,"manage")
+   const c=await newPlayer("fixture-link")
+   await c.getByRole("link",{name:"Continue with Google"}).click()
+   await press(c,"Fixture Google")
+   await button(c,"worlds").waitFor()
+   const cid=await uid(c)
+   await c.goto(origin+"/players")
+   await c.getByRole("link",{name:"Add a username and password"}).click()
+   await press(c,"Fixture Google")
+   await c.locator("[name=username]").fill("link_player")
+   await c.locator("[name=password]").fill(password)
+   await c.locator("[name=confirmPassword]").fill(password)
+   await press(c,"Add login")
+   await press(c,"I’ve saved it")
+   await press(c,"Sign out");await press(c,"Sign In")
+   await c.locator("[name=username]").fill("link_player")
+   await c.locator("[name=password]").fill(password)
+   await press(c,"Sign In")
+   await button(c,"worlds").waitFor()
+   assert.equal(await uid(c),cid)
+   console.log(mode,"verified both directions of account linking and owner code management")
+ }
  assert.deepEqual(errors,[])
  console.log(mode,"PASS independent accounts, QR, explicit Play, reconnect, recovery")
 }

@@ -17,7 +17,7 @@ export function browser(shared=false) {
       "Create managed player":"Create","Create backup key":"Create","Replace backup key":"Replace",
       "Revoke backup key":"Revoke","Sign out everywhere":"Disconnect","Sign out":"Logout",
       "New browser? Enter a setup pass":"Setup","Google backup key":"Recovery","Managed players":"Players",
-      "Google backup access":"Backup","Signed-in devices":"Devices","Invite and manage invitations":"Invite","Copy Password":"Copy","Starting password":"Password","Connect Google":"Connect","Revoke invitation":"Revoke"
+      "Google backup access":"Backup","Signed-in devices":"Devices","Invite and manage invitations":"Invite","Copy Password":"Copy","Starting password":"Password","Add a username and password":"Password","Connect Google":"Connect","Revoke invitation":"Revoke"
     }
     if(["button","a","summary"].includes(tag)){
       const device=label.startsWith("Sign out ") && label!=="Sign out everywhere"
@@ -108,7 +108,7 @@ export function browser(shared=false) {
         r.status === 429
           ? "Too many tries. Please wait a few minutes."
           : r.status === 409
-            ? task === "google" && values.purpose === "connect" ? "That Google account already belongs to another Lantern Bend player. Stay signed in here and use a different Google account, or contact the owner for help. Your worlds are safe." : "That name is in use. Choose another."
+            ? task === "google" && ["connect","attach"].includes(values.purpose) ? "That Google account already belongs to another Lantern Bend player. Stay signed in here and use a different Google account, or contact the owner for help. Your worlds are safe." : "That name is in use. Choose another."
             : r.status === 401
               ? "Please sign in again."
               : r.status === 403
@@ -167,12 +167,13 @@ export function browser(shared=false) {
             : "Create a backup key and replace any previous key. ") +
             "Use the same Google account within three minutes.",
     )
+    if(purpose==="attach")body.querySelector("p").textContent="Add Google to this player. Keep your password and all worlds. Confirm your password first."
     if(purpose==="link-password")body.querySelector("p").textContent="Verify your Google account before adding a password to this player."
     const remembered = purpose === "login" || purpose === "connect" ? checkbox("Remember me for 30 days", body) : null
     const container = el("div", purpose === "connect" ? "" : "Loading Google sign-in…", body, { id: "provider" })
     link("Back to player access", "/players")
     async function begin(words){
-    const { client, nonce } = await request("start", { purpose, confirm: purpose !== "login", ...(words?{words}:{}) })
+    const { client, nonce } = await request("start", { purpose, confirm: purpose !== "login", ...(purpose==="attach"?{password:words}:words?{words}:{}) })
     const sdk = el("script", "", document.head)
     sdk.onload = () => {
       container.replaceChildren()
@@ -214,7 +215,12 @@ export function browser(shared=false) {
     }
     sdk.src = "https://accounts.google.com/gsi/client"
     }
-    if(purpose==="connect"){
+    if(purpose==="attach"){
+      const form=el("form","",container)
+      const pass=field(form,"Password","password","Your current password",128)
+      pass.autocomplete="current-password"
+      submit(form,"Continue with Google",async()=>{const value=pass.value;pass.value="";await begin(value);container.replaceChildren(document.createTextNode("Loading Google sign-in…"))})
+    }else if(purpose==="connect"){
       const form=el("form","",container),words=field(form,"Your three private words","words","Word 1   Word 2   Word 3")
       const agree=checkbox("I want to own this account independently and use Google to sign in.",form);agree.required=true
       submit(form,"Connect Google",async()=>{if(!agree.checked)return;await begin(words.value);words.value="";container.replaceChildren(document.createTextNode("Loading Google sign-in…"))})
@@ -409,6 +415,7 @@ export function browser(shared=false) {
       })
       }
     }
+    if(info.attachGoogle)link("Connect Google","/google/attach",body)
     if(info.canConnect)link("Connect Google","/google/connect",body)
     if(info.canLinkPassword)link("Add a username and password","/google/link-password")
     if (!info.managed&&info.googleLinked) {
@@ -461,7 +468,7 @@ export function browser(shared=false) {
     )
     action("Sign out", async () => {
       await request("logout")
-      go("/players")
+      go(info.password?"/":"/players")
     })
   }
   async function load() {

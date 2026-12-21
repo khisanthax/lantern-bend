@@ -8,7 +8,7 @@ import "./shared-menu.css"
 type World={id:string;name:string;ownerName?:string;online?:number|null;role:"owner"|"builder"|"helper"|"former";ready:boolean;allowed:boolean}
 type Listing={world:World|null;worlds:World[];nextOffset:number|null;lastWorld:string|null;host:boolean;managed:boolean;guest:boolean}
 type Invitation={id:string;token:string;code:string;expires:number}
-type Members={members:{id:string;name:string;role:string;paused:number;canOwn:boolean}[];online:string[];invites:{id:string;expires:number;status:string}[];owner:boolean;transfer:{sender:string;recipient:string;expires:number}|null}
+type Members={removed?:{id:string;name:string}[];members:{id:string;name:string;role:string;paused:number;canOwn:boolean}[];online:string[];invites:{id:string;expires:number;status:string}[];owner:boolean;transfer:{sender:string;recipient:string;expires:number}|null}
 class WorldRequestError extends Error{
  constructor(readonly status:number,message:string){super(message)}
 }
@@ -194,13 +194,19 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
   box.append(el("h2",world.name))
   const listMembers=await worldRequest<Members>("members",{world:world.id})
   if(!box.isConnected||requested!==revision)return
+  for(const removed of listMembers.removed||[]){
+    box.append(button("Allow "+(removed.name||"player")+" to rejoin",async()=>{
+      await worldRequest("unblock",{world:world.id,id:removed.id,confirm:true})
+      await manage(world.id)
+    }))
+  }
   box.append(el("h3","Members "+listMembers.members.length+"/4"))
   for(const m of listMembers.members){
    const row=el("div");row.className="shared-member"
    row.append(el("strong",m.name||"Player"),el("small",(listMembers.online.includes(m.id)?"Online":"Offline")+" · "+m.role))
    if(listMembers.owner&&m.role!=="owner"){
      row.append(button(m.role==="helper"?"Allow construction":"Restrict construction",async()=>{await worldRequest("role",{world:world.id,id:m.id,role:m.role==="helper"?"builder":"helper"});await load()}),
-       button("Remove",async()=>{if(confirm("Remove this player from your shared world? Their account and personal world stay safe.")){await worldRequest("remove",{world:world.id,id:m.id});await load()}}))
+       button("Remove",async()=>{if(confirm("Remove and block this player until you allow them to rejoin? Their account and personal world stay safe.")){await worldRequest("remove",{world:world.id,id:m.id});await load()}}))
      if(m.canOwn)row.append(button("Offer ownership",async()=>{if(confirm("Offer ownership to "+m.name+"? You remain a builder only after they accept.")){await worldRequest("offer-owner",{world:world.id,id:m.id,confirm:true});await load()}}))
    }
    box.append(row)

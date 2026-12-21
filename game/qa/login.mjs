@@ -235,7 +235,7 @@ async function newPlayer(identity = "fixture",standalone=false) {
     page.on("domcontentloaded",()=>{
       if(new URL(page.url()).pathname!=="/")return
       void (async()=>{
-        if(!await page.locator('meta[name="lb-player"]').count())return
+        if(!await page.locator("#hud").count())return
         const studio=page.locator("dialog.portrait-studio")
         const boy=studio.getByRole("button",{name:"Boy",exact:true})
         try{await boy.waitFor({timeout:30000})}catch{return}
@@ -337,7 +337,17 @@ try {
     })
   }
   if(process.argv.includes("independent")){
-    await (await import("./independent.mjs")).checkAccess({a,newPlayer,mode,origin,button,errors})
+    await (await import("./independent.mjs")).checkAccess({a,newPlayer,mode,origin,button,errors,
+      sustain:endurance?runEndurance:null,
+      swap:rollbackAssets?async prior=>{
+        if(prior){
+          assert(rollbackSource&&existsSync(join(rollbackAssets,"index.html")))
+          workerCode=await bundleLoginWorker(process.cwd(),rollbackSource)
+          assert(workerCode.includes("lb_password_v1")&&workerCode.includes("lb_keys_v1"))
+        }else workerCode=outputFiles[0].text
+        assetDirectory=prior?rollbackAssets:"game/dist"
+        await mf.setOptions(settings("players","enabled"))
+      }:null})
   }else{
   await click(a, "Continue with Google")
   await click(a, "Fixture Google")
@@ -893,7 +903,7 @@ try {
       for(let i=1;i<=3;i++)await a.getByText('Forest Friend '+i,{exact:true}).waitFor()
       await click(a,"Forest Friend 1");await a.getByText('Forest Friend 1',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),guestWords[0]);await click(a,'I’ve saved it')
       await click(a,'Managed players');await click(a,'Forest Friend 2');await a.getByText('Forest Friend 2',{exact:true}).locator('..').locator('[aria-label="Replace words"]').click();await a.locator('code').nth(1).waitFor();const replacement=await a.locator('code').allTextContents();assert.notEqual(replacement[0],guestWords[1]);await click(a,'I’ve saved it')
-      await second.reload();await second.getByText('Managed Player Login',{exact:true}).waitFor();await enter(second,replacement[0],replacement[1]);assert.equal(await playerId(second),secondId)
+      await second.reload();await click(second,"Sign In");await click(second,"Managed Player Login");await second.getByText('Managed Player Login',{exact:true}).waitFor();await enter(second,replacement[0],replacement[1]);assert.equal(await playerId(second),secondId)
       await account(first);await click(first,'Connect Google');await first.locator('input[name="words"]').fill(guestWords[0]);await first.locator('form input[type=checkbox]').check();await first.locator('form button').click();await click(first,'Fixture Google');await first.locator('[aria-label="Sign out"]').waitFor();assert.equal(await first.getByText('Forest Friend 1',{exact:true}).count(),1)
       assert.equal(await first.locator('a[href="/google/connect"]').count(),0);await click(first,'Play Lantern Bend');await signed(first);assert.equal(await playerId(first),id)
       await first.getByText('Connected',{exact:true}).waitFor({state:'attached'});await until(()=>state(first).id===world,'linked player retained shared world')
@@ -1352,6 +1362,7 @@ try {
   assert.notEqual(updated, words)
   await child.reload()
   if (dual) await click(child, "Player sign-in")
+  else {await click(child,"Sign In");await click(child,"Managed Player Login")}
   await child.getByText("Managed Player Login", { exact: true }).waitFor()
   await enter(child, updated, setup)
   console.log(mode, "revoked old login and returned to managed profile")
