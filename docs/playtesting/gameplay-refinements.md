@@ -27,3 +27,9 @@ Baseline 68f6586, active e1a1c36f. Owner authorized the following changes for pr
 8. Prior release personal and shared readers loaded expanded quantities and consumed stock, continued play, then recovered the new format. No schema or storage key change.
 9. Isolated 1024x768 five-second frame samples in Chrome and simulated 2x Windows WebKit (old → candidate FPS, p95): Chrome idle 101.4 → 102.0 (10.7 → 10.7 ms), Bag 102.4 → 102.0 (10.7 → 10.7); WebKit idle 32.4 → 30.3 (34 → 37), large Bag 13.1 → 12.7 (87 → 90). Physical iPad pending. Large Bag remains a slow simulated WebKit case. Test deliberately supplies all 185 items at one million units for stress; disposable data only.
 10. Sanitized progress-record checkpoints. Final exact review, merge, deploy and rollback receipt recorded there.
+
+## Final integration checks
+
+Clean installation and all 63 + 1,790 automated checks passed. Chrome and WebKit actual intro playback reached the natural ending, skipped with the same fade, and switched immediately in reduced-motion. Both engines verified stationary five-second activation (within 28 ms of target in final samples), repeated calls, pickup and silence. All 50 Journal details passed at five sizes per engine. Chrome and WebKit verified the six station and seven container marker actions. Browser preview gameplay, login fixtures and four-client radio/recovery passed.
+
+A Chrome CDP hold-slide gesture could reach the Bag Close button with pointerdown/up but no click. Fixed stationary touch release fallback only when a normal click was not delivered and the same panel is still open. Cancel delayed fallback on new touch or normal click. Five repeated hold-slide, immediate Close and quick reopen cycles and full Chrome radial/furniture regression passed. No changes to the gameplay simulation, login, or saved format in that correction.

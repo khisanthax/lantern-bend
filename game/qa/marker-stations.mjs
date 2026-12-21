@@ -8,6 +8,7 @@ try{
  await p.waitForFunction(()=>window.lb&&!lb.view.init)
  await p.locator(".table-radio").tap()
  await p.waitForFunction(()=>lb.g.s.p.xp.quest_radio)
+ await p.evaluate(()=>{lb.g.s.p.bag.wood=3;lb.g.s.storage={}})
  const kinds=["workbench","stove","sewing_table","forge","engineering_table","apothecary_table","cupboard","chest","cabinet","crate","large_crate","storage_wall","repair_post"]
  for(const kind of kinds){
    await p.evaluate(async kind=>{
@@ -26,9 +27,20 @@ try{
    const expected=kinds.indexOf(kind)<6?kind:"storage"
    await p.locator('aside[data-panel="'+expected+'"]:visible').waitFor({timeout:15000})
    assert.equal(await p.locator(".interaction-marker:visible").count(),0)
+   if(kind==="cupboard"||kind==="chest")await p.locator('aside [data-do="store-wood"]').tap()
    await p.locator('aside [data-do="close"]').tap()
    console.log(kind,"marker interaction opened",expected)
  }
+ assert.deepEqual(await p.evaluate(()=>[lb.g.s.p.bag.wood,lb.g.s.storage.wood]),[1,2])
+ await p.locator('[data-do="craftMenu"]:visible').first().tap()
+ await p.locator('aside [data-do="plan-bat"]').tap()
+ assert.match(await p.locator("aside .ingredients").last().innerText(),/wood\s+3\/3/i)
+ const prior=await p.evaluate(()=>lb.g.s.p.bag.bat)
+ await p.locator('aside [data-do="make-bat"]').tap()
+ await p.waitForFunction(prior=>lb.g.s.p.bag.bat===prior+1,prior,{timeout:12000})
+ assert.deepEqual(await p.evaluate(()=>[lb.g.s.p.bag.wood,lb.g.s.storage.wood]),[0,0])
+ console.log("Two actual container deposits and hand recipe consumed combined supplies exactly once")
+ await p.locator('aside [data-do="close"]').first().click().catch(()=>{})
  const classification=await p.evaluate(async()=>{
    const {interactionSymbol}=await import("/src/interactions.ts")
    const {prop}=await import("/src/content.ts")

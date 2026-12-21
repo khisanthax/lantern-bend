@@ -1743,6 +1743,26 @@ worldCopyFile.onchange=async()=>{
   }catch(error){copyMessage(error instanceof Error?error.message:"Could not open this copy.")}
   finally{if(locked)houseBusy=false;worldCopyFile.value=""}
 }
+// Touch release closes a panel even on browsers that suppress the synthetic
+// click after a captured radial drag. Require a stationary gesture on Close.
+let closeTouch:{id:number;button:HTMLButtonElement;x:number;y:number}|undefined
+let closeTapVersion=0
+aside.addEventListener("pointerdown",e=>{
+  closeTapVersion++
+  const button=(e.target as Element).closest<HTMLButtonElement>('button[data-do="close"]')
+  if(e.pointerType==="touch"&&button)closeTouch={id:e.pointerId,button,x:e.clientX,y:e.clientY}
+})
+aside.addEventListener("pointercancel",e=>{if(closeTouch?.id===e.pointerId)closeTouch=undefined})
+aside.addEventListener("pointerup",e=>{
+  const start=closeTouch
+  if(!start||start.id!==e.pointerId)return
+  closeTouch=undefined
+  if((e.target as Element).closest("button")!==start.button||Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return
+  const expected=panel,expectedDrawer=drawer,version=closeTapVersion
+  // Let the normal click dispatch first. If the browser suppresses it,
+  // finish the close only while the same panel remains open.
+  setTimeout(()=>{if(version===closeTapVersion&&panel===expected&&drawer===expectedDrawer&&!aside.hidden)close()},100)
+})
 document.addEventListener("click", (e) => {
   const pin = (e.target as Element).closest("[data-marker]")
   if (panel === "town" && pin) {
@@ -1750,6 +1770,7 @@ document.addEventListener("click", (e) => {
     return
   }
   const key = (e.target as HTMLElement).closest("button")?.dataset.do
+  if(key==="close")closeTapVersion++
   if ((key === "swing"||key==="jump") && e.detail > 0) return
   if (key) doAction(key)
 })
