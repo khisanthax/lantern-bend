@@ -1448,3 +1448,7 @@ PR #46 main 68f6586 deployed and verified on private development, active e1a1c36
 ## 2026-12-21 17:32:16 -05:00 · Gameplay refinements
 
 Started codex/gameplay-refinements from 68f6586. Reviewed prior release and approved decisions. Radio and yard already implemented; confirm with existing QA. Reproduced source-level gaps: viewport-based tablet classification, bag capacity restrictions, bag-only ingredient checks, abrupt movie cut, no general furniture markers. Current live e1a1c36f, previous 598f37c9; no changes to live data. Acceptance matrix created.
+
+## 2026-12-21 17:46:21 -05:00 · Gameplay refinements
+
+Implemented radio-first journal visibility, concrete 50-objective guidance and independent camera checks; cinematic fade and preload; phone-only automatic radial mode; unlimited bag and atomic house-stock crafting; current-floor interactive markers. Initial automated run found six old assumptions, updated fixtures and assertions to test new behavior. Then 1851 checks passed, including all 185 split-stock recipes and concurrent spending. Prior personal and room save readers preserved new large inventory, stock, further progress and re-upgrade. Local Chrome and WebKit passed five device defaults and real storage marker/camera UI; all seven radio recordings with captions verified on both. Four clients passed radio ownership, recovery and reconnect. Full final tests and isolated retests underway. Live e1a1c36f unchanged.
