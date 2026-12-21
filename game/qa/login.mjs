@@ -146,7 +146,7 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
     serviceBindings: {
       ASSETS: async (r) => {
         const file = new URL(r.url).pathname
-        if (!/^\/(index\.html|manifest\.webmanifest|app-icon-(180|192|512)\.png|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
+        if (!/^\/(illustrated\/(?:[1-9]|1\d|20)\.webp|index\.html|manifest\.webmanifest|app-icon-(180|192|512)\.png|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
           return new LocalResponse(null, { status: 404 })
         const type = {
           js: "application/javascript",
@@ -155,10 +155,10 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
           html: "text/html",
           woff: "font/woff",
           woff2: "font/woff2",
-          png: "image/png",
+          webp:"image/webp",png: "image/png",
           webmanifest: "application/manifest+json",
         }[file.split(".").pop()]
-        return new LocalResponse(readFileSync(join(assetDirectory, file)), { headers: { "Content-Type": type } })
+        return new LocalResponse(readFileSync(join(assetDirectory===rollbackAssets&&/^\/illustrated\/[1-8]\.webp$/.test(file)?"game/dist":assetDirectory,file)), { headers: { "Content-Type": type } })
       },
     },
   })
@@ -235,6 +235,8 @@ async function newPlayer(identity = "fixture",standalone=false) {
     page.on("domcontentloaded",()=>{
       if(new URL(page.url()).pathname!=="/")return
       void (async()=>{
+        if(process.argv.includes("screens")&&identity==="fixture")return
+        if(!(await page.locator("#hud").count()))return
         const studio=page.locator("dialog.portrait-studio")
         const boy=studio.getByRole("button",{name:"Boy",exact:true})
         try{await boy.waitFor({timeout:30000})}catch{return}
@@ -296,7 +298,7 @@ async function account(p) {
 async function enter(p, words, pass) {
   await p.locator('input[name="words"]').fill(words)
   if (pass) {
-    await click(p, "New browser? Enter a setup pass")
+    await p.locator('[aria-label="New browser? Enter a setup pass"]:visible').first().click()
     await p.locator('input[name="pass"]').fill(pass)
   }
   await click(p, "Play Lantern Bend")
@@ -335,6 +337,19 @@ try {
       await dialog.accept()
     })
   }
+  if(process.argv.includes("independent")){
+    await (await import("./independent.mjs")).checkAccess({a,newPlayer,mode,origin,button,errors,
+      sustain:endurance?runEndurance:null,
+      swap:rollbackAssets?async prior=>{
+        if(prior){
+          assert(rollbackSource&&existsSync(join(rollbackAssets,"index.html")))
+          workerCode=await bundleLoginWorker(process.cwd(),rollbackSource)
+          assert(workerCode.includes("lb_password_v1")&&workerCode.includes("lb_keys_v1"))
+        }else workerCode=outputFiles[0].text
+        assetDirectory=prior?rollbackAssets:"game/dist"
+        await mf.setOptions(settings("players","enabled"))
+      }:null})
+  }else{
   await click(a, "Continue with Google")
   await click(a, "Fixture Google")
   if(!simplified)await signed(a)
@@ -356,14 +371,21 @@ try {
     const openMultiplayer=async p=>{await button(p,"menu").click();await button(p,"worlds").click()}
     const create=async(p,name,copy=false)=>{
       const previous=await activeWorld(p)
-      await p.getByRole("button",{name:"Create New World",exact:true}).click()
+      await p.getByRole("button",{name:"Create a World",exact:true}).click()
       await p.getByRole("textbox",{name:"Shared world name"}).fill(name)
       if(copy)await p.getByLabel("Copy my personal world").check()
-      await p.getByRole("button",{name:"Create",exact:true}).click();await connected(p,previous)
+      await p.getByRole("button",{name:"Create",exact:true}).click();await p.getByRole("button",{name:"Play",exact:true}).click();await connected(p,previous)
     }
-    const invite=async p=>{
+    const invite=async (p,reusable=false)=>{
       await button(p,"menu").click();await button(p,"account").click()
-      await p.getByRole("button",{name:"Invite Player",exact:true}).click()
+      await p.getByRole("button",{name:reusable?"Invite":"Managed player invitation",exact:true}).click()
+      if(reusable){
+        await p.getByRole("button",{name:"QR Code",exact:true}).click()
+        await p.getByAltText("World QR code").waitFor()
+        const code=await p.locator(".world-code").innerText()
+        await click(p,"Back to world");await click(p,"Back")
+        return code
+      }
       const code=p.locator(".world-code")
       await code.waitFor()
       const value=await code.textContent()
@@ -374,15 +396,20 @@ try {
     }
     const join=async(p,code)=>{
       const previous=await activeWorld(p)
-      await p.getByRole("textbox",{name:"Three-word world invitation code"}).fill(code)
-      await p.locator(".shared-world-settings > button").filter({hasText:/^Join$/}).click()
+      await p.getByRole("button",{name:"Join a World",exact:true}).click()
+      await p.getByRole("textbox",{name:"Three-word world code"}).fill(code)
+      await p.getByRole("button",{name:"Add World",exact:true}).click()
+      await p.getByText(/is in My Worlds/).waitFor()
+      assert.equal(await activeWorld(p),previous)
+      const added=await p.getByText(/is in My Worlds/).innerText()
+      await p.getByRole("button",{name:"Play "+added.split(" is in My Worlds")[0],exact:true}).click()
       await connected(p,previous)
     }
     await button(a,"single-player").waitFor()
     await a.screenshot({path:"evidence/startup-choice-"+mode+".png"})
     await button(a,"worlds").click()
     await create(a,"First Neighborhood")
-    const firstCode=await invite(a)
+    const firstCode=await invite(a,true)
     const b=await newPlayer("multi-code-friend")
     await click(b,"Continue with Google");await click(b,"Fixture Google")
     await button(b,"worlds").waitFor();await button(b,"worlds").click()
@@ -458,7 +485,7 @@ try {
         const second=await child.context().newPage()
         await second.goto(origin+"/")
         await button(second,"worlds").click()
-        await second.getByRole("button",{name:"Join First Neighborhood",exact:true}).click()
+        await second.getByRole("button",{name:"Play First Neighborhood",exact:true}).click()
         await connected(second)
         await child.waitForFunction(()=>roomStats.closes.includes(4009))
         await second.waitForFunction(()=>roomStats.peers===3&&roomStats.frames>=15)
@@ -477,7 +504,7 @@ try {
     await button(a,"look").click();await button(a,"cycle-top").click();await button(a,"wear").click()
     await openMultiplayer(a)
     await create(a,"Second Neighborhood",true)
-    const secondCode=await invite(a)
+    const secondCode=await invite(a,true)
     await openMultiplayer(b);await join(b,secondCode)
     const listing=await b.request.post(origin+"/world/list",{data:{},headers:{Origin:origin}})
     assert.equal(listing.status(),200)
@@ -489,11 +516,11 @@ try {
     await openMultiplayer(b)
     await b.screenshot({path:"evidence/multiplayer-worlds-"+mode+".png"})
     const previousSecond=await activeWorld(b)
-    await b.getByRole("button",{name:"Join First Neighborhood",exact:true}).click()
+    await b.getByRole("button",{name:"Play First Neighborhood",exact:true}).click()
     await connected(b,previousSecond)
     await openMultiplayer(b)
     const previousFirst=await activeWorld(b)
-    await b.getByRole("button",{name:"Join Second Neighborhood",exact:true}).click()
+    await b.getByRole("button",{name:"Play Second Neighborhood",exact:true}).click()
     await connected(b,previousFirst)
     await b.route("**/access/profile",route=>route.fulfill({status:503}),{times:1})
     await b.evaluate(()=>window.dispatchEvent(new Event("online")))
@@ -540,7 +567,7 @@ try {
     const former=b.locator(".world-list-card").filter({hasText:"First Neighborhood"})
     await former.getByText("World unavailable",{exact:true}).waitFor()
     assert.equal(await former.getByRole("button").count(),0)
-    await b.getByRole("button",{name:"Join Second Neighborhood",exact:true}).click()
+    await b.getByRole("button",{name:"Play Second Neighborhood",exact:true}).click()
     await connected(b)
     await button(a,"menu").click();await button(a,"worlds").click()
     await a.getByRole("button",{name:"Single Player",exact:true}).click()
@@ -642,14 +669,15 @@ try {
     await button(b,"look").click();await button(b,"cycle-top").click();await button(b,"wear").click()
     await button(b,"menu").click();await button(b,"save").click()
     await button(b,"menu").click();await button(b,"worlds").click()
-    await b.getByRole("button",{name:"Create New World",exact:true}).click()
+    await b.getByRole("button",{name:"Create a World",exact:true}).click()
     await b.getByRole("textbox",{name:"Shared world name"}).fill("Installed Home")
     await b.getByRole("button",{name:"Create",exact:true}).click()
+    await b.getByRole("button",{name:"Play",exact:true}).click()
     await b.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     const installedWorld=await b.evaluate(()=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared"))
     assert(installedWorld)
     await a.locator('aside [data-do="menu"]').click();await button(a,"worlds").click()
-    await a.getByRole("button",{name:"Join Installed Home",exact:true}).click()
+    await a.getByRole("button",{name:"Play Installed Home",exact:true}).click()
     await a.waitForFunction(id=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared")===id,installedWorld)
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     await b.getByRole("button",{name:"Single Player",exact:true}).waitFor()
@@ -664,10 +692,10 @@ try {
     await button(a,"look").click();assert.match(await a.locator(".portrait-studio article [aria-pressed=true]").innerText(),/star/i)
     await button(a,"close").click()
     await button(a,"menu").click();await button(a,"worlds").click()
-    await a.getByRole("button",{name:"Join Installed Home",exact:true}).click()
+    await a.getByRole("button",{name:"Play Installed Home",exact:true}).click()
     await a.waitForFunction(id=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared")===id,installedWorld)
     await button(a,"menu").click();await button(a,"account").click()
-    await click(a,"Invite Player")
+    await click(a,"Managed player invitation")
     const invitation=await a.locator(".world-code").textContent()
     const managed=await newPlayer("standalone-managed",true)
     await managed.goto(origin+"/invite")
@@ -759,7 +787,7 @@ try {
     await a.locator(".menu small").filter({hasText:"Saved"}).waitFor()
     await button(a,"menu").click()
     await button(a,"account").click()
-    await click(a,"Invite Player")
+    await click(a,"Managed player invitation")
     await click(a,"Copy my personal world")
     await click(a,"Create")
     const invites=[], guestWords=[]
@@ -808,7 +836,7 @@ try {
       try{await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})}catch(e){console.log("Fixture room did not connect",await p.locator(".slot").textContent(),await p.locator("#shared-status").textContent().catch(()=>"missing"),errors);await p.screenshot({path:"evidence/moon-shared-connect-failure-"+mode+".png"});throw e}
       if(!combat)console.log(mode,i+" connected room players",await Promise.all(clients.slice(1).map(frameSample)))
       await click(a,"Done")
-      if(i<3)await click(a,"Invite Player")
+      if(i<3)await click(a,"Managed player invitation")
     }
     await button(a,"menu").click();await button(a,"worlds").click();await a.locator(".world-list-card button").first().click()
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
@@ -872,11 +900,11 @@ try {
       const playerId=p=>p.locator('meta[name="lb-player"]').getAttribute('content')
       const first=clients[1],second=clients[2],third=clients[3],id=await playerId(first),secondId=await playerId(second),thirdId=await playerId(third),world=state(a).id
       await account(a);await click(a,"Managed players");assert.equal(await a.locator('[aria-label="Create managed player"]').count(),0)
-      await a.locator('a[href="/#account"]').click();await a.getByRole('button',{name:'Invite Player',exact:true}).waitFor();await button(a,'signin-settings').click();await click(a,'Managed players')
+      await a.locator('a[href="/#account"]').click();await a.getByRole('button',{name:'Managed player invitation',exact:true}).waitFor();await button(a,'signin-settings').click();await click(a,'Managed players')
       for(let i=1;i<=3;i++)await a.getByText('Forest Friend '+i,{exact:true}).waitFor()
       await click(a,"Forest Friend 1");await a.getByText('Forest Friend 1',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),guestWords[0]);await click(a,'I’ve saved it')
       await click(a,'Managed players');await click(a,'Forest Friend 2');await a.getByText('Forest Friend 2',{exact:true}).locator('..').locator('[aria-label="Replace words"]').click();await a.locator('code').nth(1).waitFor();const replacement=await a.locator('code').allTextContents();assert.notEqual(replacement[0],guestWords[1]);await click(a,'I’ve saved it')
-      await second.reload();await second.getByText('Managed Player Login',{exact:true}).waitFor();await enter(second,replacement[0],replacement[1]);assert.equal(await playerId(second),secondId)
+      await second.reload();await click(second,"Sign In");await click(second,"Managed Player Login");await second.getByText('Managed Player Login',{exact:true}).waitFor();await enter(second,replacement[0],replacement[1]);assert.equal(await playerId(second),secondId)
       await account(first);await click(first,'Connect Google');await first.locator('input[name="words"]').fill(guestWords[0]);await first.locator('form input[type=checkbox]').check();await first.locator('form button').click();await click(first,'Fixture Google');await first.locator('[aria-label="Sign out"]').waitFor();assert.equal(await first.getByText('Forest Friend 1',{exact:true}).count(),1)
       assert.equal(await first.locator('a[href="/google/connect"]').count(),0);await click(first,'Play Lantern Bend');await signed(first);assert.equal(await playerId(first),id)
       await first.getByText('Connected',{exact:true}).waitFor({state:'attached'});await until(()=>state(first).id===world,'linked player retained shared world')
@@ -1195,7 +1223,7 @@ try {
     assert.equal(remaining.worlds.find(w=>w.id===sharedId)?.allowed,false)
     assert.match(await removed.locator('meta[name="lb-player"]').getAttribute("content"),/^[A-Z2-9]{26}$/)
     console.log(mode,"live alias change, independent construction grant and member removal passed")
-    await click(a,"Invite Player")
+    await click(a,"Managed player invitation")
     const newQr=await a.getByAltText("Private invitation QR code").getAttribute("src")
     const png=PNG.sync.read(Buffer.from(newQr.split(",")[1],"base64")),decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height)
     assert(decoded)
@@ -1335,6 +1363,7 @@ try {
   assert.notEqual(updated, words)
   await child.reload()
   if (dual) await click(child, "Player sign-in")
+  else {await click(child,"Sign In");await click(child,"Managed Player Login")}
   await child.getByText("Managed Player Login", { exact: true }).waitFor()
   await enter(child, updated, setup)
   console.log(mode, "revoked old login and returned to managed profile")
@@ -1378,6 +1407,7 @@ try {
   await a.waitForFunction(n => document.querySelector("#player-tag")?.textContent===n,changedName)
   assert.deepEqual(errors, [])
   console.log(mode, "fresh Google fixture and backup key recovered original account")
+  }
   }
 } finally {
   await browser?.close()

@@ -1,6 +1,11 @@
 export function browser(shared=false) {
   const body = document.getElementById("body"),
     error = document.getElementById("error")
+  const incoming=location.hash.match(/^#world=([a-z]+-[a-z]+-[a-z]+)$/i)
+  if(incoming){
+    sessionStorage.setItem("lb-world-add",incoming[1])
+    history.replaceState(null,"",location.pathname)
+  }
   let busy = false
   const el = (tag, label, parent = body, attrs = {}) => {
     const item = document.createElement(tag)
@@ -12,7 +17,7 @@ export function browser(shared=false) {
       "Create managed player":"Create","Create backup key":"Create","Replace backup key":"Replace",
       "Revoke backup key":"Revoke","Sign out everywhere":"Disconnect","Sign out":"Logout",
       "New browser? Enter a setup pass":"Setup","Google backup key":"Recovery","Managed players":"Players",
-      "Google backup access":"Backup","Signed-in devices":"Devices","Invite and manage invitations":"Invite","Copy Password":"Copy","Starting password":"Password","Connect Google":"Connect","Revoke invitation":"Revoke"
+      "Google backup access":"Backup","Signed-in devices":"Devices","Invite and manage invitations":"Invite","Copy Password":"Copy","Starting password":"Password","Add a username and password":"Password","Connect Google":"Connect","Revoke invitation":"Revoke"
     }
     if(["button","a","summary"].includes(tag)){
       const device=label.startsWith("Sign out ") && label!=="Sign out everywhere"
@@ -37,6 +42,7 @@ export function browser(shared=false) {
   function action(label, callback, parent = body, primary = false) {
     const b = el("button", label, parent, { type: "button", class: primary ? "primary" : "" })
     b.onclick = () => run(callback)
+    return b
   }
   function field(parent, label, name, placeholder, max = 90) {
     const row = el("label", label, parent)
@@ -97,11 +103,12 @@ export function browser(shared=false) {
       redirect: "error",
     })
     if (!r.ok) {
+      if(task.startsWith("password-")&&r.status!==429)throw {publicMessage:r.status===400?"Use a valid username and at least 12 password characters.":r.status===409?"That login is unavailable. Check your account or try a different name.":"Check your username and password or recovery code. Try again."}
       const msg =
         r.status === 429
           ? "Too many tries. Please wait a few minutes."
           : r.status === 409
-            ? task === "google" && values.purpose === "connect" ? "That Google account already belongs to another Lantern Bend player. Stay signed in here and use a different Google account, or contact the owner for help. Your worlds are safe." : "That name is in use. Choose another."
+            ? task === "google" && ["connect","attach"].includes(values.purpose) ? "That Google account already belongs to another Lantern Bend player. Stay signed in here and use a different Google account, or contact the owner for help. Your worlds are safe." : "That name is in use. Choose another."
             : r.status === 401
               ? "Please sign in again."
               : r.status === 403
@@ -160,11 +167,13 @@ export function browser(shared=false) {
             : "Create a backup key and replace any previous key. ") +
             "Use the same Google account within three minutes.",
     )
+    if(purpose==="attach")body.querySelector("p").textContent="Add Google to this player. Keep your password and all worlds. Confirm your password first."
+    if(purpose==="link-password")body.querySelector("p").textContent="Verify your Google account before adding a password to this player."
     const remembered = purpose === "login" || purpose === "connect" ? checkbox("Remember me for 30 days", body) : null
     const container = el("div", purpose === "connect" ? "" : "Loading Google sign-in…", body, { id: "provider" })
     link("Back to player access", "/players")
     async function begin(words){
-    const { client, nonce } = await request("start", { purpose, confirm: purpose !== "login", ...(words?{words}:{}) })
+    const { client, nonce } = await request("start", { purpose, confirm: purpose !== "login", ...(purpose==="attach"?{password:words}:words?{words}:{}) })
     const sdk = el("script", "", document.head)
     sdk.onload = () => {
       container.replaceChildren()
@@ -184,6 +193,7 @@ export function browser(shared=false) {
               remember: !!remembered?.checked,
             })
             if (purpose === "login") go("/")
+            else if(purpose==="link-password")location.replace("/players#link-password")
             else if (purpose === "connect") go("/players")
             else if (result.key) showOnce(result)
             else location.replace("/players")
@@ -205,13 +215,147 @@ export function browser(shared=false) {
     }
     sdk.src = "https://accounts.google.com/gsi/client"
     }
-    if(purpose==="connect"){
+    if(purpose==="attach"){
+      const form=el("form","",container)
+      const pass=field(form,"Password","password","Your current password",128)
+      pass.autocomplete="current-password"
+      submit(form,"Continue with Google",async()=>{const value=pass.value;pass.value="";await begin(value);container.replaceChildren(document.createTextNode("Loading Google sign-in…"))})
+    }else if(purpose==="connect"){
       const form=el("form","",container),words=field(form,"Your three private words","words","Word 1   Word 2   Word 3")
       const agree=checkbox("I want to own this account independently and use Google to sign in.",form);agree.required=true
       submit(form,"Connect Google",async()=>{if(!agree.checked)return;await begin(words.value);words.value="";container.replaceChildren(document.createTextNode("Loading Google sign-in…"))})
     }else await begin()
   }
-  function login(info) {
+  function paint(id,parts,more=[],form=null){
+    const plate=form||document.createElement("div")
+    plate.className="plate"
+    plate.dataset.page=id
+    plate.style.backgroundImage="url(/illustrated/"+id+".webp)"
+    const side=document.createElement("div")
+    side.className="extra"
+    for(const [node,label,x,y,w,h] of parts){
+      if(!node)continue
+      node.classList.add("mark")
+      node.setAttribute("aria-label",label)
+      node.title=label
+      Object.assign(node.style,{left:x/3.32+"%",top:y/1.86+"%",width:w/3.32+"%",height:h/1.86+"%"})
+    }
+    side.append(...more.filter(Boolean))
+    plate.replaceChildren(...parts.map(r=>r[0]).filter(Boolean),side)
+    body.replaceChildren(plate)
+    window.scrollTo(0,0)
+  }
+  function chooseLogin(info){
+    clear()
+    paint(3,[[action("Back",()=>landing(info)),"Back",24,5,32,25],
+      [info.google&&link("Continue with Google","/google"),"Continue with Google",45,57,85,100],
+      [action("Create Username and Password",()=>passwordScreen("create",info)),"Create Username and Password",140,57,95,100]])
+  }
+  function landing(info){
+    clear()
+    paint(1,[[action("Sign In",()=>passwordScreen("login",info)),"Sign In",37,104,98,28],
+      [action("Create Account",()=>chooseLogin(info)),"Create Account",37,133,105,28]])
+  }
+  function passwordScreen(mode,info){
+    clear()
+    const create=mode==="create",linking=mode==="link",recover=mode==="recover",login=mode==="login"
+    el("h2",create?"Create Account":recover?"Account Recovery":linking?"Add a password":"Sign In")
+    if((create||login)&&info.google){
+      const google=link("Continue with Google","/google",body,true)
+      google.textContent="Continue with Google"
+    }
+    if(create)el("h3","Create Username and Password")
+    if(create||linking)el("strong","Write down your username and password and keep them somewhere safe.")
+    const form=el("form","")
+    const username=field(form,"Username","username","Your private login",24)
+    username.type="text";username.autocomplete="username"
+    const hint=el("small","",form,{role:"status"})
+    if(create||linking){
+      hint.textContent="3–24 letters, numbers or _. Start with a letter. Your game name is separate."
+      let timer
+      username.oninput=()=>{
+        clearTimeout(timer)
+        const value=username.value.trim()
+        if(!/^[a-z][a-z0-9_]{2,23}$/i.test(value)){hint.textContent="Start with a letter. Use 3–24 letters, numbers or _.";return}
+        timer=setTimeout(async()=>{
+          try{const result=await request("password-name",{username:value})
+          if(username.value.trim()===value)hint.textContent=result.available?"Available ✓":"Choose another username."}
+          catch{hint.textContent="Check your username and try again."}
+        },550)
+      }
+    }
+    const code=recover?field(form,"Recovery code","code","Your private code"):null
+    const password=field(form,recover?"New password":"Password","password",login?"Your password":"At least 12 characters",128)
+    password.autocomplete=login?"current-password":"new-password"
+    const confirm=login?null:field(form,"Confirm Password","confirmPassword","Type it again",128)
+    if(confirm)confirm.autocomplete="new-password"
+    const toggle=action("Show Password",()=>{
+      const visible=password.type==="password"
+      for(const f of [password,confirm])if(f)f.type=visible?"text":"password"
+      toggle.textContent=visible?"Hide Password":"Show Password"
+    },form)
+    const remember=!linking&&checkbox("Remember Me",form)
+    const feedback=el("div","",form,{role:"alert"})
+    submit(form,create?"Create Account":login?"Sign In":recover?"Reset password":"Add login",async()=>{
+      if(password.value.trim().length<12){feedback.textContent="Use at least 12 characters.";return}
+      if(confirm&&password.value!==confirm.value){feedback.textContent="The passwords don’t match. Try again.";return}
+      const values={username:username.value,password:password.value,confirmPassword:confirm?.value,remember:!!remember?.checked,code:code?.value,confirm:true}
+      let result
+      try{result=await request("password-"+mode,values)}catch(e){feedback.textContent=e.publicMessage||"Check your connection and try again.";return}
+      password.value="";if(confirm)confirm.value="";if(code)code.value=""
+      if(login)return go("/")
+      clear()
+      el("h2","Save your private recovery code")
+      el("p","If you forget your password, use this once with your username. Keep it private. Never send it to a friend.")
+      const text=result.recovery.match(/.{4}/g).join("-")
+      el("code",text)
+      action("Download recovery code",()=>{
+        const url=URL.createObjectURL(new Blob(["Lantern Bend · private recovery code\\n"+text],{type:"text/plain"}))
+        const a=document.createElement("a");a.href=url;a.download="Lantern-Bend-Recovery.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+      })
+      const download=body.querySelector("button")
+      const finish=action("I’ve saved it",()=>go(linking?"/players":"/"),body,true)
+      paint(6,[[action("Back",()=>{if(confirm("Leave this screen? You won’t see this recovery code again."))go("/players")}),"Back",43,24,26,23],[body.querySelector("code"),"Recovery code",67,99,95,24],
+        [download,"Download recovery code",54,124,65,19],
+        [action("Print",()=>window.print()),"Print",122,124,53,19],
+        [finish,"I’ve saved it",64,145,106,24]],[body.querySelector("p")])
+    })
+    const back=action("Back",()=>linking?load():recover?passwordScreen("login",info):create?chooseLogin(info):landing(info))
+    const submitter=form.querySelector("button[type=submit]")
+    const google=body.querySelector('a[href="/google"]')
+    const rememberRow=remember?.parentElement
+    const title=body.querySelector("strong")
+    if(login){
+      paint(2,[[back,"Back",24,5,31,25],[google,"Continue with Google",46,53,141,26],
+        [username,"Username",84,91,101,15],[password,"Password",84,111,101,15],
+        [submitter,"Sign In",54,129,124,26],
+        [action("Account Recovery",()=>passwordScreen("recover",info)),"Account Recovery",47,156,71,20],
+        [action("Managed Player Login",()=>{clear();managedLogin(info,true)}),"Managed Player Login",120,156,68,20]],
+        [toggle,rememberRow,feedback],form)
+    }else if(recover){
+      password.required=confirm.required=false
+      const advance=el("button","Continue",form,{type:"submit"})
+      const resetSubmit=form.onsubmit
+      form.onsubmit=e=>{
+        e.preventDefault()
+        form.onsubmit=resetSubmit
+        password.required=confirm.required=true
+        paint(8,[[back,"Back",44,24,24,23],[password,"New password",60,77,110,17],
+          [confirm,"Confirm Password",60,109,110,17],[submitter,"Reset password",64,143,107,26]],[toggle,rememberRow,feedback],form)
+        password.focus()
+      }
+      paint(7,[[back,"Back",44,24,24,23],[username,"Username",60,77,110,17],
+        [code,"Recovery code",60,115,110,17],[advance,"Continue",64,145,107,25]],[],form)
+    }else{
+      const show=checkbox("Show Password",form)
+      show.onchange=()=>toggle.click()
+      paint(4,[[back,"Back",24,5,31,25],[username,"Username",91,55,102,16],
+       [password,"Password",91,76,102,15],[confirm,"Confirm Password",91,97,102,15],
+       [show,"Show Password",207,86,11,12],[submitter,linking?"Add login":"Create Account",60,141,162,30]],
+       [title,hint,rememberRow,feedback],form)
+    }
+  }
+  function managedLogin(info,illustrated=false) {
     if (info.google) link("Continue with Google", "/google", body, true)
     const form = el("form", "", el("section", ""))
     el("h2", "Managed Player Login", form)
@@ -225,6 +369,17 @@ export function browser(shared=false) {
       await request("words", { words: words.value, pass: pass.value, remember: remember.checked })
       go("/")
     })
+    if(illustrated){
+      const back=action("Back",()=>passwordScreen("login",info))
+      const detail=box.querySelector("summary")
+      const setup=action("Setup",()=>{box.open=!box.open;box.hidden=!box.open;if(box.open)pass.focus()})
+      box.hidden=true
+      detail.hidden=true
+      paint(5,[[back,"Back",43,24,24,23],[words,"Three private words",59,79,113,17],
+        [setup,"New browser? Enter a setup pass",55,102,120,17],[remember,"Remember me for 30 days",62,126,12,12],
+        [form.querySelector("button[type=submit]"),"Play Lantern Bend",65,144,105,26]],[el('h2','Managed Player Login'),box,shared&&link("Join a friend","/invite",body)],form)
+      return
+    }
     if(shared)link("Join a friend","/invite",body)
     if (info.google) {
       const recover = section("Google backup key")
@@ -329,8 +484,10 @@ export function browser(shared=false) {
       })
       }
     }
+    if(info.attachGoogle)link("Connect Google","/google/attach",body)
     if(info.canConnect)link("Connect Google","/google/connect",body)
-    if (!info.managed) {
+    if(info.canLinkPassword)link("Add a username and password","/google/link-password")
+    if (!info.managed&&info.googleLinked) {
       const backup = section("Google backup access")
       el(
         "p",
@@ -380,14 +537,21 @@ export function browser(shared=false) {
     )
     action("Sign out", async () => {
       await request("logout")
-      go("/players")
+      go(info.password?"/":"/players")
     })
   }
   async function load() {
     const info = await request("profile")
     clear()
-    if (info.signed) account(info)
-    else login(info)
+    if(info.signed&&location.hash==="#link-password"&&info.canLinkPassword){
+      history.replaceState(null,"","/players")
+      passwordScreen("link",info)
+    }else if (info.signed) account(info)
+    else if(location.pathname==="/players"){
+      managedLogin(info)
+      action("Sign In",()=>passwordScreen("login",info))
+      action("Create Account",()=>passwordScreen("create",info))
+    }else landing(info)
   }
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) location.reload()

@@ -885,3 +885,100 @@ test("avatar enrollment, immutable ownership, legacy fallback and cross-device c
  await other.call("appearance",{player:legacy,look:{...look,cut:1}})
  assert.equal((await a.call("appearance",{player})).look.cut,5)
 })
+
+test("independent private login, recovery rotation, remembered identity and no automatic world",async()=>{
+ const {env,device,sql}=await fixture();env.LB_MODE="players"
+ const a=device(),b=device(),username="River_test",password=secret(),next=secret()
+ const data={username,password,confirmPassword:password,remember:true}
+ assert.equal((await a.call("password-name",{username})).available,true)
+ const created=await a.call("password-create",data)
+ const me=await a.call("profile")
+ assert(me.signed&&!me.manager&&!me.managed&&me.password)
+ assert.equal((await a.world("list")).worlds.length,0)
+ assert((await a.call("nickname",{player:me.id})).name)
+ assert.equal((await b.call("password-name",{username:username.toLowerCase()})).available,false)
+ await b.call("password-create",data,409)
+ await b.call("password-login",{username,password:next},403)
+ await b.call("password-login",data)
+ assert.equal((await b.call("profile")).id,me.id)
+ await b.call("logout")
+ const recover={username,password:next,confirmPassword:next,code:created.recovery}
+ const result=await b.call("password-recover",recover)
+ assert.notEqual(result.recovery,created.recovery)
+ assert.equal((await a.call("profile")).signed,false)
+ await a.call("password-recover",recover,403)
+ await a.call("password-login",data,403)
+ await a.call("password-login",{username,password:next})
+ assert.equal((await a.call("profile")).id,me.id)
+ const stored=JSON.stringify(sql("SELECT * FROM lb_password_v1"))
+ for(const value of [password,next,username.toLowerCase(),created.recovery,result.recovery])assert(!stored.includes(value))
+})
+test("reusable membership only, idempotent, rotated, disabled and blocked",async()=>{
+ const {env,device}=await fixture();env.LB_MODE="players"
+ const owner=device(),a=device(),b=device(),c=device(),d=device()
+ const password=secret()
+ await owner.call("password-create",{username:"owner_test",password,confirmPassword:password})
+ for(const [i,p] of [a,b,c,d].entries())await p.google("guest"+i)
+ const w=await owner.world("create",{name:"Moonlit Garden",seed:"b".repeat(64),confirm:true})
+ await owner.world("ready",{world:w.id,seed:w.seed})
+ const change=mode=>owner.world("code",{world:w.id,mode,confirm:true})
+ const {code}=await change("show")
+ const add={code:code.toUpperCase().replaceAll(" ","-"),confirm:true}
+ assert.equal((await a.world("inspect",add)).joined,false)
+ assert.equal((await a.world("list")).worlds.length,0)
+ for(const p of [a,b,b])assert.equal((await p.world("add",add)).world,w.id)
+ assert.equal((await b.world("list")).worlds.length,1)
+ await b.world("code",{world:w.id,mode:"show"},403)
+ await change("disable");await c.world("add",add,410)
+ assert((await a.world("list")).worlds[0].allowed)
+ const next=await change("regenerate")
+ await c.world("add",add,404)
+ assert.equal(next.enabled,false)
+ await c.world("add",{...add,code:next.code},410)
+ await change("enable")
+ add.code=next.code
+ await c.world("add",add)
+ await d.world("add",add,409)
+ await owner.world("remove",{world:w.id,id:(await a.call("profile")).id})
+ await a.world("add",add,403)
+ const unblock={world:w.id,id:(await a.call("profile")).id,confirm:true}
+ await b.world("unblock",unblock,403)
+ await owner.world("unblock",unblock)
+ await a.world("add",add)
+ await a.world("leave",{world:w.id,confirm:true})
+ await d.world("add",add)
+})
+
+test("adding a login requires fresh proof for the same Google player and browser",async()=>{
+ const {env,device}=await fixture();env.LB_MODE="players"
+ const a=device(),b=device(),c=device()
+ await a.google("primary");await b.google("primary")
+ const original=(await a.call("profile")).id
+ const password=secret(), data={username:"private_link",password,confirmPassword:password,confirm:true}
+ await a.call("password-link",data,403)
+ await a.call("google",await a.signed("other","link-password"),403)
+ await a.call("google",await a.signed("primary","link-password"))
+ await b.call("password-link",data,403)
+ await a.call("password-link",data)
+ await a.call("password-link",{...data,username:"other_link"},403)
+ await c.call("password-login",data)
+ assert.equal((await c.call("profile")).id,original)
+ assert.equal((await b.call("profile")).id,original)
+})
+
+test("password player can explicitly attach an unused Google subject without replacing identity",async()=>{
+ const {env,device}=await fixture();env.LB_MODE="players"
+ const a=device(),b=device(),c=device(),password=secret()
+ await a.call("password-create",{username:"mountain_owl",password,confirmPassword:password})
+ const id=(await a.call("profile")).id
+ await b.google("existing")
+ await a.call("start",{purpose:"attach",confirm:true,password:secret()},403)
+ await a.call("google",await a.signed("existing","attach",{},{password}),409)
+ const proof=await a.signed("fresh","attach",{},{password})
+ await a.call("google",proof)
+ await a.call("google",proof,403)
+ await c.google("fresh")
+ assert.equal((await c.call("profile")).id,id)
+ assert.equal((await a.call("profile")).id,id)
+ assert.notEqual((await b.call("profile")).id,id)
+})

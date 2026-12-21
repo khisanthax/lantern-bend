@@ -45,3 +45,45 @@
 .portrait-studio .starters button{background:linear-gradient(#fff7de,#eed39f);color:#432b20}
 .portrait-studio .starters button:focus-visible{background:#255b5c;color:white}
 .portrait-studio button:focus-visible:active{background:#154245}
+
+/* The entry illustration is a pair of accessible hit areas. Later stages
+   keep the live renderer and the existing four preset identities. */
+.portrait-studio[data-screen="17"]{
+ width:min(98vw,168dvh);height:auto;aspect-ratio:332/186;padding:0;position:fixed;background:url(/illustrated/17.webp) center/100% 100%;border:0
+}
+.portrait-studio[data-screen="17"] h1{position:absolute;clip-path:inset(50%)}
+.portrait-studio[data-screen="17"] .starters{display:contents}
+.portrait-studio[data-screen="17"] .starters button{position:absolute;left:22.5%;top:27%;width:26%;height:68%;border:0;box-shadow:none;background:none;font-size:0}
+.portrait-studio[data-screen="17"] .starters button+button{left:51%}
+.portrait-studio[data-screen="17"] .starters canvas{opacity:0}
+.portrait-studio[data-screen="17"]>button{position:absolute;top:4%;left:2%;width:17%;background:#472820;color:#fff1be}
+.portrait-studio[data-screen="17"] button:focus-visible{outline:4px solid #fff09b}
+.portrait-studio[data-screen="18"],.portrait-studio[data-screen="19"]{
+ width:min(98vw,168dvh);height:min(95dvh,55vw);min-height:min(500px,95dvh);padding:0;position:fixed;background:url(/illustrated/18.webp) center/100% auto no-repeat #261b26;border:none;
+}
+.portrait-studio[data-screen="18"] h1{position:absolute;clip-path:inset(50%)}
+.portrait-studio[data-screen="18"] .starters{position:absolute;inset:17.5% 12% 18%;flex-wrap:nowrap;justify-content:space-between;gap:1%;background:#281b22}
+.portrait-studio[data-screen="18"] .starters button{flex:none;width:24%;height:98%;background:#efd7ad;color:#381e18;border:3px double #593c2c;padding:4px;font:700 clamp(16px,2.2vw,34px) Georgia,serif;overflow:hidden}
+.portrait-studio[data-screen="18"] .starters button canvas{background:#efd0a1;width:100%;height:auto;object-fit:contain;border-radius:10px}
+.portrait-studio[data-screen="18"] .starters button:after{content:"Customize";color:#fff1cd;font-size:70%;background:#2a3531;border-radius:10px;padding:.25em .6em}
+.portrait-studio[data-screen="18"]>button{position:absolute;left:2%;top:2%;width:7%;height:11%;font-size:0;background:none;border:0;box-shadow:none}
+.portrait-studio[data-screen="18"] .preset-play{left:33%;top:81%;width:34%;height:17%}
+.portrait-studio[data-screen="19"]{background-image:url(/illustrated/19.webp);padding:11% 4% 1% 2%;padding-top:min(10vw,17dvh)}
+.portrait-studio[data-screen="19"] .studio{grid-template-columns:30% 1fr;min-height:0;gap:0}
+.portrait-studio[data-screen="19"] .features,.portrait-studio[data-screen="19"] .finish{background:#f2d7aa;border-radius:14px;padding:5px}
+.portrait-studio[data-screen="19"] .portrait{background:#231722}
+.portrait-studio[data-screen="19"] [data-do=wear]{background:#ffc850;color:#36201e;border-color:#813918}
+.portrait-studio[data-screen="19"] button{font-family:Georgia,serif}
+@media(max-width:700px) and (orientation:portrait){
+ .portrait-studio[data-screen="18"],.portrait-studio[data-screen="19"]{height:94dvh;background-position:top center}
+ .portrait-studio[data-screen="18"] .starters{inset:10vw 0 50px;flex-wrap:wrap}
+ .portrait-studio[data-screen="18"] .starters button{width:49%;height:49%;background:#efd0a1}
+ .portrait-studio[data-screen="18"] .starters button canvas{max-height:72%}
+ .portrait-studio[data-screen="18"] .preset-play{top:auto;bottom:1px;left:30%;width:40%;height:46px;font-size:20px;background:#ffbe51}
+ .portrait-studio[data-screen="18"]>button:not(.preset-play){top:0;height:10vw;min-height:32px}
+ .portrait-studio[data-screen="19"] .studio{grid-template-columns:1fr;grid-template-rows:37% 1fr}
+}
+
+.portrait-studio .starters .picked{outline:3px solid #f4b63b;outline-offset:-6px}
+.portrait-studio[data-screen="18"] .starters button canvas{max-height:72%}
+.portrait-studio[data-screen="19"] .portrait{min-height:0}

@@ -11,3 +11,13 @@
 .shared-world-settings select{width:100%;min-height:48px;font:inherit;border:1px solid #849692;border-radius:8px;padding:8px;background:#fff8e5}
 #shared-status{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:10;background:#233329ed;color:white;border-radius:8px;padding:6px 12px;pointer-events:none;font-size:14px}
 .remote-player-tag{position:fixed;left:0;top:0;z-index:4;pointer-events:none;font-size:13px;font-weight:800;background:#172631de;color:white;border:1px solid #dfd4a5;border-radius:8px;padding:2px 8px;text-shadow:0 1px 2px #000;white-space:nowrap}
+
+.shared-world-settings .world-list-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;overflow-wrap:anywhere}
+.world-list-card>svg{grid-row:1/4;width:36px;height:36px;color:#db9854}
+.shared-world-settings .world-list-card :is(strong,small){grid-column:2}
+.shared-world-settings .world-list-card button{grid-column:3;min-width:48px;min-height:48px;padding:6px}
+.shared-world-settings .world-list-card button:first-of-type{grid-row:1/3}
+.shared-world-settings .world-list-card button:last-of-type{grid-row:3/5}
+.shared-world-settings img[hidden]{display:none}
+.shared-world-settings input{min-width:0;max-width:100%;font-size:16px;scroll-margin:32px}
+.shared-world-settings [role=status]{overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {passwordAction,passwordSchema,provePassword} from "./password.mjs"
 import { createRemoteJWKSet, jwtVerify } from "jose"
 import { aliases, threeWords } from "./words.mjs"
 import { worldSchema, worldAction, resetWorldDirectory, guest } from "./world-directory.mjs"
@@ -82,7 +83,7 @@ const schema = [
 ]
 export function initialize(sql, atomic) {
   atomic(()=>{
-    for (const ddl of [...schema,...worldSchema,...delegationSchema,...membershipSchema]) sql(ddl)
+    for (const ddl of [...schema,...passwordSchema,...worldSchema,...delegationSchema,...membershipSchema]) sql(ddl)
     migrateWorldMemberships(sql)
     backfillWorldHistory(sql)
   })
@@ -108,6 +109,7 @@ export async function act(db, env, input, source = keys) {
   const active = (p) => {
     if (!p || p.paused) return false
     if (p.subject) return ["manager", "player"].includes(role(p))
+    if(openPlayers&&!p.manager&&one("SELECT 1 FROM lb_password_v1 WHERE person=? AND independent=1",p.id))return true
     if(openPlayers&&guest(sql,p.id))return true
     const parent = one("SELECT * FROM people WHERE id=?", p.manager)
     return !!parent && !parent.paused && role(parent) === "manager"
@@ -159,12 +161,12 @@ export async function act(db, env, input, source = keys) {
         return out({name:checked.name,managed:!!p.manager||guest(sql,p.id)})
       }
       if (a.base !== undefined) {
-        requireTrue(!p.manager && !!p.subject && aliases.includes(a.base))
+        requireTrue(!p.manager && (!!p.subject||openPlayers&&one("SELECT 1 FROM lb_password_v1 WHERE person=? AND independent=1",p.id)) && aliases.includes(a.base))
         requireTrue(a.previous === p.alias, 409)
       }
       let name = p.alias
       if (!name || a.base !== undefined) {
-        requireTrue(!p.manager && !!p.subject)
+        requireTrue(!p.manager && (!!p.subject||openPlayers&&one("SELECT 1 FROM lb_password_v1 WHERE person=? AND independent=1",p.id)))
         const rng = crypto.getRandomValues(new Uint32Array(2))
         const base = a.base ?? aliases[rng[0] % aliases.length]
         const digits = name?.match(/[0-9]+$/)?.[0]
@@ -202,6 +204,10 @@ export async function act(db, env, input, source = keys) {
       id: p.id,
       manager,
       canManagePlayers,
+      password:!!one("SELECT 1 FROM lb_password_v1 WHERE person=?",p.id),
+      googleLinked:!!p.subject,
+      canLinkPassword:openPlayers&&!!p.subject&&!one("SELECT 1 FROM lb_password_v1 WHERE person=?",p.id),
+      attachGoogle:openPlayers&&!p.subject&&!!one("SELECT 1 FROM lb_password_v1 WHERE person=? AND independent=1",p.id),
       canConnect:openPlayers&&!p.subject&&(!!p.manager||guest(sql,p.id)),
       invitations,
       names: manager ? aliases.filter((n) => !children.some((c) => c.alias === n)) : [],
@@ -278,6 +284,10 @@ export async function act(db, env, input, source = keys) {
     )
     return out({ ok: true }, [cookie("session", freshToken, remember ? duration : null), ...set])
   }
+  if(["password-name","password-create","password-login","password-recover","password-link"].includes(task)){
+    requireTrue(openPlayers,403)
+    return passwordAction({task,a,one,sql,requireTrue,active,hash,sid,signed,current,addSession,out,random,atomic,now,throttle,sourceKey})
+  }
   if (task.startsWith("world-")) {
     requireTrue(openPlayers,403)
     if(["world-reset-begin","world-reset-done","world-reset-status"].includes(task))
@@ -286,11 +296,22 @@ export async function act(db, env, input, source = keys) {
   }
   if (task === "start" || task === "google") {
     const client = env.LB_GOOGLE_CLIENT
-    requireTrue(!!client && ["login", "replace", "remove", "connect"].includes(purpose))
+    requireTrue(!!client && ["login", "replace", "remove", "connect", "attach", "link-password"].includes(purpose))
     const recovery = purpose !== "login", linking=purpose==="connect"
     const begin = task === "start"
     let linkProof=""
-    if(linking){
+    if(purpose==="attach"){
+      const actor=signed()
+      requireTrue(openPlayers&&!actor.subject&&!actor.manager&&a.confirm===true)
+      const row=one("SELECT * FROM lb_password_v1 WHERE person=? AND independent=1",actor.id)
+      requireTrue(row)
+      if(begin){
+        throttle("password-name-"+row.login,10,300)
+        await provePassword(row,a.password,hash,requireTrue)
+        requireTrue(signed().id===actor.id)
+      }
+      linkProof=row.verifier
+    }else if(linking){
       const actor=signed()
       requireTrue(openPlayers&&!actor.subject&&!!actor.words&&(!!actor.manager||guest(sql,actor.id))&&a.confirm===true)
       if(begin){
@@ -303,7 +324,7 @@ export async function act(db, env, input, source = keys) {
     const nonce = begin ? token() : clean(a.nonce)
     const browser = begin ? token() : readCookie(cookies, "challenge")
     requireTrue(browser && /^[A-Z2-9]{52}$/.test(nonce))
-    const binding = await hash("challenge", linking?[browser,nonce,purpose,sid,linkProof]:[browser,nonce,purpose,recovery?sid:""])
+    const binding = await hash("challenge", (linking||purpose==="attach")?[browser,nonce,purpose,sid,linkProof]:[browser,nonce,purpose,recovery?sid:""])
     if (begin) {
       const ttl = recovery ? 180 : 300
       sql("INSERT INTO challenges VALUES(?,?)", binding, now() + ttl)
@@ -341,6 +362,19 @@ export async function act(db, env, input, source = keys) {
         sql("UPDATE lb_invites SET sealed=NULL WHERE redeemed=?",actor.id)
         for(const table of ["sessions","browsers","passes"])sql("DELETE FROM "+table+" WHERE person=?",actor.id)
         return addSession(one("SELECT * FROM people WHERE id=?",actor.id),"google",null,[clear])
+      }
+      if(purpose==="attach"){
+        const actor=signed()
+        requireTrue(!actor.subject&&!actor.manager&&one("SELECT 1 FROM lb_password_v1 WHERE person=? AND verifier=? AND independent=1",actor.id,linkProof))
+        requireTrue(!one("SELECT 1 FROM people WHERE subject=?",subject),409)
+        sql("UPDATE people SET subject=? WHERE id=?",subject,actor.id)
+        return out({linked:true},[clear])
+      }
+      if(purpose==="link-password"){
+        requireTrue(openPlayers&&matches(signed()))
+        sql("DELETE FROM lb_link_v1 WHERE expires<=?",now())
+        sql("INSERT OR REPLACE INTO lb_link_v1 VALUES(?,?)",sid,now()+180)
+        return out({verified:true},[clear])
       }
       if (recovery) {
         const actor = signed()

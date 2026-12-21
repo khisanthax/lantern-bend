@@ -1,3 +1,4 @@
+import {illustrate} from "./illustrations"
 import {restoreAppearance,setAppearance} from "./avatar-continuity"
 import { creator } from "./creator"
 import town from "./town.json"
@@ -286,11 +287,14 @@ async function startGameplay() {
 const startKey=prefix+"lb-mode-selected"
 const freshLogin=sessionStorage.getItem("lb-fresh-login")==="1"
 sessionStorage.removeItem("lb-fresh-login")
-const explicitInvite=sessionStorage.getItem("lb-enter-shared")
+const worldLink=location.hash.match(/^#world=([a-z]+-[a-z]+-[a-z]+)$/i)
+if(worldLink){sessionStorage.setItem("lb-world-add",worldLink[1]);history.replaceState(null,"",location.pathname)}
+const addingWorld=!!player&&!!sessionStorage.getItem("lb-world-add")
+const explicitInvite=addingWorld?null:sessionStorage.getItem("lb-enter-shared")
 const requestedAccount=location.hash==="#account"
 const sharedKey=prefix+"lb-active-shared"
 let localStarted=!player||(!explicitInvite&&!sessionStorage.getItem(sharedKey)&&sessionStorage.getItem(startKey)==="1"&&!freshLogin)
-let startPending=!!player&&!explicitInvite&&(requestedAccount?!localStarted:(freshLogin||sessionStorage.getItem(startKey)!=="1"))
+let startPending=addingWorld||!!player&&!explicitInvite&&(requestedAccount?!localStarted:(freshLogin||sessionStorage.getItem(startKey)!=="1"))
 if(startPending)document.body.classList.add("choosing-world")
 function markStarted(){
   startPending=false
@@ -540,6 +544,7 @@ function onboard():Promise<boolean>{
 async function selectPersonal(){
   if(!await onboard())return
   sessionStorage.removeItem("lb-enter-shared")
+  sessionStorage.removeItem("lb-world-add")
   if(!startPending)return switchWorld("normal")
   localStarted=true
   markStarted()
@@ -1127,6 +1132,7 @@ function renderPanel() {
   }
   const scroll = aside.scrollTop
   aside.innerHTML = html
+  if(panel==="start")illustrate(aside,9,[[aside.querySelector('[data-do="single-player"]'),52,87,111,97],[aside.querySelector('[data-do="worlds"]'),169,87,120,97]],166)
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
   if(sharedEnabled&&(panel==="account"||panel==="worlds"))void sharedMenu(aside.querySelector<HTMLElement>(".shared-world-settings")!,{
     mode:panel,current:sharedClient?.id||"",enter:id=>void enterShared(id),personal:()=>void selectPersonal(),account:()=>open("account"),
@@ -2348,6 +2354,7 @@ if(invitedWorld&&!sharedEnabled&&!localStarted){startPending=true;document.body.
 if(sharedEnabled&&invitedWorld&&!recovery&&!openAccount)void enterShared(invitedWorld)
 if (recovery) open("recovery")
 else if(openAccount&&player)open("account")
+else if(addingWorld&&sharedEnabled)open("worlds")
 else if(startPending&&!endStudio)open("start")
 else if (s.paused) open("room")
 if (streaming) {

@@ -48,7 +48,7 @@ export class PlayerDirectory {
 const actions = new Set([
   "profile",
   "nickname",
-  "appearance",
+  "appearance","password-name","password-create","password-login","password-recover","password-link",
   "start",
   "google",
   "words",
@@ -107,7 +107,7 @@ function signInPage(google, status = 200) {
     : csp
   return reply(status, page(google, nonce), "text/html; charset=utf-8", { "Content-Security-Policy": policy })
 }
-const worldTasks=new Set(["list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","leave","grant","offer-owner","cancel-owner","accept-owner"])
+const worldTasks=new Set(["code","add","inspect","list","create","members","invite","preview","redeem","name-check","enroll-ack","revoke","role","remove","unblock","leave","grant","offer-owner","cancel-owner","accept-owner"])
 function roomsEnabled(env){return env.LB_MODE==="players"&&env.LB_SHARED_MODE==="enabled"&&!!env.ROOMS}
 function roomFor(env,id){return env.ROOMS.get(env.ROOMS.idFromName(id))}
 const resetChecks=new WeakMap()
@@ -268,8 +268,14 @@ async function serve(request, env) {
     if(asset.status!==200)return reply(404)
     return reply(200,asset.body,path.endsWith(".png")?"image/png":"application/manifest+json")
   }
+  // Only the eight signed-out plates are available before authentication.
+  if(/^\/illustrated\/[1-8]\.webp$/.test(path)){
+    const art=await env.ASSETS.fetch(new Request(url.origin+path,{method:request.method}))
+    if(art.status!==200||!art.headers.get("content-type")?.startsWith("image/webp"))return reply(404)
+    return reply(200,art.body,"image/webp")
+  }
   if (path === "/players") return signInPage(false)
-  if (["/google", "/google/replace", "/google/remove", "/google/connect"].includes(path) && env.LB_GOOGLE_CLIENT)
+  if (["/google", "/google/replace", "/google/remove", "/google/connect","/google/link-password","/google/attach"].includes(path) && env.LB_GOOGLE_CLIENT)
     return signInPage(true)
   if (path === "/players.js" || path === "/google.js")
     return reply(200, "(" + browser.toString() + ")("+roomsEnabled(env)+")", "text/javascript; charset=utf-8")
@@ -295,7 +301,7 @@ async function serve(request, env) {
   }
   if (!/^[A-Z2-9]{26}$/.test(player)) return reply(503)
   const file = path === "/" ? "/index.html" : path
-  if (file !== "/index.html" && !/^\/assets\/[A-Za-z0-9_-]+\.(js|css|woff2?|svg)$/.test(file))
+  if (file !== "/index.html" && !/^\/illustrated\/(?:9|1\d|20)\.webp$/.test(file) && !/^\/assets\/[A-Za-z0-9_-]+\.(js|css|woff2?|svg)$/.test(file))
     return reply(404)
   const asset = await env.ASSETS.fetch(new Request(url.origin + file, { method: request.method }))
   if (asset.status !== 200) return reply(404)
