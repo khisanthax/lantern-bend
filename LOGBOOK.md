@@ -1404,3 +1404,7 @@ PR #45 · 751b0c8 approved independently for integration. Reproduced the late wa
 ## 2026-12-21 16:10:30 -05:00 · Radio and yard
 
 PR #45 merged as c21d6f5 after independent integration approval. Clean detached main matched all 390 runtime files byte for byte. Clean install and audit passed. Protected live preflight confirmed remembered disposable identity, membership and personal slot, enabled 1a27a41d as rollback and unchanged prior assets. Clean suite rerun and separate release approval pending. No live change yet.
+
+## 2026-12-21 16:13:39 -05:00 · Radio and yard
+
+Clean c21d6f5 passed 1664 checks. Independent deployment review APPROVED exact main, operator, prior and candidate for development only. Verified 383 prior runtime paths, installation metadata and anonymous login and room denial. Separate four-player Chrome run without concurrent regression load measured 99.0–99.3 FPS, both warning playbacks started on floor zero before climbing, ownership retained through recovery. Rollback pinned at 1a27a41d. Staging underway, activation and hosted confirmation outstanding.
