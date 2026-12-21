@@ -1356,3 +1356,7 @@ Reviewer APPROVED exact 1295c04 after examining both endurance and recovery runs
 ## 2026-12-21 11:16:41 -05:00 · Compatible bridge active, promotion held
 
 Independent deployment approval for 42c382b with 312 matching files. Prior 5830e334 pinned. Development bridge 59bcbfdd-6541-4d3e-82f6-6568348fa5de active. Asset checks passed, anonymous list denied 401. Old probe sent malformed create body, received protocol rejection 426 before sign-in check. Promotion stopped. Updated operator requires 426 for malformed and 401 for current request without confirmation. Re-review and fresh signed test pending. No production changes, resets or secret rotation.
+
+## 2026-12-21 11:23:21 -05:00 · Illustrated development deployment verified
+
+Main 42c382b PR 41. Reviewer approved revised denial probe, malformed 426 and current unsigned 401 both passed. Compatible rollback 59bcbfdd-6541-4d3e-82f6-6568348fa5de verified live with fresh independent login and recovery. Active development e10132d7-2a46-42c2-8d10-bffa775b362e receipt and fingerprint matched. Anonymous 300 denied and 12 public installation or login assets matched. First comparison referenced stale local dist. Rerun from clean main matched hosted bundle. Returning managed identity, memberships, appearance, storage and reconnect passed. Two new Chrome sessions passed QR add, Play, presence, reconnect and recovery. Cold landing 405 ms, login 1355 ms, list 135 ms, room 256 ms, heap 96 MB. Physical devices, interactive external Google and child usability pending. No resets or production changes.
