@@ -1372,3 +1372,7 @@ codex/opening-v2 from 4a711ca. Verified 13 private inputs and added intro, perso
 ## 2026-12-21 14:34:11 -05:00 · Opening v2
 
 Local 747ee71. First four-client pickup failed for a farther spawn. Added validated walk-to-table pickup. Four authenticated Chromium fixtures then climbed with two collected and two warned. Reconnect and rollback fixture passed. Captured 20 s intro, 0.72 s static, 12.32 s contact and next static after 7.05 s. Missed pickup interrupted contact with 14.92 s warning. Browser-only evidence. 63 + 1578 automated checks passed. Mobile shortcut test corrected to use More actions. Five responsive Chrome and WebKit sizes passed pickup-first ascent and reload. Prior WebKit logout passed. All 20 existing art source hashes match. Earlier Chrome solo sample 120.4 FPS. Full walkthrough, release review, media access policy and physical acceptance pending. No rollout. Development e10132d7, fallback 59bcbfdd.
+
+## 2026-12-21 14:50:30 -05:00 · Opening v2
+
+codex/opening-v2 after 747ee71. Owner chose protected playback immediately after sign-in. Login suite 36/36 including anonymous denial. Authenticated Chrome initially failed media seeking with HTTP 200. Implemented authenticated byte ranges and observed 206, playback, Skip, first appearance and bottom logout passing locally. Fresh simulation reached 38/50 goals including gathering extra berries. Further route, compatibility, performance and independent review pending. No live changes. Development e10132d7 remains the rollback target.
