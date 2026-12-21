@@ -1242,3 +1242,7 @@ Independent reviewer APPROVED 69d587d on codex/zombie-moans for inclusion in the
 ## 2026-12-20 19:57:47 -05:00 · Defensive audio expansion started
 
 69d587d on codex/zombie-moans. D1 IN PROGRESS replace notification tones with authoritative durability changes. D2 varied directional samples and bounded mixing, D3 solo and shared wave checks, D4 review, integration and private deployment NOT STARTED. Prior moan tests remain recorded. No new measurements, account or save changes or deployment. Last recorded 8ea1285d, rollback e3ce2e01.
+
+## 2026-12-20 20:00:57 -05:00 · Structural sound and four-listener wave check
+
+D1–D3 implemented on codex/zombie-moans. Five focused tests passed for four durability stages, panning, repeat snapshots, repairs and placement. Build passed. Chromium four shared listeners each played two impacts, solo 102.6 FPS p95 10.6 ms. Live prior disposable identity and save check passed. Development 8ea1285d enabled, matching prior assets retained for rollback. No activation. Full suite, review and integration pending.
