@@ -31,6 +31,46 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
  let revision=0
  const reset=()=>{revision++;box.replaceChildren(status)}
  let accountChoice=opts.current
+ let management=false,notice="",adding=!!sessionStorage.getItem("lb-world-add")
+ const manage=async(id:string)=>{accountChoice=id;management=true;await load()}
+ async function access(w:World,mode="show"){
+   if(mode!=="show"&&!confirm(mode==="regenerate"?"Replace the code? The old code will stop working. Members stay.":"Change whether new friends can join?"))return
+   const data=await worldRequest<{name:string,enabled:boolean,code:string}>("code",{world:w.id,mode,confirm:true})
+   reset()
+   box.append(el("h2",data.name))
+   const words=el("code",data.code);words.className="world-code"
+   const url=location.origin+"/#world="+data.code.replaceAll(" ","-")
+   if(data.enabled){
+     box.append(words,el("small","Only share with friends. Anyone with this code can ask to join."))
+     const img=el("img");img.alt="World QR code";img.width=240;img.hidden=true
+     const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);status.textContent="Copied!"}catch{status.textContent="Select the three words to copy them."}}
+     box.append(button("Copy Code",()=>copy(data.code)),button("QR Code",async()=>{
+       if(!img.src)img.src=await (await import("qrcode")).toDataURL(url,{width:400,margin:4})
+       img.hidden=!img.hidden
+     }),img,button("Copy Link",()=>copy(url)))
+     if(typeof navigator.share==="function")box.append(button("Share",()=>navigator.share({title:"Lantern Bend",url})))
+   }else box.append(el("p","New joins are off. Members can still play."))
+   box.append(button("Play",()=>opts.enter(w.id)),button("Manage Access",()=>manage(w.id)),
+     button("Regenerate Code",()=>access(w,"regenerate")),
+     button(data.enabled?"Disable new joins":"Enable new joins",()=>access(w,data.enabled?"disable":"enable")),
+     button("Back",load))
+ }
+ async function add(code:string,confirmedWorld?:string){
+   const value=code.trim().toLowerCase().replace(/[\s-]+/g," ")
+   if(!/^[a-z]{3,24} [a-z]{3,24} [a-z]{3,24}$/.test(value))throw Error("Enter all three words.")
+   try{
+     const r=await worldRequest<{world:string,name:string}>("add",{code:value,confirm:true,world:confirmedWorld})
+     sessionStorage.removeItem("lb-world-add")
+     notice=r.name+" is in My Worlds. Choose Play when ready."
+     adding=true
+     await load()
+   }catch(e){
+     if(e instanceof WorldRequestError&&e.status===410)throw Error("New joins are off. Ask the owner.")
+     if(e instanceof WorldRequestError&&e.status===404)throw Error("Check the three words. For an older invitation, use Managed Player Login.")
+     if(e instanceof WorldRequestError&&e.status===403)throw Error("You can’t join this world. Ask the owner or your manager.")
+     throw e
+   }
+ }
  const load=async()=>{
    const requested=++revision
    let list=await worldRequest<Listing>("list"),next=list.nextOffset
@@ -84,7 +124,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
      sessionStorage.removeItem(draftKey)
      accountChoice=world.id
      if(inviting)await showInvite({...world,role:"owner",ready:true,allowed:true})
-     else opts.enter(world.id)
+     else await access({...world,role:"owner",ready:true,allowed:true})
    }
    box.append(button("Create",create),button("Back",load))
  }
@@ -92,36 +132,42 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
   reset()
   const requested=revision
   const worlds=[...list.worlds].sort((a,b)=>Number(b.id===list.lastWorld)-Number(a.id===list.lastWorld))
-  if(opts.mode==="worlds"){
-    const create=button("Create New World",()=>creation(false));create.disabled=!list.host
+  if(opts.mode==="worlds"&&!management){
+    const create=button("Create a World",()=>creation(false));create.disabled=!list.host
     create.prepend(createElement(Plus))
-    box.append(create)
-    if(!list.host)box.append(el("small","Ask your manager for hosting permission."))
-    const code=el("input");code.setAttribute("aria-label","Three-word world invitation code");code.placeholder="Three-word world code";code.autocomplete="off";code.maxLength=74;code.autocapitalize="none";code.spellcheck=false
-    const joinKey=prefix+"lb-world-join-request"
-    let joinDraft:{code:string;claim:string}|undefined
-    try{joinDraft=JSON.parse(sessionStorage.getItem(joinKey)||"null")||undefined}catch{}
-    if(joinDraft)code.value=joinDraft.code
-    const join=button("Join",async()=>{
-      const words=code.value.trim().toLowerCase().replace(/[\s-]+/g," ")
-      if(!/^[a-z]{3,24} [a-z]{3,24} [a-z]{3,24}$/.test(words))throw Error("Enter the three words your friend shared.")
-      if(!joinDraft||joinDraft.code!==words)joinDraft={code:words,claim:Array.from(crypto.getRandomValues(new Uint8Array(52)),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n&31]).join("")}
-      sessionStorage.setItem(joinKey,JSON.stringify(joinDraft))
-      status.textContent="Joining…"
-      const result=await worldRequest<{world:string}>("redeem",{code:words,claim:joinDraft.claim,existing:true,confirm:true})
-      sessionStorage.removeItem(joinKey)
-      opts.enter(result.world)
-    })
+    const join=button("Join a World",()=>{adding=true;void draw(list)})
     join.prepend(createElement(LogIn))
-    code.onkeydown=event=>{if(event.key==="Enter"&&!join.disabled){event.preventDefault();join.click()}}
-    box.append(el("h2","Join"),code,join,el("h2","Previous Worlds"))
+    if(!adding)box.append(join,create)
+    if(!list.host&&!adding)box.append(el("small","Ask your manager for hosting permission."))
+    box.append(el("h2","My Worlds"))
+    if(adding){
+      const code=el("input");code.setAttribute("aria-label","Three-word world code");code.placeholder="Enter three words";code.autocomplete="off";code.maxLength=74
+      const pending=sessionStorage.getItem("lb-world-add")
+      code.value=pending||""
+      let confirmed:string|undefined
+      const addButton=button("Add World",()=>add(code.value,confirmed))
+      code.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addButton.click()}}
+      code.oninput=()=>{confirmed=undefined;sessionStorage.removeItem("lb-world-add");status.textContent=""}
+      box.append(code,addButton,button("Back",()=>{adding=false;sessionStorage.removeItem("lb-world-add");return load()}))
+      if(pending){
+        addButton.disabled=true
+        try{
+          const info=await worldRequest<{name:string,world:string}>("inspect",{code:pending})
+          if(code.value===pending){confirmed=info.world;status.textContent="Add "+info.name+" to My Worlds?"}
+        }catch{status.textContent="World full, disabled or unavailable. Ask your friend for a current code."}
+        finally{addButton.disabled=false}
+      }
+    }
+    if(notice){status.textContent=notice;notice=""}
     if(!worlds.length)box.append(el("p","Your joined worlds will appear here."))
     for(const world of worlds){
       const card=el("div");card.className="world-list-card"
-      card.append(el("strong",world.name),el("small","Owner · "+(world.ownerName||"Player")),el("small",world.online==null?"Online status unavailable":world.online+"/4 online"))
+      card.append(createElement(House),el("strong",world.name+(world.role==="owner"?" · Yours":"")),el("small","Owner · "+(world.ownerName||"Player")),el("small",world.online==null?"Online status unavailable":world.online+"/4 online"))
       if(world.id===list.lastWorld)card.append(el("small","Last played"))
       if(world.allowed){
-        const enter=button("Join",()=>opts.enter(world.id));enter.setAttribute("aria-label","Join "+world.name);card.append(enter)
+        const enter=button("Play",()=>opts.enter(world.id));enter.setAttribute("aria-label","Play "+world.name)
+        const options=button("•••",()=>manage(world.id));options.setAttribute("aria-label","Manage "+world.name)
+        card.append(enter,options)
       }
       else card.append(el("small",world.ready?"World unavailable":"Creation unfinished"))
       box.append(card)
@@ -129,6 +175,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
     const personal=button("Single Player",opts.personal);personal.prepend(createElement(House));box.append(personal)
     return
   }
+  if(management)box.append(button("My Worlds",()=>{management=false;return load()}))
   const manageable=worlds.filter(w=>w.role!=="former")
   const world=manageable.find(w=>w.id===accountChoice)||manageable.find(w=>w.role==="owner")||manageable[0]
   if(manageable.length>1){
@@ -138,7 +185,8 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
     box.append(select)
   }
   if(list.host&&(!world||world.role==="owner")){
-    const invite=button("Invite Player",()=>world?.ready?showInvite(world):creation(true))
+    if(world?.ready)box.append(button("Invite",()=>access(world)))
+    const invite=button("Managed player invitation",()=>world?.ready?showInvite(world):creation(true))
     invite.prepend(createElement(UserPlus))
     box.append(invite)
   }

@@ -4,6 +4,8 @@ import { sealStarting } from "./delegation.mjs"
 import { worldResetEpoch } from "../../game/src/world-reset.ts"
 
 export const worldSchema = [
+ "CREATE TABLE IF NOT EXISTS lb_keys_v1(world TEXT PRIMARY KEY,digest TEXT UNIQUE NOT NULL,sealed TEXT NOT NULL,enabled INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS lb_blocked_v1(world TEXT NOT NULL,person TEXT NOT NULL,PRIMARY KEY(world,person))",
  "CREATE TABLE IF NOT EXISTS lb_worlds(id TEXT PRIMARY KEY,owner TEXT NOT NULL UNIQUE,name TEXT NOT NULL,seed TEXT NOT NULL,ready INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS lb_members(person TEXT PRIMARY KEY,world TEXT NOT NULL,role TEXT NOT NULL,joined INTEGER NOT NULL)",
  "CREATE INDEX IF NOT EXISTS lb_members_world ON lb_members(world)",
@@ -75,7 +77,7 @@ export async function worldAction(ctx){
  const world=id=>one("SELECT * FROM lb_worlds WHERE id=?",id)
  const membership=(id,world)=>one("SELECT * FROM lb_members WHERE person=? AND world=?",id,world)
  const grant=p=>p?.manager&&one("SELECT * FROM lb_world_grants WHERE person=? AND manager=?",p.id,p.manager)
- const canHost=p=>active(p)&&(!!p.subject||!!grant(p)?.host)
+ const canHost=p=>active(p)&&(!!p.subject||!!one("SELECT 1 FROM lb_password_v1 WHERE person=? AND independent=1",p.id)||!!grant(p)?.host)
  const canJoin=(p,w)=>active(p)&&(!p.manager||p.manager===w.owner||p.id===w.owner&&!!grant(p)?.host||!!grant(p)?.other_join)
  const authority=(p,id)=>{
   requireTrue(active(p)&&idPattern.test(id),403)
@@ -94,6 +96,66 @@ export async function worldAction(ctx){
   const w=row&&world(row.world)
   requireTrue(row&&w?.ready===1&&w.owner===row.inviter&&canHost(person(row.inviter)),404)
   return w
+ }
+ const keyFor=id=>one("SELECT * FROM lb_keys_v1 WHERE world=?",id)
+ const blocked=(w,p)=>one("SELECT 1 FROM lb_blocked_v1 WHERE world=? AND person=?",w,p)
+ const issueKey=async(id,replace=false)=>{
+  for(let n=0;n<6;n++){
+   const code=threeWords()
+   const [digest,sealed]=await Promise.all([hash("world-invite-code",code),seal(hash,"world-key:"+id,code)])
+   if(one("SELECT 1 FROM lb_invite_codes WHERE digest=?",digest))continue
+   return {digest,sealed,replace}
+  }
+  throw Error("Code unavailable")
+ }
+ const installKey=(id,key)=>{
+   if(!key.replace&&keyFor(id))return
+   requireTrue(!one("SELECT 1 FROM lb_invite_codes WHERE digest=?",key.digest),409)
+   sql("INSERT INTO lb_invite_codes VALUES(?,?)",key.digest,"reserved:"+key.digest)
+   sql("INSERT INTO lb_keys_v1 VALUES(?,?,?,1) ON CONFLICT(world) DO UPDATE SET digest=excluded.digest,sealed=excluded.sealed,enabled=1",id,key.digest,key.sealed)
+ }
+ if(task==="world-code"){
+   const p=signed(),w=ownerOf(p,a.world)
+   requireTrue(w.ready===1&&["show","disable","enable","regenerate"].includes(a.mode),400)
+   const change=a.mode!=="show"
+   if(change){requireTrue(a.confirm===true,400);throttle("world-key-"+p.id,24,300)}
+   const replace=a.mode==="regenerate"
+   const key=replace||!keyFor(w.id)?await issueKey(w.id,replace):null
+   const row=atomic(()=>{
+     ownerOf(signed(),w.id)
+     if(key)installKey(w.id,key)
+     if(["disable","enable"].includes(a.mode))sql("UPDATE lb_keys_v1 SET enabled=? WHERE world=?",a.mode==="enable"?1:0,w.id)
+     return keyFor(w.id)
+   })
+   const code=await unseal(hash,"world-key:"+w.id,row.sealed)
+   ownerOf(signed(),w.id)
+   return out({code,enabled:!!row.enabled,name:w.name,world:w.id})
+ }
+ if(task==="world-add"||task==="world-inspect"){
+   const actor=signed()
+   throttle("key-player-"+actor.id,18,300)
+   throttle("key-house-"+sourceKey,80,300)
+   throttle("key-total",600,300)
+   const code=normalizedCode(a.code)
+   requireTrue(/^[a-z]{3,24} [a-z]{3,24} [a-z]{3,24}$/.test(code),400)
+   const digest=await hash("world-invite-code",code)
+   return atomic(()=>{
+     const p=signed();requireTrue(p.id===actor.id,403)
+     const row=one("SELECT world,enabled FROM lb_keys_v1 WHERE digest=?",digest)
+     requireTrue(row,404)
+     const w=world(row.world)
+     requireTrue(w?.ready===1&&active(person(w.owner)),404)
+     const member=membership(p.id,w.id)
+     requireTrue(canJoin(p,w)&&!blocked(w.id,p.id),403)
+     requireTrue(member||row.enabled,410)
+     requireTrue(member||size(w.id)<4,409)
+     if(task==="world-add"&&!member){
+       requireTrue(a.confirm===true&&(!a.world||a.world===w.id),400)
+       sql("INSERT INTO lb_members VALUES(?,?,?,?)",p.id,w.id,"helper",now())
+       rememberWorld(p.id,w)
+     }
+     return out({world:w.id,name:w.name,joined:!!member||task==="world-add"})
+   })
  }
  if(task==="world-authorize"){
   const p=signed(),result=authority(p,a.world)
@@ -176,7 +238,12 @@ export async function worldAction(ctx){
  if(task==="world-ready"){
   const w=ownerOf(signed(),a.world)
   requireTrue(w.seed===a.seed)
-  sql("UPDATE lb_worlds SET ready=1 WHERE id=?",w.id)
+  const initial=keyFor(w.id)?null:await issueKey(w.id)
+  atomic(()=>{
+    ownerOf(signed(),w.id)
+    if(initial)installKey(w.id,initial)
+    sql("UPDATE lb_worlds SET ready=1 WHERE id=?",w.id)
+  })
   return out({id:w.id,name:w.name})
  }
  if(task==="world-members"){
@@ -226,6 +293,7 @@ export async function worldAction(ctx){
    }
    const offer=one("SELECT * FROM lb_world_transfer WHERE world=?",w.id)
    requireTrue(offer?.recipient===self.id&&offer.sender===w.owner&&offer.expires>now()&&!!membership(self.id,w.id)&&canHost(self)&&canHost(person(w.owner)),403)
+   sql("DELETE FROM lb_keys_v1 WHERE world=?",w.id)
    sql("UPDATE lb_worlds SET owner=? WHERE id=?",self.id,w.id)
    sql("UPDATE lb_members SET role='builder' WHERE person=? AND world=?",w.owner,w.id)
    sql("UPDATE lb_members SET role='owner' WHERE person=? AND world=?",self.id,w.id)
@@ -240,7 +308,10 @@ export async function worldAction(ctx){
   if(task==="world-role"){
     requireTrue(["builder","helper"].includes(a.role),400)
     sql("UPDATE lb_members SET role=? WHERE person=? AND world=?",a.role,a.id,a.world)
-  }else sql("DELETE FROM lb_members WHERE person=? AND world=?",a.id,a.world)
+  }else atomic(()=>{
+    sql("INSERT OR IGNORE INTO lb_blocked_v1 VALUES(?,?)",a.world,a.id)
+    sql("DELETE FROM lb_members WHERE person=? AND world=?",a.id,a.world)
+  })
   return out({changed:a.id})
  }
  if(task==="world-leave"){
@@ -311,7 +382,7 @@ export async function worldAction(ctx){
    return atomic(()=>{
     const self=signed(),fresh=one("SELECT * FROM lb_invites WHERE id=?",row.id)
     requireTrue(fresh?.status==="waiting"&&fresh.expires>now()&&safeInvite(fresh).id===w.id,410)
-    requireTrue(canJoin(self,w),403)
+    requireTrue(canJoin(self,w)&&!blocked(w.id,self.id),403)
     const current=membership(self.id,w.id)
     if(!current){
       requireTrue(size(w.id)<4,409)

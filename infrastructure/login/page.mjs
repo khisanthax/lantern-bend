@@ -22,6 +22,7 @@ p{font-size:15px;margin:10px 0}section,details{border-top:1px solid #d6b982;padd
 [hidden],#error:empty{display:none!important}#error{color:#842b22;background:#ffded0;padding:12px;border-radius:12px;font-weight:bold}#provider{display:flex;justify-content:center;min-height:46px;align-items:center}
 code{display:block;border:1px dashed #926c25;border-radius:12px;background:#fff;padding:12px;margin:6px 0 14px;font-size:19px;font-weight:bold;overflow-wrap:anywhere;user-select:all}
 @media(min-width:950px){body{padding-left:45vw}main{margin-right:4vw}}@media(max-height:560px){main{padding:16px}h1{font-size:28px}}
+body{overflow-wrap:anywhere;padding-block:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom))}main,form,label,input,details,#body{min-width:0;max-width:100%}main{width:min(94vw,460px)}input{font-size:16px;scroll-margin:22px}form [role=alert]{color:#8c291a;font-weight:bold}#body>button{font-size:18px}#body>strong{display:block;background:#ffe7a4;padding:10px;border-radius:12px}form small{display:block}@media(max-width:700px){.scene{object-position:left;transform:translateX(13%);width:125%}body{overflow-x:hidden;align-items:end}main{margin-inline:auto;padding:16px;margin-bottom:2vh}}@media(max-height:500px){main{padding:12px}header small{display:none}}
 </style></head>
 <body>
 <svg aria-hidden="true" class="scene" viewBox="0 0 1440 920" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">

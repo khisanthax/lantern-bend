@@ -1,6 +1,11 @@
 export function browser(shared=false) {
   const body = document.getElementById("body"),
     error = document.getElementById("error")
+  const incoming=location.hash.match(/^#world=([a-z]+-[a-z]+-[a-z]+)$/i)
+  if(incoming){
+    sessionStorage.setItem("lb-world-add",incoming[1])
+    history.replaceState(null,"",location.pathname)
+  }
   let busy = false
   const el = (tag, label, parent = body, attrs = {}) => {
     const item = document.createElement(tag)
@@ -37,6 +42,7 @@ export function browser(shared=false) {
   function action(label, callback, parent = body, primary = false) {
     const b = el("button", label, parent, { type: "button", class: primary ? "primary" : "" })
     b.onclick = () => run(callback)
+    return b
   }
   function field(parent, label, name, placeholder, max = 90) {
     const row = el("label", label, parent)
@@ -97,6 +103,7 @@ export function browser(shared=false) {
       redirect: "error",
     })
     if (!r.ok) {
+      if(task.startsWith("password-")&&r.status!==429)throw {publicMessage:r.status===400?"Use a valid username and at least 12 password characters.":r.status===409?"That login is unavailable. Check your account or try a different name.":"Check your username and password or recovery code. Try again."}
       const msg =
         r.status === 429
           ? "Too many tries. Please wait a few minutes."
@@ -160,6 +167,7 @@ export function browser(shared=false) {
             : "Create a backup key and replace any previous key. ") +
             "Use the same Google account within three minutes.",
     )
+    if(purpose==="link-password")body.querySelector("p").textContent="Verify your Google account before adding a password to this player."
     const remembered = purpose === "login" || purpose === "connect" ? checkbox("Remember me for 30 days", body) : null
     const container = el("div", purpose === "connect" ? "" : "Loading Google sign-in…", body, { id: "provider" })
     link("Back to player access", "/players")
@@ -184,6 +192,7 @@ export function browser(shared=false) {
               remember: !!remembered?.checked,
             })
             if (purpose === "login") go("/")
+            else if(purpose==="link-password")location.replace("/players#link-password")
             else if (purpose === "connect") go("/players")
             else if (result.key) showOnce(result)
             else location.replace("/players")
@@ -211,7 +220,78 @@ export function browser(shared=false) {
       submit(form,"Connect Google",async()=>{if(!agree.checked)return;await begin(words.value);words.value="";container.replaceChildren(document.createTextNode("Loading Google sign-in…"))})
     }else await begin()
   }
-  function login(info) {
+  function landing(info){
+    clear()
+    if(sessionStorage.getItem("lb-world-add"))el("p","Sign in or create your account to add a friend’s world.")
+    action("Sign In",()=>passwordScreen("login",info),body,true)
+    action("Create Account",()=>passwordScreen("create",info))
+  }
+  function passwordScreen(mode,info){
+    clear()
+    const create=mode==="create",linking=mode==="link",recover=mode==="recover",login=mode==="login"
+    el("h2",create?"Create Account":recover?"Account Recovery":linking?"Add a password":"Sign In")
+    if((create||login)&&info.google){
+      const google=link("Continue with Google","/google",body,true)
+      google.textContent="Continue with Google"
+    }
+    if(create)el("h3","Create Username and Password")
+    if(create||linking)el("strong","Write down your username and password and keep them somewhere safe.")
+    const form=el("form","")
+    const username=field(form,"Username","username","Your private login",24)
+    username.type="text";username.autocomplete="username"
+    const hint=el("small","",form,{role:"status"})
+    if(create||linking){
+      hint.textContent="3–24 letters, numbers or _. Start with a letter. Your game name is separate."
+      let timer
+      username.oninput=()=>{
+        clearTimeout(timer)
+        const value=username.value.trim()
+        if(!/^[a-z][a-z0-9_]{2,23}$/i.test(value)){hint.textContent="Start with a letter. Use 3–24 letters, numbers or _.";return}
+        timer=setTimeout(async()=>{
+          try{const result=await request("password-name",{username:value})
+          if(username.value.trim()===value)hint.textContent=result.available?"Available ✓":"Choose another username."}
+          catch{hint.textContent="Check your username and try again."}
+        },550)
+      }
+    }
+    const code=recover?field(form,"Recovery code","code","Your private code"):null
+    const password=field(form,recover?"New password":"Password","password",login?"Your password":"At least 12 characters",128)
+    password.autocomplete=login?"current-password":"new-password"
+    const confirm=login?null:field(form,"Confirm Password","confirmPassword","Type it again",128)
+    if(confirm)confirm.autocomplete="new-password"
+    const toggle=action("Show Password",()=>{
+      const visible=password.type==="password"
+      for(const f of [password,confirm])if(f)f.type=visible?"text":"password"
+      toggle.textContent=visible?"Hide Password":"Show Password"
+    },form)
+    const remember=!linking&&checkbox("Remember Me",form)
+    const feedback=el("div","",form,{role:"alert"})
+    submit(form,create?"Create Account":login?"Sign In":recover?"Reset password":"Add login",async()=>{
+      if(password.value.trim().length<12){feedback.textContent="Use at least 12 characters.";return}
+      if(confirm&&password.value!==confirm.value){feedback.textContent="The passwords don’t match. Try again.";return}
+      const values={username:username.value,password:password.value,confirmPassword:confirm?.value,remember:!!remember?.checked,code:code?.value,confirm:true}
+      let result
+      try{result=await request("password-"+mode,values)}catch(e){feedback.textContent=e.publicMessage||"Check your connection and try again.";return}
+      password.value="";if(confirm)confirm.value="";if(code)code.value=""
+      if(login)return go("/")
+      clear()
+      el("h2","Save your private recovery code")
+      el("p","If you forget your password, use this once with your username. Keep it private. Never send it to a friend.")
+      const text=result.recovery.match(/.{4}/g).join("-")
+      el("code",text)
+      action("Download recovery code",()=>{
+        const url=URL.createObjectURL(new Blob(["Lantern Bend · private recovery code\\n"+text],{type:"text/plain"}))
+        const a=document.createElement("a");a.href=url;a.download="Lantern-Bend-Recovery.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+      })
+      action("I’ve saved it",()=>go(linking?"/players":"/"),body,true)
+    })
+    if(login){
+      action("Account Recovery",()=>passwordScreen("recover",info))
+      action("Managed Player Login",()=>{clear();managedLogin(info)})
+    }
+    action("Back",()=>linking?load():recover?passwordScreen("login",info):landing(info))
+  }
+  function managedLogin(info) {
     if (info.google) link("Continue with Google", "/google", body, true)
     const form = el("form", "", el("section", ""))
     el("h2", "Managed Player Login", form)
@@ -330,7 +410,8 @@ export function browser(shared=false) {
       }
     }
     if(info.canConnect)link("Connect Google","/google/connect",body)
-    if (!info.managed) {
+    if(info.canLinkPassword)link("Add a username and password","/google/link-password")
+    if (!info.managed&&info.googleLinked) {
       const backup = section("Google backup access")
       el(
         "p",
@@ -386,8 +467,15 @@ export function browser(shared=false) {
   async function load() {
     const info = await request("profile")
     clear()
-    if (info.signed) account(info)
-    else login(info)
+    if(info.signed&&location.hash==="#link-password"&&info.canLinkPassword){
+      history.replaceState(null,"","/players")
+      passwordScreen("link",info)
+    }else if (info.signed) account(info)
+    else if(location.pathname==="/players"){
+      managedLogin(info)
+      action("Sign In",()=>passwordScreen("login",info))
+      action("Create Account",()=>passwordScreen("create",info))
+    }else landing(info)
   }
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) location.reload()
