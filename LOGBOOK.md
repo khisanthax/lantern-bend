@@ -1320,3 +1320,7 @@ Development verified active 5830e334-8581-45a8-a5e8-d9e19f0e8383. Receipt and ap
 ## 2026-12-21 09:33:34 -05:00 · Independent accounts and reusable codes
 
 Milestone A · codex/independent-access from 1545e37. A1 login and recovery, A2 reusable access and membership implemented server-side. 34 directory tests passed including hashed independent credentials, single-use recovery, shared codes, duplicates, rotation, capacity and removal. A3 startup, A4 My Worlds, A5 QR and avatar, A6 compatibility and performance, A7 review and release pending. No live changes. Development last verified 5830e334, rollback 7a9529fe.
+
+## 2026-12-21 09:41:54 -05:00 · Independent access browser checkpoint
+
+On codex/independent-access from 1545e37, Chromium passed two new isolated accounts, QR confirmation, explicit Play, recovery and reconnect after removing focus-driven form displacement at 320px. Registration 812–817 ms, sign-in to modes 1114 ms, list 143 ms, reconnect 138 ms, heap 94 MB. Separate four-client legacy invite and reconnect passed. Second-world test selected first card and timed out. Retesting by world name. Migration, security review and release gates pending. No deployment. Last recorded development 5830e334, previous 7a9529fe.
