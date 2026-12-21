@@ -1,9 +1,12 @@
 aside.compact{
  --size:min(max(340px,68dvh),calc(100vw - 2 * var(--edge)),calc(100dvh - 2 * var(--edge)));
- width:var(--size);height:var(--size);max-width:none;right:max(1.7vw,var(--edge));top:50%;transform:translateY(-50%);
+ width:var(--size);height:var(--size);max-width:none;right:max(1.7vw,var(--edge));top:calc(50% - var(--size) / 2);transform:none;
  padding:calc(var(--size)*.037);background:transparent url(/opening/leaf.webp) center/100% 100% no-repeat;
- border:0;border-radius:3%;color:#291708;filter:drop-shadow(0 6px 10px #1c100d99);
+ border:0;border-radius:0;box-shadow:none;color:#291708;
  container-type:inline-size;font:600 clamp(14px,2.2dvh,22px) Georgia,serif
+}
+@supports (width:round(down,100px,2px)){
+ aside.compact{--size:round(down,min(max(340px,68dvh),calc(100vw - 2 * var(--edge)),calc(100dvh - 2 * var(--edge))),2px)}
 }
 aside.compact:not([hidden]){display:flex;flex-direction:column;gap:calc(var(--size)*.008)}
 aside.compact>*{flex-shrink:0}

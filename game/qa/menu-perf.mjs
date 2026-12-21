@@ -11,9 +11,8 @@ for(const [engine,viewport] of [[chromium,{width:1366,height:768}],[webkit,{widt
    await p.locator('.table-radio').tap()
    await p.waitForFunction(()=>lb.g.s.p.xp.quest_radio)
    await p.waitForTimeout(2000)
-   for(const id of ["menu","drawer5","drawer6","close","journal","close","bag"]){
+   for(const id of ["menu","drawer5","drawer6","close","journal","close","bag",...(port===5196?["equipmentGrid"]:[])]){
     await tap(id)
-    if(id==="bag"&&port===5196)await tap("equipmentGrid")
     if(id==="close"||id==="drawer5")continue
     await p.waitForTimeout(500)
     await p.screenshot({path:".work/compact/"+port+"-"+viewport.width+"-"+id+".png"})
