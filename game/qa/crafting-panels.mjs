@@ -65,6 +65,8 @@ try{
       return r.bottom<=footer.top+1
     }))
     assert(unobscured,station+" "+rank+" ingredient display overlaps Craft "+width)
+    const iconsFit=await panel.locator('.craft-ingredient .pic svg').evaluateAll(els=>els.every(svg=>{const a=svg.getBoundingClientRect(),b=svg.parentElement.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1}))
+    assert(iconsFit,station+" "+rank+" ingredient illustrations overflow at "+width)
     if(station==="stove"||rank===3)await p.screenshot({path:".work/crafting-panels/"+(wk?"webkit":"chrome")+"-"+station+"-"+rank+"-"+width+".png"})
    }
    await p.setViewportSize({width:1366,height:768})
