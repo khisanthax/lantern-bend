@@ -2,7 +2,8 @@ import {maximum,openableDefense} from "./defense"
 import { dist, T, type Item, pos, near, defenseBox } from "./content"
 import type { Game, State, Enemy } from "./sim"
 import { valid, clear, obstacles } from "./nav"
-import { slots, capacity, recipeFor, kit, friendly } from "./workshop"
+import { recipeFor, kit, friendly, storageKinds } from "./workshop"
+export { storageKinds }
 
 export function device(k: string) {
   return (
@@ -10,15 +11,6 @@ export function device(k: string) {
     ["noise_maker", "spike_board", "bumper", "spring_pad", "frost_pad"].includes(k)
   )
 }
-export const storageKinds = [
-  "cabinet",
-  "chest",
-  "cupboard",
-  "crate",
-  "large_crate",
-  "storage_wall",
-  "repair_post",
-]
 export const barriers = [
   "iron_grille",
   "bars",
@@ -58,11 +50,6 @@ export function activate(g: Game, i: Item) {
   }
   if (k === "water_filter") {
     if (!s.p.bag.raw_water) return g.note("Bring raw water")
-    if (
-      slots({ ...s.p.bag, raw_water: s.p.bag.raw_water - 1, clean_water: (s.p.bag.clean_water || 0) + 1 }) >
-      capacity(s)
-    )
-      return g.note("Keep space for filtered water")
     s.p.bag.raw_water--
     s.p.bag.clean_water = (s.p.bag.clean_water || 0) + 1
     return g.note("Filtered water +1")

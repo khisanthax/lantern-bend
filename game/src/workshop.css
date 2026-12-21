@@ -53,3 +53,5 @@ aside .plans{max-height:27dvh;overflow:auto}
 @media(min-width:621px) and (max-width:850px) and (orientation:portrait){
  #hud .slot{bottom:calc(70px + var(--stick) + 12px)}
 }
+
+@media(max-width:522px) and (orientation:portrait){body:not(.mobile-radial) #deck #combat-controls{bottom:calc(180px + env(safe-area-inset-bottom))}}

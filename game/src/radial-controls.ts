@@ -1,5 +1,15 @@
 import "./radial-controls.css"
 
+export function automaticRadial(touch: boolean, agent: string, platform: string, points: number, screenWidth: number, screenHeight: number) {
+  if (!touch) return false
+  if (/iPad|Tablet|Kindle|Silk/i.test(agent) || platform === "MacIntel" && points > 1) return false
+  if (/Android/i.test(agent)) return /Mobile/i.test(agent)
+  if (/iPhone|iPod|Windows Phone/i.test(agent)) return true
+  return Math.min(screenWidth, screenHeight) < 600 && !/Windows|Macintosh|Linux x86/i.test(agent)
+}
+function phoneDefault() {
+  return automaticRadial(matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0,navigator.userAgent,navigator.platform,navigator.maxTouchPoints,screen.width,screen.height)
+}
 type Wheel = "main" | "equipment" | "context" | "camera"
 const modes = ["Automatic", "Radial", "Standard"] as const
 const opacities = [15, 25, 40] as const
@@ -60,8 +70,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
     element.innerHTML=value
   }
   function paintMode(){
-    const touch=matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0
-    const compact=mode==="Radial"||(mode==="Automatic"&&touch&&(innerWidth<=850||innerHeight<=540))
+    const compact=mode==="Radial"||(mode==="Automatic"&&phoneDefault())
     document.body.classList.toggle("mobile-radial",compact)
     if(root.hidden!==(!compact||model.hidden))root.hidden=!compact||model.hidden
     root.style.setProperty("--idle-alpha",String(opacity/100))
@@ -175,7 +184,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
     launcher.addEventListener("lostpointercapture",e=>{if(pointer===e.pointerId)close()})
     launcher.addEventListener("click",e=>{
       e.preventDefault();e.stopPropagation()
-      if(e.detail===0){
+      if(e.detail===0&&!root.hidden&&!model.hidden){
         if(expanded===launcher.dataset.wheel)close(true)
         else{show(launcher.dataset.wheel as Wheel,launcher);center.focus()}
       }
@@ -192,6 +201,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
     if(chosen){e.stopPropagation();choose(chosen)}
   }
   window.addEventListener("pointerdown",e=>{
+    if(root.hidden||model.hidden){if(expanded)close();return}
     if(!expanded||root.contains(e.target as Node))return
     close()
     if((e.target as Element).closest("#stick,#combat-controls"))return
@@ -227,7 +237,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
       markup(progress,model.progress)
       if(secondary.hidden!==!model.context)secondary.hidden=!model.context
     },
-    get enabled(){return mode==="Radial"||mode==="Automatic"&&(matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0)&&(innerWidth<=850||innerHeight<=540)},
+    get enabled(){return mode==="Radial"||mode==="Automatic"&&phoneDefault()},
     get mode(){return mode},
     get opacity(){return opacity+"%"},
     cycleMode(){mode=modes[(modes.indexOf(mode)+1)%modes.length];localStorage[key+"touchHUD"]=mode;paintMode()},

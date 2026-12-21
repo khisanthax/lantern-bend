@@ -13,7 +13,7 @@ const center=async locator=>{
 }
 const step=async p=>p.waitForTimeout(350)
 try{
-  let context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  let context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"})
   let p=await context.newPage()
   const errors=[]
   p.on("pageerror",e=>errors.push(e.message))
@@ -167,7 +167,7 @@ try{
     // Use a fresh touch context after multi-touch cancellation so that the
     // browser's synthetic compatibility-click state cannot affect the next test.
     await context.close()
-    context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+    context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"})
     await context.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
     p=await context.newPage()
     p.on("pageerror",e=>errors.push(e.message))
@@ -251,6 +251,13 @@ try{
     await wheel.getByRole("button",{name:"Cancel radial menu"}).tap()
   }
   await p.setViewportSize({width:1280,height:800})
+  await main.waitFor() // A phone remains a phone after viewport changes.
+  await p.locator('#hud [data-do="menu"]').tap()
+  await p.locator('aside [data-do="drawer5"]').tap()
+  await p.locator('aside [data-do="drawer8"]').tap()
+  await p.locator('aside [data-do="touchHUD"]').tap()
+  await p.locator('aside [data-do="touchHUD"]').tap()
+  await closePanel()
   await p.locator("#touch-layer").waitFor({state:"hidden"})
   await p.locator("#tools").waitFor()
   assert.deepEqual(errors,[])

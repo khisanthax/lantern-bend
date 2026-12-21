@@ -1,5 +1,7 @@
 # Changelog
 
+Milestone A gameplay refinements: radio-first journal guidance and camera steps, cinematic transition, device-specific control defaults, unlimited bags with paged item views, shared house stock recipe inputs and current-floor functional furniture indicators.
+
 Compact illustrated Journal, Equipment, Display, Audio, Controls and Help. Four primary in-game choices, separate logout and context-aware world actions. Retain mobile wheels and existing save formats.
 
 ## 2026-12-21 · PR #41

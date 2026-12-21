@@ -4,6 +4,7 @@ import { z } from "zod";
 import data from "./workshop.private.json";
 import { B, T, dist, type Item } from "./content";
 import type { State } from "./sim";
+import { insideHouse } from "./house";
 
 const ident = z.string().regex(/^[a-z_]{1,32}$/);
 const numbers = z.record(ident, z.int().nonnegative());
@@ -23,10 +24,15 @@ const row = z.object({
   improves: z.string().nullable(),
   action: z.enum(["craft", "upgrade_station"]),
 });
-export const catalog = row.array().length(185).parse(data.Recipes);
+export const catalog = row.array().length(185).parse(data.Recipes).map(recipe =>
+  /^(small|medium|large)_pack$/.test(recipe.output)
+    ? {...recipe, effect:"Wear this backpack to customize your look. Your bag has unlimited space."}
+    : recipe
+);
 export type Recipe = z.infer<typeof row>;
 export const upgrades = catalog.filter((a) => a.opens);
 export const stations = new Set(upgrades.map((a) => a.station));
+export const storageKinds = ["cabinet","chest","cupboard","crate","large_crate","storage_wall","repair_post"];
 export const available = catalog.filter((a) => !a.opens);
 export const recipeFor = (k: string) => catalog.find((a) => a.output === k);
 export const friendly = (id: string) => id.replaceAll("_", " ");
@@ -104,10 +110,8 @@ export function changePack(s: State, id: string) {
   if (id && (!Object.hasOwn(packs, id) || !s.p.bag[id]))
     return "Find this pack first";
   const next = id === a.pack ? "" : id;
-  const size = Math.max(a.minimum, packs[next] || 0);
-  if (slots(s.p.bag) > size) return "Store items first · " + size + " spaces";
   a.pack = next;
-  return size + " bag spaces";
+  return next ? friendly(next) + " equipped" : "Backpack removed";
 }
 export function bind(s: State, index: number, key: string) {
   if (
@@ -138,17 +142,28 @@ export function stationFor(s: State, kind: string, id?: string) {
     )
     .sort((a, b) => dist(a, s.p) - dist(b, s.p))[0];
 }
+// Each world already has one shared house stock. Physical containers access that
+// same stock on every floor. No other actor's bag is part of this transaction.
+export function houseStock(s: State, station?: Item) {
+  if (!insideHouse(s, s.p) || station && !insideHouse(s, station)) return undefined;
+  return s.items.some(i => storageKinds.includes(i.kind) && i.on && i.hp > 0 &&
+    i.gone < 0 && i.id !== s.carry && !s.roomCarried?.includes(i.id) &&
+    insideHouse(s, i)) ? s.storage : undefined;
+}
+export function ingredientCount(s: State, key: string, station?: Item) {
+  return (s.p.bag[key] || 0) + (houseStock(s, station)?.[key] || 0);
+}
 export function resultBag(s: State, r: Recipe) {
   const bag = { ...s.p.bag };
-  for (const [k, n] of Object.entries(r.inputs)) bag[k] = (bag[k] || 0) - n;
+  for (const [k, n] of Object.entries(r.inputs)) bag[k] = Math.max(0, (bag[k] || 0) - n);
   if (!r.opens) bag[r.output] = (bag[r.output] || 0) + r.quantity;
   return bag;
 }
 export function reason(s: State, r: Recipe, station?: string) {
   if (s.carry || s.p.stair || s.p.dead || s.paused)
     return "Finish your current task first";
+  const i = r.station !== "hands" ? stationFor(s, r.station, station) : undefined;
   if (r.station !== "hands") {
-    const i = stationFor(s, r.station, station);
     if (!i) return "Walk to the " + friendly(r.station) + " first";
     if (r.opens ? level(i) !== r.level : level(i) < r.level)
       return "Needs " + friendly(r.station) + " level " + r.level;
@@ -163,16 +178,14 @@ export function reason(s: State, r: Recipe, station?: string) {
       (xp - (s.p.xp[r.skill] || 0)) +
       " XP"
     );
-  const need = Object.entries(r.inputs).filter(
-    ([k, n]) => (s.p.bag[k] || 0) < n,
-  );
+  const stock=houseStock(s,i);
+  const count=(k:string)=>(s.p.bag[k]||0)+(stock?.[k]||0);
+  const need = Object.entries(r.inputs).filter(([k,n]) => count(k) < n);
   if (need.length)
     return (
       "Missing " +
-      need.map(([k, n]) => n - (s.p.bag[k] || 0) + " " + friendly(k)).join(", ")
+      need.map(([k, n]) => n - count(k) + " " + friendly(k)).join(", ")
     );
-  if (slots(resultBag(s, r)) > capacity(s))
-    return "Make space in your bag first";
   return "";
 }
 export function startOrder(
@@ -212,6 +225,12 @@ export function settle(s: State, cancel = false) {
     if (blocked || job.output !== r.output) return blocked || "Order changed";
     const target = r.opens ? stationFor(s, r.station, job.station) : undefined;
     if (r.opens && !target) return "Station moved";
+    const stock = houseStock(s, stationFor(s, r.station, job.station));
+    // Revalidation above and all deductions execute synchronously in the room.
+    for (const [k, n] of Object.entries(r.inputs)) {
+      const fromBag = Math.min(s.p.bag[k] || 0, n);
+      if (stock && n > fromBag) stock[k] -= n - fromBag;
+    }
     Object.assign(s.p.bag, resultBag(s, r));
     if (target) target.charges = r.level;
   }

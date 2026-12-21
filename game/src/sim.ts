@@ -10,7 +10,7 @@ import {seedYard,supplyGoal,yardSite} from "./yard"
 import {gather,seedSites} from "./forage"
 import {useGear,active,takeHit,tier,deployable} from "./gear"
 import { streaming, stops, forestContains } from "./district"
-import { workshop,newKit,kit,capacity,stations,bind,changePack,recipeFor, startOrder, settle, transfer, slots, fits } from "./kitchen"
+import { workshop,newKit,kit,stations,bind,changePack,recipeFor, startOrder, settle, transfer } from "./kitchen"
 import { z } from "zod"
 import { houseLayout, moduleId, moonlightItems, newLayout, layoutWalls, floorAreas, floorVoids, contains, propertyContains, insideHouse, findFlight, flights, flightAt, endpoint, progressPoint, landingOn, validateLayoutItems, validateLayoutPlayer, type Flight } from "./house"
 import { applyHouse } from "./housing"
@@ -412,7 +412,7 @@ export function validate(data: unknown, slot: Slot) {
   if (!s.p.xp.starter_sling) {
     // The receipt also survives older clients because XP keys are retained.
     if (!s.p.bag.sling && !s.storage.sling) {
-      const target = fits(s.p.bag, "sling", 1, capacity(s)) ? s.p.bag : s.storage
+      const target = s.p.bag
       target.sling = 1
       if (target === s.p.bag && !kit(s).quick.includes("sling")) {
         const slot = kit(s).quick.indexOf("")
@@ -616,16 +616,16 @@ export class Game {
       this.note("", "look")
     } else if (i.kind === "bed" || furnishing(i.kind)?.shape==="bed") {this.learn("bed");this.command({ type: "sleep" })}
     else if (i.kind === "bookcase") this.command({ type: "carry", id })
-    else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") {if(i.kind==="cupboard")this.learn("cupboard");this.note("", "storage")}
+    else if (storageKinds.includes(i.kind)) {if(i.kind==="cupboard")this.learn("cupboard");this.note("", "storage")}
     else if(stations.has(i.kind)){this.learn("station");this.learn(i.kind==="workbench"?"bench":i.kind);this.station=i.id;this.note("",i.kind)}
     else if(deployable(i.kind)) activate(this,i)
     else if (i.kind === "well" || i.kind === "sink") {
       const qty=kit(s).weapon==="bucket"&&p.bag.bucket?3:1
-      if (!s.craft && (p.bag.cup||p.bag.bucket) && fits(p.bag, "raw_water", qty,capacity(s))) {
+      if (!s.craft && (p.bag.cup||p.bag.bucket)) {
         p.bag.raw_water+=qty
         this.learn("water",qty)
         this.note("Cup filled · Boil at the stove")
-      } else this.note("You need your cup and space in your bag")
+      } else this.note("Bring your cup or bucket and finish crafting first")
     } else if (["tree", "fiber", "stone", "berry"].includes(i.kind)) {
       if (i.gone >= 0) return this.note("Growing back soon")
       if (s.craft) return this.note("Finish crafting first")
@@ -635,14 +635,6 @@ export class Game {
         return
       }
       if (i.kind === "tree" && !p.bag.axe&&!kit(s).weapon.endsWith("axe")) return this.note("Chopping requires an axe · Check your bag")
-      if (i.hp === 1) {
-        const trial = { ...p.bag }
-        if (i.kind === "tree") {
-          trial.wood += 4
-          trial.resin = (trial.resin || 0) + 1
-        } else trial[i.kind] = (trial[i.kind] || 0) + 4
-        if (slots(trial) > capacity(s)) return this.note("Your bag is full · Visit a cupboard")
-      }
       p.cool = Math.ceil(9/(kit(s).weapon.endsWith("axe")?tier(kit(s).weapon):1)/(kit(s).wear.hands?1.25:1))
       this.sound(i.kind === "tree" ? combatRules.hearing.chop : combatRules.hearing.walk, p)
       if (--i.hp > 0) return this.note("Chop! " + i.hp + " more")
@@ -673,14 +665,14 @@ export class Game {
       if(fit){if(typeof this.placement(fit.q,fit.q.rot)!=="string")this.place(fit.q,fit.q.rot);else this.go(fit.stand,i.id,.2)}
     } else if (i.kind === "door" || i.kind === "gate") {
       this.learn("defense")
-      if(s.p.xp.quest_prepared)this.learn("repair")
+      if(s.p.xp.quest_prepared||s.p.xp.done_wave&&!repairable(s).length)this.learn("repair")
       const dir = i.z > 0 ? 1 : -1
       const out=(p.z-i.z)*dir<0
       const distance=i.f===-1?1:1.5
       this.go(pos(i.x,i.z+dir*(out?distance:-distance)))
     } else if (i.id === "window" && get(s,s.carry)?.kind==="bookcase") {
       this.command({ type: "place", to: socket, rot: 1 })
-    } else if (i.kind === "window") {this.learn("glass");this.learn("defense");if(s.p.xp.quest_prepared)this.learn("repair");this.note("Glass " + i.hp + "/60 · Carry heavy furniture here to block it")}
+    } else if (i.kind === "window") {this.learn("glass");this.learn("defense");if(s.p.xp.quest_prepared||s.p.xp.done_wave&&!repairable(s).length)this.learn("repair");this.note("Glass " + i.hp + "/60 · Carry heavy furniture here to block it")}
     else if (i.kind === "locked") this.note("This house is locked")
     else if(ordinaryFurniture(i.kind)) this.command({type:"carry",id})
     else this.note(label[i.kind] || "Home")
@@ -1344,7 +1336,9 @@ export class Game {
     if(s.paused&&!this.room)return
     if(s.paused)input={x:0,z:0}
     if (s.craft===1) {
-      this.note(settle(s))
+      const job=kit(s).job
+      const denied=job&&recipeFor(job.output)?.opens ? this.room?.authorize({type:"upgrade",station:job.station,id:job.output}) : undefined
+      if(denied){settle(s,true);this.note(denied)}else this.note(settle(s))
       this.changed = true
     }
     else if(s.craft)s.craft--

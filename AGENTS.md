@@ -33,6 +33,8 @@ Follow the [approved UI standard](docs/decisions/minimal-ui.md) for every curren
 
 ## Permanent gameplay teaching
 
+Players must never have to guess what completes a quest. Match every objective to its actual gameplay trigger, show each independent step and any prerequisites, and give platform-specific instructions where controls differ.
+
 Evaluate every significant mechanic for an optional introductory quest or contextual teaching. Teach the prerequisite, location, required supplies, actual controls and successful outcome in understandable language for a nine-year-old. Record only successful actions, preserve out-of-order credit and grant rewards exactly once. Follow the one natural location interface rule.
 
 ## Mandatory progress reporting for all current and future work

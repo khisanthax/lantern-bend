@@ -35,3 +35,5 @@ aside.parchment button.illustrated-setting{width:100%;display:flex;align-items:c
 @media(prefers-reduced-motion:no-preference){.radio-tip span{animation:signal .9s infinite alternate}}
 
 .radio-line:not([hidden]){z-index:1000}
+
+.table-radio::before{content:"";position:absolute;inset:5px;border:1px solid #ead6a8b0;border-radius:50%;background:#21443caa;z-index:-1}
