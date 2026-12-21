@@ -138,7 +138,9 @@ export class RoomClient {
   private flushInput(){
     const input=this.nextInput
     if(!input||!this.connected)return
-    const data={...input,x:Math.round(input.x*100)/100,z:Math.round(input.z*100)/100,pressure:Math.round((input.pressure??1)*100)/100}
+    // Rotated diagonal keys can exceed one on a single axis. Match simulation normalization before wire validation.
+    const magnitude=Math.max(1,Math.hypot(input.x,input.z))
+    const data={...input,x:Math.round(input.x/magnitude*100)/100,z:Math.round(input.z/magnitude*100)/100,pressure:Math.round((input.pressure??1)*100)/100}
     const sig=JSON.stringify(data),now=performance.now()
     const moving=!!(data.x||data.z)
     // Leave one slot per second for a release. Sample the latest vector on

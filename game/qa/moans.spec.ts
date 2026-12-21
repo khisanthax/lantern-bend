@@ -24,7 +24,9 @@ test("distance, group intensity and camera-relative stereo",()=>{
 
 test("outdoor voices lose gain and high frequencies inside the house",()=>{
   const s=scene(6)
-  Object.assign(s.p,{x:7,z:0})
+  // Stay off the interior wall running along z=0.
+  Object.assign(s.p,{x:7,z:1})
+  s.units[0].z=1
   s.units[0].x=13
   const indoors=moanMix(s,0)!
   assert(indoors.muffled && indoors.level<moanMix(scene(6),0)!.level)
@@ -47,4 +49,19 @@ test("a stereo-less device falls back to mono and audio failures never interrupt
   device.createGain=()=>{throw Error("Device unavailable")}
   assert.doesNotThrow(()=>voices.update(audio,s,0))
   voices.stop()
+})
+
+test("an open doorway transmits sound while a panel or interior wall muffles it",()=>{
+  const s=scene(2)
+  Object.assign(s.p,{x:0,z:4})
+  Object.assign(s.units[0],{x:0,z:9})
+  assert.equal(moanMix(s,0)!.muffled,true)
+  s.p.z=6
+  assert.equal(moanMix(s,0)!.muffled,false)
+  s.p.z=4
+  s.items.find(i=>i.kind==="door"&&i.z===7)!.hp=0
+  assert.equal(moanMix(s,0)!.muffled,false)
+  Object.assign(s.p,{x:7,z:1})
+  Object.assign(s.units[0],{x:7,z:-1})
+  assert.equal(moanMix(s,0)!.muffled,true)
 })

@@ -789,6 +789,17 @@ try {
       await button(a,"quiet").click()
       await button(a,"close").click()
       await a.waitForFunction(n=>voices.played>n,muted)
+      if(process.argv.includes("targets")){
+        const checks=clients.map(p=>()=>actions.get(p).state)
+        const counts=await Promise.all(clients.map(p=>p.evaluate(()=>voices.impacts)))
+        await (await import("./practice-combat.mjs")).practiceCombat(a,checks[0],checks,button)
+        await Promise.all(clients.map((p,i)=>p.waitForFunction(n=>voices.impacts===n+8,counts[i])))
+        console.log("Exact impact receipts",await Promise.all(clients.map(p=>p.evaluate(()=>voices.impacts))))
+        actions.delete(a)
+        await a.reload()
+        await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+        await until(()=>actions.get(a)?.state?.work.practiceHp?.every(n=>n===0),"reconnected deaths")
+      }
       console.log(mode,"four signed listeners, independent mute and music-off effects",await Promise.all(clients.map(p=>p.evaluate(()=>voices))))
       assert.deepEqual(errors,[])
     }else if(!accountExpansion&&!furniture){

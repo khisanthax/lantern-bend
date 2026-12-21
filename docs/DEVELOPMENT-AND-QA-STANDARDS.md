@@ -113,3 +113,9 @@ Optimize for verified completion per unit of AI usage. These practices apply alo
 8. Bundle related authorized work into coherent releases. Avoid unnecessary intermediate deployments. Preserve rollback, release authorization and infrastructure identity checks.
 9. Use proportionate reasoning and the simplest reliable implementation. Prefer lower-cost models or lower reasoning effort for routine work where available. Escalate for complexity, repeated failures or material risk.
 10. Continue autonomously. Never restart completed work, invalidate valid evidence, weaken authentication or save integrity, omit required acceptance tests, or bypass independent approval and deployment safeguards to reduce usage.
+
+## Permanent interpretation of owner intent
+
+Implement the owner's stated gameplay intent faithfully. Non-aggressive does not mean invulnerable. Optional does not mean disabled. Safe does not mean non-interactive.
+
+Choose technical implementation details autonomously. Do not remove capabilities, add unrequested restrictions or make material gameplay design changes. For genuine design ambiguity preserve existing behavior where possible and clarify with the owner before introducing any restriction. Acceptance tests must demonstrate what players can actually do as well as what must never happen.

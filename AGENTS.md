@@ -72,3 +72,9 @@ Stop only for unavailable access, required human or physical acceptance, unresol
 Apply [section 17 of the Development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md) during every assignment. Maintain CURRENT-STATE.md with the approved scope, main and deployment identifiers, current objective, outstanding requirements, relevant files, verified evidence and blockers. Resume from that checkpoint.
 
 Use focused implementation and risk-based testing. Retain valid, traceable evidence and rerun affected checks during development. Run broader regression at integration checkpoints and the complete applicable pre-deployment suite. Automate repetitive checks, consolidate reviews and related releases, and keep logbook entries concise with references to evidence. Choose proportionate reasoning and lower-cost model or effort settings for routine work where available. Preserve individual acceptance evidence, exact-candidate independent approval, all account and save protections, security, and deployment safeguards.
+
+## Permanent interpretation of owner intent
+
+Implement the owner's stated gameplay intent faithfully. Non-aggressive does not mean invulnerable. Optional does not mean disabled. Safe does not mean non-interactive.
+
+Choose technical implementation details autonomously. Do not remove capabilities, add unrequested restrictions or make material gameplay design changes. For genuine design ambiguity preserve existing behavior where possible and clarify with the owner before introducing any restriction. Acceptance tests must demonstrate what players can actually do as well as what must never happen.

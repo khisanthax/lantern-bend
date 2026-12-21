@@ -2,7 +2,7 @@
 
 Updated 2026-12-20 after verified development activation. This summary complements the authoritative logbook and acceptance matrices.
 
-PR #35 defensive audio verified live. See LOGBOOK D1–D4. Physical listening pending.
+Practice combat candidate from `9bc52cc`. See LOGBOOK C1–C5, `game/qa/practice-combat.mjs`, `game/qa/upstairs.spec.ts`. PR #35 remains the rollback baseline. Physical listening pending.
 
 | Item | Current state |
 | --- | --- |

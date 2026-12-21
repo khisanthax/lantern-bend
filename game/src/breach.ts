@@ -1,8 +1,10 @@
+import type { ZombieHit } from "./sim"
+import { obstructed } from "./moans"
 import type { State } from "./sim"
 import type { Item } from "./content"
 import { maximum, exteriorKinds, heavyKinds } from "./defense"
 
-type Material = "door" | "window" | "furniture" | "barricade" | "scrape"
+type Material = "door" | "window" | "furniture" | "barricade" | "scrape" | "hit" | "down"
 type Cue = {material:Material, stage:number, pan:number, gain:number}
 type Previous = Pick<Item,"x"|"z"|"hp"|"rot"|"f"|"on"> & { held:boolean, barrier:boolean }
 
@@ -63,7 +65,13 @@ export function sample({material:m,stage:k}:Pick<Cue,"material"|"stage">,variant
       data[j]+=volume*Math.min(1,t*900)*(1-u)**2*(Math.sin(phase)*(1-noise)+low*noise*2)
     }
   }
-  if(m==="scrape"||m==="furniture")for(let j=0;j<8;j++)burst(j*.038,175+random()*100,.12,.36,.72,-.38)
+  if(m==="hit"||m==="down"){
+    burst(0,128,.16,.72,.4,-.45)
+    burst(.02,515,.084,.4,.88,-.35)
+    burst(.05,170+variant*9,m==="down"?.68:.21,.52,.12,m==="down"?-.67:.24)
+    if(m==="down")burst(.41,94,.34,.54,.54,-.48)
+  }else if(m==="scrape"||m==="furniture")for(let j=0;j<8;j++)burst(j*.038,175+random()*100,.12,.36,.72,-.38)
+  if(m==="hit"||m==="down")return data.map(x=>Math.tanh(x))
   if(m==="window"){
     burst(0,390,.16,.6,.44)
     for(let j=0;j<[3,6,10,30][k];j++)burst(j*(k===3?.022:.032),850+random()*(750+k*650),.13+random()*.12,.26,.36,-.06)
@@ -94,11 +102,21 @@ export class BreachAudio {
     for(const source of this.playing.keys()){source.disconnect();source.stop()}
     this.playing.clear()
   }
+  impact(a:AudioContext,s:State,yaw:number,hit:ZombieHit){
+    const dx=hit.x-s.p.x,dz=hit.z-s.p.z,r=Math.hypot(dx,dz)
+    if(r>46)return
+    this.play(a,[{material:hit.dead?"down":"hit",stage:hit.dead?3:1,
+      pan:.93*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,r),
+      gain:(obstructed(s,hit)?.055:.14)/(1+(r/14)**2)}])
+  }
   update(a:AudioContext,s:State,yaw:number){
     if(a.currentTime<this.next)return
     this.next=a.currentTime+.05
+    this.play(a,this.monitor.read(s,yaw))
+  }
+  private play(a:AudioContext,cues:Cue[]){
     try{
-      for(const cue of this.monitor.read(s,yaw)){
+      for(const cue of cues){
         if(this.playing.size>=3){
           const lower=[...this.playing].find(([,stage])=>stage<cue.stage)
           if(!lower)continue

@@ -1,5 +1,9 @@
 # Changelog
 
+### Milestone A · Upstairs combat practice
+
+The three upstairs zombies stay put and never fight back. Use normal melee or ranged attacks. Defeated targets stay down in that world, without a new payout. Hits and falls carry directional sound. Walls and closed entrances muffle zombie voices. Diagonal keyboard movement now stays within the shared room's input range.
+
 ### Development · zombie and defensive sounds
 
 Soft moans grow louder and more frequent nearby. Groups sound deeper, outdoor calls sound muffled inside, and stereo follows the camera. Sound controls these effects independently of music.
