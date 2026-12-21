@@ -1392,3 +1392,7 @@ Released PR 44 from main dcf62e2 to development only. Fresh independent APPROVED
 ## 2026-12-21 15:47:53 -05:00 · Opening v2
 
 codex/radio-02-08 from dcf62e2. Verified ten private supplement inputs and timed seven cues against actual audio including embedded static. Local development adds twelve renewable patches without hostile spawns. Thirteen focused tests passed including four simultaneous simulation players, 4.4 to 8 second spawn walks in base and expanded homes, save continuity and quarter refills. Fixed caption rendering early return. Chrome measured audio. Windows WebKit lacks AudioContext and is being checked separately for media playback. Broader QA and review pending. No deployment change. Active 1a27a41d remains the proposed rollback.
+
+## 2026-12-21 16:00:43 -05:00 · Radio and yard
+
+codex/radio-02-08 from dcf62e2 · Reproduced idle silence at 174 ticks with Walk first and no signal. Removed movement and camera prerequisites. Stationary Chrome and Windows WebKit media started at 4.97 and 5.03 seconds with three changing curves and synchronized captions. 73 focused checks passed. Five yard checks include custom fencing, full upgrades and four-player gathering. Walks took 4.4–8 s. Previous build round trip retained scrap and refill deadline. Four disposable clients crafted picks via UI, separate room split two pickups and two warnings with recovery, 91.3–91.6 FPS. Full regression, review and deployment pending. Development unchanged at 1a27a41d, retained rollback for this candidate. No account changes.
