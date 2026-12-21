@@ -15,3 +15,7 @@ For recovery keep the previous verified version with corresponding assets, opera
 For the crafting branch, also run `node tools/prepare-crafting.mjs "<verified extracted v2 directory>"` before testing or building. The tool pins the four runtime inputs and verifies the original recipes. Keep the generated private JSON and the supplied archive outside Git.
 
 For the installable web app, run `node tools/prepare-app-icons.mjs "<verified private icon directory>"` before building. Three optimized PNG icon sizes are pinned and installed locally under game/public. The original generated illustration and the three runtime PNGs are owner-controlled private inputs and must remain outside public Git history.
+
+## Illustrated interface
+
+After npm ci and before building, verify all 26 SHA256SUMS entries and run `node tools/prepare-interface.mjs "<verified private game screen root>"`. Keep the source, .work/interface.private.json and game/public/illustrated private. Confirm 20 WebP files. See [interface checks](playtesting/illustrated-interface.md).

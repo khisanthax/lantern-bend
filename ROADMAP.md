@@ -1,5 +1,9 @@
 # Roadmap
 
+## 2026-12-21 · PR #41
+
+Milestone A now includes independent accounts, reusable membership codes, My Worlds and the illustrated interface. Physical acceptance remains open.
+
 All milestones follow the [development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md). Earlier status entries are historical evidence. Verify outstanding criteria separately before claiming completion.
 
 The owner controls sequencing and scope. The targets below describe acceptance criteria. The owner authorized local play, a private hosted development preview and draft review. Later work requires a separate decision.
