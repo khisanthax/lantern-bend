@@ -21,7 +21,7 @@ No new gameplay systems or irreversible shortcuts. Ordinary travel remains immed
 
 ### Crafting v2 candidate
 
-Verify **Bag** capacity, item actions and ten shortcut links. Test all keys, touch and mouse. Confirm narrow screens show two rows of five. In each physical station check the level, requirements, missing quantities, unlocks, movement, its single upgrade action and maximum state. Inspect hand recipes separately. Check [the acceptance matrix](crafting-v2.md).
+Verify **Bag** item actions, unlimited inventory and ten shortcut links. Test all keys, touch and mouse. Confirm narrow screens show two rows of five. In each physical station check its title, level, compact upgrade section, teal selection by tapping a recipe tile, green or red combined bag/house ingredient counts, crafting time, single Craft action and maximum state. Check benefits and unlocks on demand. Test all seven crafting views at the supported station levels. Inspect hand recipes separately. Check [the acceptance matrix](crafting-v2.md).
 
 ### Survivor’s Journal candidate
 

@@ -29,6 +29,8 @@ Review future handoffs privately. Import only approved, sanitized material under
 
 ## Permanent interface rules
 
+Never require a separate Select button when a tile, item or picture can be selected directly. Use a single accessible selectable control and show the selected state.
+
 Follow the [approved UI standard](docs/decisions/minimal-ui.md) for every current and future surface. One visible action word, descriptive accessible names, picture-first decisions, contextual warnings and responsive checks are required. Update the [screen inventory](docs/playtesting/ui-inventory.md) and rerun the interface and gameplay suites before release.
 
 ## Permanent gameplay teaching

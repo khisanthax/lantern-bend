@@ -170,7 +170,7 @@ test("installation manifest and three icon sizes are public, protected game asse
   assert.match(response.headers.get("Cache-Control"),/no-store/)
  }
  assert.equal((await anonymous.request("/assets/index-game.js")).status,401)
- for(const name of ["intro.mp4","static.wav","stairs.mp3","contact.wav",...Array.from({length:7},(_,i)=>"cue"+(i+2)+".wav"),"main0.webp","action14-1.webp","paper.webp","title16.webp","leaf.webp","compact.webp"]){
+ for(const name of ["intro.mp4","static.wav","stairs.mp3","contact.wav",...Array.from({length:7},(_,i)=>"cue"+(i+2)+".wav"),"main0.webp","action14-1.webp","paper.webp","title16.webp","leaf.webp","compact.webp","craft-art.webp"]){
    assert.equal((await anonymous.request("/opening/"+name)).status,401)
  }
  assert.equal((await anonymous.request("/app-icon-999.png")).status,401)
@@ -217,7 +217,7 @@ test("one-time hosted reset retains authenticated identities, memberships and re
  const root=await host.request("/")
  assert.equal(root.status,200)
  assert.match(await root.text(),/lb-world-reset/)
- assert.equal((await guest.world("authorize",{world:old.id})).role,"helper")
+ assert.equal((await guest.world("authorize",{world:old.id})).role,"builder")
  assert.equal((await host.world("authorize",{world:old.id})).role,"owner")
  assert.equal(sql("SELECT count(*) AS n FROM lb_world_reset_pending")[0].n,0)
  assert.equal(sql("SELECT finished FROM lb_world_reset")[0].finished,1)
@@ -595,7 +595,7 @@ test("private invitation atomically enrolls once, returns existing receipt on in
  assert.match(result.words,/^[a-z]+ [a-z]+ [a-z]+$/)
  const profile=await friend.call("profile")
  assert.equal(profile.alias,"Maple Friend");assert.equal(profile.manager,false);assert.equal(profile.invited,true)
- assert.equal((await friend.world("authorize",{world:created.id})).role,"helper")
+ assert.equal((await friend.world("authorize",{world:created.id})).role,"builder")
  assert.equal(sql("SELECT count(*) AS n FROM lb_members")[0].n,2)
  await rival.world("redeem",{...a,claim:"B".repeat(52),name:"Visitor"},410)
  friend.jar.clear()
@@ -663,10 +663,16 @@ test("multiple owned and joined worlds persist independently; three-word code an
  assert.equal((await friend.world("redeem",{token:one.token,claim,existing:true,confirm:true})).world,first.id)
  await newFriend.world("preview",{token:one.token},410)
  await friend.world("redeem",{token:two.token,claim:"D".repeat(52),existing:true,confirm:true})
- assert.equal((await friend.world("authorize",{world:first.id})).role,"helper")
- await host.world("role",{world:second.id,id:friendId,role:"builder"})
+ assert.equal((await friend.world("authorize",{world:first.id})).role,"builder")
+ // Simulate an existing legacy restricted membership. No reinvite or data migration.
+ sql("UPDATE lb_members SET role=\'helper\' WHERE person=? AND world=?",friendId,first.id)
+ assert.equal((await friend.world("authorize",{world:first.id})).role,"builder")
+ assert.equal(sql("SELECT role FROM lb_members WHERE person=? AND world=?",friendId,first.id)[0].role,"helper")
+ await friend.world("role",{world:second.id,id:friendId,role:"owner"},403)
+ await friend.world("remove",{world:second.id,id:hostId},403)
+ await host.world("role",{world:second.id,id:friendId,role:"helper"})
  assert.equal((await friend.world("authorize",{world:second.id})).role,"builder")
- assert.equal((await friend.world("authorize",{world:first.id})).role,"helper")
+ assert.equal((await friend.world("authorize",{world:first.id})).role,"builder")
  await friend.world("played",{world:second.id})
  const listing=await friend.world("list")
  assert.equal(listing.lastWorld,second.id)
@@ -685,7 +691,7 @@ test("multiple owned and joined worlds persist independently; three-word code an
  const enrollment=await newFriend.world("redeem",{code:four.code,claim:"E".repeat(52),name:"Cedar Guest",manage:true,confirm:true})
  assert.equal(enrollment.world,first.id)
  assert.match(enrollment.words,/^[a-z]+ [a-z]+ [a-z]+$/)
- assert.equal((await newFriend.world("authorize",{world:first.id})).role,"helper")
+ assert.equal((await newFriend.world("authorize",{world:first.id})).role,"builder")
  assert.notEqual(await mac(env.LB_LOGIN_KEY,"words",four.code),await mac(env.LB_LOGIN_KEY,"world-invite-code",four.code))
 })
 
@@ -810,7 +816,7 @@ test("verified Google inviter manages only consenting children, starting passwor
   assert.equal((await host.call("starting-words",{id:child})).words,result.words) // response-loss retry
   await unrelated.call("starting-words",{id:child},403);await unrelated.call("replace",{id:child,confirm:true},403)
   await host.call("starting-ack",{id:child,confirm:true});await host.call("starting-words",{id:child},410)
-  assert.equal((await kid.world("authorize",{world:w.id})).role,"helper")
+  assert.equal((await kid.world("authorize",{world:w.id})).role,"builder")
   assert.equal((await kid.request("/")).status,200)
  }
  const roster=await host.call("profile");assert.equal(roster.manager,false);assert.equal(roster.canManagePlayers,true)

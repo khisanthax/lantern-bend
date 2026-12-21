@@ -1330,7 +1330,7 @@ export class Game {
     }
     return true
   }
-  tickPlayer(input:Input = {x:0,z:0},helper=false): boolean | void {
+  tickPlayer(input:Input = {x:0,z:0}): boolean | void {
     const s=this.s,p=s.p
     this.isSprinting=false;this.sprintExhausted=false
     if(s.paused&&!this.room)return
@@ -1441,7 +1441,6 @@ export class Game {
           if(i.kind==="workbench"&&i.charges>=1)record(s,"rack")
           if(i.kind==="window"&&i.id==="window"&&behind(s,i)){record(s,"window");record(s,"carried_down")}
           if(i.kind==="door"&&behind(s,i))record(s,"door")
-          if(i.kind==="slow_mat"&&helper){record(s,"mat");record(s,"trap_place")}
         }
       }
       if(!p.f&&!insideHouse(s,p)&&s.items.some(i=>i.kind==="locked"&&Math.abs(i.x-p.x)<12&&Math.abs(i.z-p.z)<9))record(s,"neighbor")

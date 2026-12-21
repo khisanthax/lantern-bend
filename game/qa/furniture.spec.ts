@@ -82,20 +82,27 @@ test("stored identity and inventory preserved through upgraded station move",()=
  const q=[pos(5,3),pos(4,3),pos(-4,-4)].find(q=>g.previewPlacement(q,1));assert.ok(q)
  g.command({type:"place",to:q,rot:1});assert.equal(i.charges,2);assert.equal(get(validate(s,"normal"),"bench").charges,2)
 })
-test("authoritative owner move, helper rejection and foreign builder cannot move/alter",()=>{
+test("admitted members can place and alter shared furniture while attribution and private inventories persist",()=>{
  const a="A".repeat(26),b="B".repeat(26),c="C".repeat(26)
  const room=new SharedGame(createArchive("W".repeat(26),a,fresh("normal","W".repeat(26),a)));room.connect(a,"Owner","owner");room.connect(b,"Builder","builder");room.connect(c,"Helper","helper")
  const send=(actor:string,action:Action)=>room.receive(actor,{type:"action",seq:room.archive.people[actor].ack+1,action})
  Object.assign(room.archive.people[a].p,{f:1,x:-4,z:-1.25});send(a,{type:"pause-room"})
- send(c,{type:"free-furnish",id:"plant_fern"});assert.equal(room.archive.people[c].carry,"")
- send(a,{type:"free-furnish",id:"plant_fern"});const id=room.archive.people[a].carry;assert.ok(id)
+ Object.assign(room.archive.people[c].p,{f:1,x:-6,z:-2});send(c,{type:"free-furnish",id:"plant_fern"});assert.ok(room.archive.people[c].carry)
+ send(c,{type:"cancel"});assert.equal(room.archive.people[c].carry,"")
+ send(a,{type:"free-furnish",id:"rug_amber"});const id=room.archive.people[a].carry;assert.ok(id)
  assert.equal(room.archive.itemOwners[id],a);const i=get(room.game.s,id)
  const candidates=[pos(-5,-1.2),pos(-4,.2),pos(-3,-1.25),pos(-3,-2.5)]
  for(const q of candidates){if(!room.archive.people[a].carry)break;send(a,{type:"place",to:q,rot:0})}
  assert.equal(room.archive.people[a].carry,"");assert.ok(i.on)
  Object.assign(room.archive.people[b].p,{x:i.x+1,z:i.z,f:i.f})
- send(b,{type:"furniture-remove",id});assert.ok(i.on)
- send(b,{type:"furniture-damage",id,destroy:true});assert.ok(i.hp)
+ const otherBag=structuredClone(room.archive.people[a].p.bag)
+ send(b,{type:"carry",id});assert.equal(room.archive.people[b].carry,id)
+ send(b,{type:"cancel"});assert.equal(room.archive.people[b].carry,"")
+ send(b,{type:"furniture-damage",id,destroy:true});assert.equal(i.hp,0)
+ room.archive.people[b].p.bag.wood=5
+ send(b,{type:"furniture-repair",id});assert.ok(i.hp>0)
+ send(b,{type:"furniture-remove",id});assert.equal(i.gone,storedFurniture)
+ assert.deepEqual(room.archive.people[a].p.bag,otherBag)
  const restored=new SharedGame(readArchive(room.snapshot()))
  assert.equal(get(restored.game.s,id).kind,i.kind);assert.equal(restored.archive.itemOwners[id],a)
 })

@@ -55,3 +55,111 @@ aside .plans{max-height:27dvh;overflow:auto}
 }
 
 @media(max-width:522px) and (orientation:portrait){body:not(.mobile-radial) #deck #combat-controls{bottom:calc(180px + env(safe-area-inset-bottom))}}
+
+/* The approved illustrated station panel uses the same live parchment and
+   colours as the compact Journal. Recipe tiles are their own controls. */
+aside.crafting-panel{
+  top:var(--edge);bottom:var(--edge);margin-block:auto;right:max(var(--edge),1.7vw);left:auto;transform:none;
+  width:min(520px,calc(100vw - 2 * var(--edge)));max-width:none;height:max-content;
+  max-height:calc(100dvh - 2 * var(--edge));overflow:auto;
+  padding:12px;background:#f6ce94 url(/opening/leaf.webp) center/100% 100% no-repeat;
+  border:0;box-shadow:none;color:#302014;font:600 15px Georgia,serif;
+}
+aside.crafting-panel header{position:static;display:flex;justify-content:space-between;align-items:center;gap:8px;background:none;margin:0;padding:0}
+aside.crafting-panel h1{flex:1;margin:0;color:#302014;text-transform:capitalize;font:700 clamp(20px,3.4vw,30px) Georgia,serif}
+aside.crafting-panel header button{width:48px;height:48px;background:#e3b474;color:#302014;box-shadow:none;border:2px solid #5b3622}
+.crafting-panel .station-name,.crafting-panel .station-level{display:block}
+.crafting-panel .station-level{color:#fcebc2;background:#234b48;width:max-content;padding:3px 10px;border-radius:5px;font:700 14px Georgia,serif}
+.crafting-panel section{color:#302014;background:transparent;margin:6px 0;padding:7px 5px;border:1px solid #9b653e;border-radius:8px}
+.craft-upgrade-title,.craft-selected{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:16px}
+.craft-upgrade-title small,.craft-selected span{font-size:13px;white-space:nowrap;color:#4b3423;display:flex;align-items:center;gap:4px}
+.craft-selected svg{width:16px;height:16px}
+.craft-upgrade-row{display:flex;align-items:center;gap:6px}
+.crafting-panel .ingredients{padding:3px;background:none;border:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.craft-upgrade-row .ingredients{flex:1;min-width:0}
+.crafting-panel .craft-ingredient{display:inline-flex;align-items:center;gap:3px;background:#fff2ce;border:1px solid #ad865b;border-radius:6px;padding:3px 5px;font:700 13px Georgia,serif}
+.crafting-panel .craft-ingredient .pic{width:26px;height:26px;flex-shrink:0}
+.crafting-panel .craft-ingredient .pic svg,.crafting-panel .craft-ingredient .pic svg.art{width:100%;height:100%;max-width:100%;max-height:100%}
+.crafting-panel .craft-ingredient b{display:block;line-height:1.05}
+.crafting-panel .sufficient{color:#17613c}
+.crafting-panel .missing{color:#a02125}
+.crafting-panel .recipe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:4px;max-height:min(36dvh,300px);overflow:auto;overscroll-behavior:contain}
+.crafting-panel .recipe-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:76px;min-width:0;width:100%;padding:4px;border:2px solid #75523a;border-radius:8px;background:#f8deb0;color:#302014;box-shadow:none;font:700 13px Georgia,serif;text-align:center;overflow-wrap:anywhere;white-space:normal}
+.crafting-panel .recipe-tile .pic{height:38px;width:38px}
+.crafting-panel .recipe-tile[aria-pressed=true]{outline:3px solid #188b82;outline-offset:-3px;background:#ffd38a}
+.crafting-panel .recipe-tile small{position:absolute;top:2px;right:4px;font-size:11px;font-weight:700}
+.crafting-panel details{margin:3px 0 0;padding:0;background:transparent;border:0;color:#302014;font:600 13px Georgia,serif}
+.crafting-panel details summary{cursor:pointer;color:#234b48;min-height:32px;display:flex;align-items:center;gap:4px}
+.crafting-panel details summary::before{content:"▸"}
+.crafting-panel details[open] summary::before{content:"▾"}
+.crafting-panel details p,.crafting-panel .craft-blocker{margin:3px 0;padding:0;color:#6d2820;font:600 13px Georgia,serif;background:none}
+.crafting-panel details ul{margin:3px 0;padding-left:18px;max-height:110px;overflow:auto}
+.crafting-panel .craft-primary{min-height:48px;min-width:90px;display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 10px;border:2px solid #754725;border-radius:7px;background:#cf9443;color:#302014;box-shadow:none;font:700 18px Georgia,serif;white-space:nowrap}
+.crafting-panel .craft-primary:disabled{opacity:.62;background:#b8a88e;color:#4f4331}
+.craft-footer{display:flex;align-items:center;gap:8px;padding:2px 0}
+.craft-footer small{flex:1;font-size:12px;color:#4b3423}
+.craft-footer .craft-primary{flex:2}
+@media(max-width:420px){
+ aside.crafting-panel{padding:8px}
+ .crafting-panel .recipe-tile{min-height:68px;font-size:12px}
+ .crafting-panel .recipe-tile .pic{width:32px;height:32px}
+ .crafting-panel .craft-ingredient .pic{width:22px;height:22px}
+ .crafting-panel .craft-primary{font-size:16px;min-width:78px}
+}
+@media(max-height:430px){
+ aside.crafting-panel{padding:7px}
+ .crafting-panel .recipe-grid{max-height:110px}
+ .crafting-panel .recipe-tile{min-height:66px}
+ .crafting-panel .recipe-tile .pic{width:30px;height:30px}
+}
+
+/* Matching station plates use dark teal recipe fields and amber primary actions. */
+.crafting-panel header h1{text-align:center}
+.crafting-panel .station-level{margin:2px auto 0}
+.crafting-panel section{margin:4px 0;padding:5px}
+.crafting-panel .recipe-grid{grid-auto-rows:minmax(72px,auto);max-height:min(166px,36dvh);padding:3px}
+.crafting-panel .recipe-tile{background:#294b49;color:#fff0c4;border-color:#583922;box-shadow:inset 0 0 0 1px #b58a57;padding:3px}
+.crafting-panel .recipe-tile[aria-pressed=true]{background:#365e55;outline:3px solid #188b82;outline-offset:-3px}
+.crafting-panel .recipe-tile .pic{background:none;color:#ffdf9a;width:42px;height:42px}
+.crafting-panel .recipe-tile .pic svg:not(.art){stroke:#ffdf9a;width:29px;height:29px}
+.crafting-panel .recipe-tile .sufficient{color:#b5f1ba}
+.crafting-panel .recipe-tile .missing{color:#ffd0b7}
+.craft-art{display:block;width:44px;height:44px;background-image:url(/opening/craft-art.webp);background-size:500% 200%;background-repeat:no-repeat}
+.crafting-panel .craft-upgrade-row .ingredients{padding:2px}
+.crafting-panel .craft-footer{background:#f4d09b;border-radius:6px;padding:2px 3px}
+@media(max-width:420px){.crafting-panel .recipe-tile .pic,.craft-art{width:34px;height:34px}}
+@media(max-height:430px){.crafting-panel .recipe-grid{max-height:94px}.crafting-panel .recipe-tile{min-height:64px}.craft-art{width:32px;height:32px}}
+
+.craft-grid-caption{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 5px;font-size:14px}
+.craft-grid-caption small{font-size:12px;color:#5e452d}
+.crafting-panel .craft-primary:disabled{opacity:1;background:#cbb790;color:#695641}
+
+.crafting-panel footer{position:static;bottom:auto;z-index:auto}
+.crafting-panel .craft-primary svg{width:20px;height:20px;flex-shrink:0}
+body:has(aside.crafting-panel:not([hidden])) .radio-line{
+  left:calc((100vw - min(520px, 94vw))/2);max-width:calc(100vw - min(520px,94vw) - 24px);
+}
+@media(max-width:620px){
+ .crafting-panel .craft-upgrade-row .craft-primary{padding-inline:5px}
+ .crafting-panel .craft-ingredient{font-size:12px;padding:2px 3px}
+ .crafting-panel .craft-ingredient .pic{width:20px;height:20px}
+ body:has(aside.crafting-panel:not([hidden])) .radio-line{
+   top:max(4px,env(safe-area-inset-top));left:50%;max-width:calc(100vw - 20px);font-size:13px
+ }
+ body:has(.radio-line:not([hidden])) aside.crafting-panel:not([hidden]){
+   top:calc(var(--edge) + 64px);max-height:calc(100dvh - 2 * var(--edge) - 64px)
+ }
+}
+
+/* Keep the title, ingredients and primary action together. On shorter screens
+   let the recipe grid shrink and scroll before the full panel needs to scroll. */
+aside.crafting-panel:not([hidden]){display:flex;flex-direction:column;align-items:stretch}
+aside.crafting-panel>*{flex-shrink:0}
+aside.crafting-panel .recipe-grid{flex-shrink:1;min-height:72px}
+@media(max-width:420px){
+ .crafting-panel header h1{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px}
+ .crafting-panel .station-level{margin:0;padding:3px 6px;font-size:12px}
+ .crafting-panel details summary{min-height:24px}
+ .crafting-panel section{padding:4px;margin-block:3px}
+ .crafting-panel .recipe-grid{max-height:154px}
+}

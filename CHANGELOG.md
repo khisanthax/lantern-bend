@@ -1,5 +1,7 @@
 # Changelog
 
+Milestone A: compact crafting station panels with direct illustrated recipe selection, one Craft button, material availability and upgrade controls. All admitted shared-world members may build, upgrade, craft and edit shared-house furnishings. Administrative ownership remains separate.
+
 Milestone A gameplay refinements: radio-first journal guidance and camera steps, cinematic transition, device-specific control defaults, unlimited bags with paged item views, shared house stock recipe inputs and current-floor functional furniture indicators.
 
 Compact illustrated Journal, Equipment, Display, Audio, Controls and Help. Four primary in-game choices, separate logout and context-aware world actions. Retain mobile wheels and existing save formats.

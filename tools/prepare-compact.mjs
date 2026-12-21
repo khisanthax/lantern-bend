@@ -60,10 +60,44 @@ for(let y=0;y<484;y++)for(let x=0;x<484;x++){
 }
 const paper=await sharp(sheet,{raw:{width:484,height:484,channels:4}}).webp({quality:92}).toBuffer()
 const data=await sharp({create:{width:1536,height:1024,channels:4,background:"#00000000"}}).composite(pieces).webp({quality:95}).toBuffer()
+// Owner-approved station plates supply exact item illustrations for the
+// recipes that have matching artwork. Crop the objects, not baked labels.
+const stationPlate=process.argv[2]+"/Archive/04-Stations.png"
+const benchPlate=process.argv[2]+"/Reference/View-21.jpg"
+const crops=[
+ [stationPlate,480,146,132,97],[stationPlate,644,151,126,86],
+ [stationPlate,1307,197,123,133],[stationPlate,1492,204,121,119],
+ [stationPlate,648,647,123,124],
+ [benchPlate,1347,354,100,87],[benchPlate,1470,354,102,88],
+ [benchPlate,1704,354,101,88],[benchPlate,1351,459,100,88],
+ [benchPlate,1590,354,95,87]
+]
+const stationPieces=[]
+for(const [index,[plate,left,top,width,height]] of crops.entries()){
+ const {data:rgba,info}=await sharp(plate).extract({left,top,width,height}).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+ // Erase only contiguous background from the edge of the source crop.
+ const visited=new Uint8Array(width*height),todo=[]
+ const background=(j)=>{
+   const [r,g,b]=rgba.subarray(j*4,j*4+3)
+   return plate===stationPlate?g>r*1.07&&b>r*1.03&&r<125:r>145&&g>95&&r>g&&g>b
+ }
+ const add=(j)=>{if(!visited[j]&&background(j)){visited[j]=1;todo.push(j)}}
+ for(let y=0;y<height;y++){add(y*width);add(y*width+width-1)}
+ for(let x=0;x<width;x++){add(x);add((height-1)*width+x)}
+ for(let n=0;n<todo.length;n++){
+  const j=todo[n],x=j%width,y=Math.floor(j/width);rgba[j*4+3]=0
+  if(x)add(j-1);if(x<width-1)add(j+1);if(y)add(j-width);if(y<height-1)add(j+width)
+ }
+ const image=await sharp(rgba,{raw:{width:info.width,height:info.height,channels:4}}).resize(96,96,{fit:"contain",background:"#0000"}).png().toBuffer()
+ stationPieces.push({input:image,left:(index%5)*96,top:Math.floor(index/5)*96})
+}
+const stationArt=await sharp({create:{width:480,height:192,channels:4,background:"#0000"}}).composite(stationPieces).webp({quality:93}).toBuffer()
+const craftName="craft-art.webp"
+write("game/public/opening/"+craftName,stationArt)
 const name="compact.webp",file=".work/opening.private.json"
-const receipt=JSON.parse(read(file)).filter(e=>e.name!==name&&e.name!=="leaf.webp")
+const receipt=JSON.parse(read(file)).filter(e=>e.name!==name&&e.name!=="leaf.webp"&&e.name!==craftName)
 assert.equal(receipt.length,78)
 write("game/public/opening/"+name,data)
 write("game/public/opening/leaf.webp",paper)
-write(file,JSON.stringify([...receipt,{name:"leaf.webp",hash:hash(paper),bytes:paper.length},{name,hash:hash(data),bytes:data.length}],null,2))
+write(file,JSON.stringify([...receipt,{name:"leaf.webp",hash:hash(paper),bytes:paper.length},{name,hash:hash(data),bytes:data.length},{name:craftName,hash:hash(stationArt),bytes:stationArt.length}],null,2))
 console.log("Verified 62 source checksums and produced private atlas",data.length)

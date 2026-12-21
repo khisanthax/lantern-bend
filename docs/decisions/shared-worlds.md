@@ -1,5 +1,7 @@
 # Milestone A shared worlds
 
+Owner decision, 2026-12-21: every authorized world member has full shared-house gameplay permissions, including station and house upgrades, building, crafting, storage, furniture, decorations and barricades. Former helper and builder membership records grant the same gameplay access. Shared placed objects are editable by members; original ownership attribution and private personal inventories are retained. World ownership, administrative controls, manager restrictions and revocation remain independently enforced. Separate construction grants and restrictions are retired. Legacy membership roles remain readable for rollback.
+
 Accepted by the owner on 2026-12-19. Supersedes the decision to defer live multiplayer to B and the reusable world admission-code proposal. Production and unrelated later milestones remain separately authorized.
 
 Personal and Night 3 practice worlds retain their existing browser identity, origin, keys and storage. Shared worlds are server-authoritative, opt-in, separately persistent; create a new world or explicitly seed it from the owner's validated local personal save. Import is a one-time owner-supplied starting state, since historical solo saves were client-created. After creation, only server commands can change shared progress. Preserve the original local world on creation, copy, rollback and re-upgrade.

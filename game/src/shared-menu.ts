@@ -237,11 +237,10 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
   box.append(el("h3","Members "+listMembers.members.length+"/4"))
   for(const m of listMembers.members){
    const row=el("div");row.className="shared-member"
-   row.append(el("strong",m.name||"Player"),el("small",(listMembers.online.includes(m.id)?"Online":"Offline")+" · "+m.role))
+   row.append(el("strong",m.name||"Player"),el("small",(listMembers.online.includes(m.id)?"Online":"Offline")+" · "+(m.role==="owner"?"Owner":"Member")))
    if(listMembers.owner&&m.role!=="owner"){
-     row.append(button(m.role==="helper"?"Allow construction":"Restrict construction",async()=>{await worldRequest("role",{world:world.id,id:m.id,role:m.role==="helper"?"builder":"helper"});await load()}),
-       button("Remove",async()=>{if(confirm("Remove and block this player until you allow them to rejoin? Their account and personal world stay safe.")){await worldRequest("remove",{world:world.id,id:m.id});await load()}}))
-     if(m.canOwn)row.append(button("Offer ownership",async()=>{if(confirm("Offer ownership to "+m.name+"? You remain a builder only after they accept.")){await worldRequest("offer-owner",{world:world.id,id:m.id,confirm:true});await load()}}))
+     row.append(button("Remove",async()=>{if(confirm("Remove and block this player until you allow them to rejoin? Their account and personal world stay safe.")){await worldRequest("remove",{world:world.id,id:m.id});await load()}}))
+     if(m.canOwn)row.append(button("Offer ownership",async()=>{if(confirm("Offer ownership to "+m.name+"? You remain a member after they accept.")){await worldRequest("offer-owner",{world:world.id,id:m.id,confirm:true});await load()}}))
    }
    box.append(row)
   }

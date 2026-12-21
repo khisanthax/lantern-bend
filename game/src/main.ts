@@ -71,7 +71,7 @@ import {
   Footprints,
   Star,
   Undo2,
-  UsersRound, Anvil, Scissors, Settings, FlaskConical,
+  UsersRound, Anvil, Scissors, Settings, FlaskConical, Soup, Sandwich, Cookie, Utensils, Hand, Bell, Magnet, Pill, Bandage,
 } from "lucide"
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
 import { day, ticksUntilDawn, T, dist, label, look as appearanceSchema, pos, type Point, type Look } from "./content"
@@ -137,7 +137,7 @@ const icons = {
   Footprints,
   Star,
   Undo2,
-  UsersRound, Anvil, Scissors, Settings, FlaskConical,
+  UsersRound, Anvil, Scissors, Settings, FlaskConical, Soup, Sandwich, Cookie, Utensils, Hand, Bell, Magnet, Pill, Bandage,
 }
 type Icon = keyof typeof icons
 const objectiveIcons:Record<string,Icon>={radio:"Volume2",camera:"RotateCw",journal:"BookOpen",cupboard:"Archive",store:"Package",stove:"CookingPot",inspect:"Square",workshop:"Hammer",bat:"Swords",swing:"Swords",target:"Shield",rest:"BedDouble",sleep:"Moon",look:"Shirt",move:"Armchair",window:"Square",map:"Map",exit:"DoorClosed",fiber:"Flower2",hand:"Hammer",pine:"TreePine",berries:"Cherry",water:"GlassWater",care:"Heart",trap:"Shield",weapon:"Swords",door:"DoorClosed",neighbor:"House",garden:"Flower2",scrap:"Box",landmark:"Map",trade:"Hammer",upgrade:"Hammer",sewing:"Shirt",forest:"TreePine",timber:"Axe",mine:"Mountain",cover:"Shield",wave:"Moon",repair:"Hammer"}
@@ -443,7 +443,7 @@ function events() {
       if (streaming && ev.text.includes("discovered") && ev.text.startsWith(stops[track]?.name ?? "—"))
         track = -1
       if(!earned)say(ev.text)
-      radio.hint(ev.text,s,!!sharedClient&&sharedRole==="helper")
+      radio.hint(ev.text,s)
       sound.effect(ev.text)
       if (
         ev.text.startsWith("Upstairs") ||
@@ -608,7 +608,7 @@ async function enterShared(id:string){
     if(panel==="storage")data=[s.storage,s.p.bag]
     else if(panel==="bag")data=[s.p.bag,kit(s).quick,kit(s).weapon,kit(s).wear,kit(s).pack]
     else if(panel==="journal")data=s.p.xp
-    else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.storage,s.p.xp,!!s.craft,g.station,get(s,g.station)?.charges,get(s,g.station)?.f,get(s,g.station)?.on]
+    else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.storage,s.p.xp,!!s.craft,g.station,get(s,g.station),s.roomCarried?.includes(g.station),!!houseStock(s,stationFor(s,panel==="craft"?"hands":panel,g.station))]
     else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
     else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f||i.gone===storedFurniture).map(i=>[i.id,i.x,i.z,i.hp,i.on,i.gone])]
     const key=panel+JSON.stringify(data)
@@ -705,17 +705,15 @@ function questRequirements(id:string){
  const r=id==="upgrade"?upgrades.find(r=>r.station==="workbench"&&r.level===1):recipeId?recipeFor(recipeId):undefined
  const requiredTool=({bat:"Wooden bat",aim:"Slingshot · ∞ ammunition",timber:"Axe",water:"Cup or bucket",cover:"Slingshot or crossbow",kill:"Weapon",window:"Heavy furniture",door:"Heavy furniture",repair:"Wood or scrap"} as Record<string,string>)[id]
  const radioFirst=s.slot==="normal"&&id!=="radio"&&!s.p.xp.quest_radio?"<p>First: Take your radio downstairs.</p>":""
- const alternative=sharedClient&&sharedRole==="helper"&&["move","door","trap","window","upgrade","sewing"].includes(id)?"<p>Helper · Inspect the nearby build or let a teammate finish it.</p>":""
  const steps=({bag:{bag:"Open Bag",inspect:"Select an item"},welcome:{west:"West bedroom",east:"East bedroom",office:"Office"},care:{eat:"Eat",drink:"Drink"},trap:{mat:"Craft slow mat",trap_place:"Place slow mat"}} as Record<string,Record<string,string>>)[id]
  const checklist=steps?`<div class="quest-steps">${Object.entries(steps).map(([key,name])=>`<p>${s.p.xp["quest_"+key]?"✓":"○"} ${name}</p>`).join("")}</div>`:""
- return radioFirst+checklist+available+alternative+(requiredTool?`<p>Bring ${requiredTool}</p>`:"")+(r?`<p>${friendly(r.station)} · ${Object.entries(r.inputs).map(([key,n])=>itemSourceCount(key,n)).join(" · ")}</p>`:"")
+ return radioFirst+checklist+available+(requiredTool?`<p>Bring ${requiredTool}</p>`:"")+(r?`<p>${friendly(r.station)} · ${Object.entries(r.inputs).map(([key,n])=>itemSourceCount(key,n)).join(" · ")}</p>`:"")
 }
 function itemSourceCount(key:string,n:number){return `${friendly(key)} ${ingredientCount(s,key)}/${n}`}
 let journalSelected=""
 let journalTab="Active"
 function open(name: string) {
   if(name!=="house-preview"&&houseRender){houseRender=undefined;housePreview=undefined;view.focus=null;view.zoom=gameplaySpan;view.init=true}
-  if(sharedClient&&sharedRole==="helper"&&["room","move","catalog"].includes(name))return say("Ask the world owner for construction permission.")
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
   if (panel === "look" && name !== "look") close(false)
@@ -772,6 +770,18 @@ function supplyIcon(k:string):Icon{
  if(r?.station==="apothecary_table"||k==="bandage")return "Heart"
  if(r?.station==="engineering_table")return "Zap"
  return "Package"
+}
+const craftArtSlots:Record<string,number>={
+  meal:0,bread:1,iron_sword:2,steel_sword:2,wood_shield:3,hiking_boots:4,
+  axe:5,pick:6,bucket:7,crate:8,large_crate:8,mallet:9
+}
+const iconsByRecipe:Record<string,Icon>={
+    jam:"Cherry",soup:"Soup",herb_tea:"GlassWater",porridge:"CookingPot",pie:"Apple",stew:"Soup",fruit_salad:"Apple",toast:"Sandwich",trail_mix:"Cookie",iced_tea:"GlassWater",baked_potato:"Circle",family_feast:"Utensils",hearty_stew:"Soup",energy_bar:"Cookie",field_rations:"Package",medicinal_broth:"Soup",apple_tart:"Apple",spiced_tea:"GlassWater",berry_porridge:"Cherry",night_snack:"Moon",thread:"Scissors",rope:"RotateCw",nails:"Hammer",spring:"RotateCw",hinge:"Settings",wire:"RotateCw",metal_plate:"Square",work_gloves:"Hand",hide_gloves:"Hand",guard_gloves:"Hand",trip_bell:"Bell",motion_alarm:"Bell",sound_lure:"Volume2",alarm_network:"Bell",clamp_trap:"Magnet",repulsor:"Zap",healing_salve:"Bandage",medical_kit:"Heart",trauma_kit:"Heart",splint:"Bandage",stamina_potion:"FlaskConical",antidote:"Pill"
+}
+function recipeIllustration(key:string){
+  const position=craftArtSlots[key]
+  if(position!==undefined)return '<span class="craft-art" aria-hidden="true" style="background-position:'+(position%5*25)+'% '+(Math.floor(position/5)*100)+'%"></span>'
+  return picture(key,ico(iconsByRecipe[key]||supplyIcon(key)))
 }
 function sourceHint(k:string){
  const r=recipeFor(k)
@@ -932,7 +942,6 @@ function renderPanel() {
   if(panel==="house"){
     html=heading("House")+btn("room","Back to Room","Armchair")
     if(!housesEnabled)html+="<p>House construction is temporarily paused. Existing rooms remain playable.</p>"
-    else if(sharedClient&&sharedRole!=="owner")html+="<p>Your world owner can build house additions.</p>"
     else if(!s.layout)html+='<p>Moonlight House · Two furnished floors, porch and garden. Keep your existing furnishings and possessions.</p>'+btn("hpreview-base","Preview Moonlight House","House","primary","Preview")
     else html+=moduleIds.map(id=>row(ico(id==="basement"?"Footprints":"House")+"<strong>"+moduleNames[id]+"</strong><p>"+moduleDescriptions[id]+"</p>",hasModule(s,id)?"<strong>Built</strong>":btn("hpreview-"+id,"Preview "+moduleNames[id]+" · Free","House","","Preview")+"<small>Free</small>")).join("")
   }
@@ -1083,68 +1092,48 @@ function renderPanel() {
     html = heading("Storage") + stock(s.storage, "take") + "<h2>Backpack</h2>" + stock(p.bag, "store")
   }
   if (stations.has(panel)||panel==="craft") {
-    const station = panel === "craft" ? "hands" : panel,
-      list = available.filter((r) => r.station === station)
+    const station=panel==="craft"?"hands":panel
+    const list=available.filter(r=>r.station===station)
     const site=stationFor(s,station,g.station)
     const rank=site?level(site):0
     const up=upgrades.find(r=>r.station===station&&r.level===rank)
-    const active = list.find((r) => r.output === recipe) ?? list.find(r=>r.output===(station==="hands"?"slow_mat":"meal"))??list[0]
-    const missing=(r:typeof active)=>reason(s,r,site?.id)
-    const enough = (r: typeof active) => !missing(r)
-    html =
-      heading(station==="hands"?"Craft":friendly(station)+" · "+rank)+(houseStock(s,site)?"<p>Supplies in your bag and house storage</p>":"<p>Supplies in your bag</p>")+
- (site?'<section class="improve">'+(sharedClient&&sharedRole==="helper"?"<p>Ask the owner for construction permission to move or upgrade this station.</p>":btn("shiftstation","Move","Armchair"))+(up?
- '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+ingredientCount(s,k,site)+'/'+n+(ingredientCount(s,k,site)>=n?" ✓":"")+'</span>').join("")+'</div>'+
- btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft||!!sharedClient&&sharedRole==="helper"?"<button disabled":"<button")+
- '<b>'+missing(up)+'</b>'+(sharedClient&&sharedRole==="helper"?"":radio.requirements(s,up.inputs,up.output,site))+'<details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
- '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+radio.requirements(s,active.inputs,active.output,site)+
-      '<div class="plans">' +
-      list
-        .map(
-          (r) =>
-            '<div class="plan" data-active="' +
-            (r === active) +
-            '">' +
-            itemIcon(r.output) +
-            "<strong>" +
-            friendly(r.output) +
-            "</strong><span>" +
-            (r.level?"L"+r.level+" · ":"")+r.seconds +
-            "s " +
-            (enough(r) ? "✓" : "−") +
-            "</span>" +
-            btn("plan-" + r.output, "Select " + friendly(r.output), undefined, "", "Select") +
-            "</div>",
-        )
-        .join("") +
-      "</div>" +
-      '<div class="ingredients">' +
-      Object.entries(active.inputs)
-        .map(
-          ([k, n]) =>
-            "<span>" + itemIcon(k) + friendly(k) + " <b>" + ingredientCount(s,k,site) + "/" + n + "</b></span>",
-        )
-        .join("") +
-      "</div>" +
-      (!enough(active)
-        ? '<small class="source">' +
-          Object.entries(active.inputs).filter(([k,n])=>ingredientCount(s,k,site)<n).map(([k])=>sourceHint(k)).join("<br>") +
-          "</small>"
-        : "") +
-      btn(
-        active.output === "slow_mat" ? "craft" : "make-" + active.output,
-        "Craft " + friendly(active.output),
-        "Hammer",
-        enough(active) ? "primary" : "",
-        "Craft",
-      ) +
-      (station === "hands"
-        ? row("Slow mat × " + (p.bag.slow_mat || 0), btn("mat", "Place mat", "Footprints")) +
-          '<div class="actions">' +
-          btn("tree", "Chop", "Axe") +
-          btn("fiber", "Fiber", "Flower2") +
-          "</div><details><summary>Details</summary>Slow mat · ½ speed · 5s · 10 uses</details>"
-        : btn("cupboard", "Cupboard", "Package"))
+    const active=list.find(r=>r.output===recipe)??list.find(r=>r.output===(station==="hands"?"slow_mat":"meal"))??list[0]
+    const missing=(r:typeof active)=>s.craft?"Finish your current order":reason(s,r,site?.id)
+    const materials=(r:typeof active)=>'<div class="ingredients" aria-label="Required ingredients">'+Object.entries(r.inputs).map(([key,n])=>{
+      const count=ingredientCount(s,key,site)
+      return '<span class="craft-ingredient '+(count>=n?"sufficient":"missing")+'">'+itemIcon(key)+'<span>'+friendly(key)+'<b>'+count+'/'+n+'</b></span></span>'
+    }).join("")+'</div>'
+    // Keep one primary action and expose the reason without repeating counts.
+    const blocker=(r:typeof active)=>{
+      const message=missing(r)
+      return message&&!message.startsWith("Missing ")?'<p class="craft-blocker">'+message+'</p>':""
+    }
+    const action=(id:string,label:string,disabled:boolean,icon:Icon)=>
+      '<button type="button" data-do="'+id+'" class="craft-primary" aria-label="'+label+'" '+(disabled?"disabled":"")+'>'+ico(icon)+label+'</button>'
+    const title=station==="hands"?"Hand crafting":friendly(station)
+    html=heading('<span class="station-name">'+title+'</span>'+(station==="hands"?"":'<small class="station-level">'+(rank?"Level "+rank:"Approach station")+'</small>'))
+    if(site){
+      html+='<section class="craft-upgrade" aria-label="Station upgrade">'+(up?
+        '<div class="craft-upgrade-title"><strong>'+up.name+'</strong><small>Level '+rank+' → '+(rank+1)+'</small></div>'+
+        '<div class="craft-upgrade-row">'+materials(up)+action("upgrade-"+up.output,"Upgrade",!!missing(up),"ArrowUpFromLine")+'</div>'+
+        blocker(up)+'<details><summary>Upgrade benefits</summary><p>Unlocks level '+(rank+1)+' recipes.</p><ul>'+
+        list.filter(r=>r.level===rank+1).map(r=>'<li>'+r.name+" · "+r.effect+'</li>').join("")+'</ul>'+radio.requirements(s,up.inputs,up.output,site)+'</details>'
+        :'<div class="craft-upgrade-title"><strong>Fully upgraded</strong></div>')+'</section>'
+    }
+    html+='<div class="craft-grid-caption"><strong>Recipes · '+list.length+'</strong><small>Scroll for more</small></div><div class="plans recipe-grid" role="group" aria-label="Recipes">'+list.map(r=>{
+      const ready=!missing(r)
+      return '<button type="button" class="plan recipe-tile" data-do="plan-'+r.output+'" data-active="'+(r===active)+
+        '" aria-pressed="'+(r===active)+'" aria-label="'+r.name+'" title="'+r.name+'">'+recipeIllustration(r.output)+
+        '<strong>'+r.name+'</strong><small class="'+(ready?"sufficient":"missing")+'">'+(r.level>rank&&station!=="hands"?"Level "+r.level:ready?"✓":"○")+'</small></button>'
+    }).join("")+'</div>'
+    const hint=radio.requirements(s,active.inputs,active.output,site)
+    const sources=Object.entries(active.inputs).filter(([k,n])=>ingredientCount(s,k,site)<n)
+    html+='<section class="craft-summary"><div class="craft-selected"><strong>'+active.name+' × '+active.quantity+'</strong><span>'+ico("Clock")+' '+active.seconds+'s</span></div>'+
+      materials(active)+blocker(active)+
+      '<details><summary>'+ (sources.length?"Details & where to find supplies":"Recipe details")+'</summary><p>'+active.effect+'</p>'+
+      (sources.length?'<p class="source">'+sources.map(([k])=>sourceHint(k)).join("<br>")+'</p>':"")+hint+'</details></section>'+
+      '<footer class="craft-footer"><small>'+(houseStock(s,site)?"Bag + house storage":"Your bag")+'</small>'+
+      action(active.output==="slow_mat"?"craft":"make-"+active.output,"Craft",!!missing(active),"Hammer")+'</footer>'
   }
   if (panel === "town") html = heading("Town map") + atlas(s, pick)
   if (panel === "map" || panel === "nearby")
@@ -1181,6 +1170,7 @@ function renderPanel() {
       btn("map", "Town map", "Map")
   }
   const scroll = aside.scrollTop
+  const recipeScroll=aside.dataset.panel===panel?aside.querySelector(".recipe-grid")?.scrollTop||0:0
   if(panel==="bag"&&gearOpen){
     const w=kit(s),keys=Object.keys(p.bag).filter(k=>p.bag[k]>0&&(tool(k)||weapon(k)||gearSlot(k)||packs[k]))
     gridPage=Math.min(gridPage,Math.max(0,Math.ceil(keys.length/6)-1))
@@ -1196,6 +1186,7 @@ function renderPanel() {
   if(panel==="journal"&&detailOpen&&journalSelected==="camera"&&s.slot==="normal"&&!p.xp.done_camera)html+=btn("skipcamera","Skip camera")
     const compact=panel==="journal"||panel==="bag"&&gearOpen||panel==="menu"&&[6,7,8,16].includes(drawer)
   aside.classList.toggle("compact",compact)
+  aside.classList.toggle("crafting-panel",panel==="craft"||stations.has(panel))
   aside.classList.toggle("parchment",panel==="menu"&&!compact)
   if(panel==="account"&&player&&!standalone)html+=btn("install","Add to Home Screen","ArrowUpFromLine","","Install")
   const focus=aside.contains(document.activeElement)?(document.activeElement as HTMLElement)?.dataset.do:""
@@ -1211,6 +1202,8 @@ function renderPanel() {
   if (labelNode) labelNode.textContent = displayName()
   aside.dataset.panel = panel
   aside.scrollTop = scroll
+  const recipeGrid=aside.querySelector(".recipe-grid")
+  if(recipeGrid)recipeGrid.scrollTop=recipeScroll
   if(compact){
    const slider=aside.querySelector<HTMLInputElement>('input[type=range]')
    if(slider)slider.oninput=()=>{
@@ -2496,7 +2489,7 @@ function frame(t: number) {
   }
   view.draw(houseRender??s, dt, t,!!houseRender)
   furnitureMarkers.update(s,view,!!panel||startPending||worldLoading||!!recovery||!!houseRender||accountPaused,t)
-  radio.update(s,view,(!startPending&&!worldLoading&&!recovery&&s.slot==="normal"&&(localStarted||sharedClient?.state))?(sharedClient?.id||"personal"):"",!!panel,!!sharedClient&&sharedRole==="helper")
+  radio.update(s,view,(!startPending&&!worldLoading&&!recovery&&s.slot==="normal"&&(localStarted||sharedClient?.state))?(sharedClient?.id||"personal"):"",!!panel)
   placeName(view, !!s.p.dead)
   if (!readout.hidden) {
     const text = meter.sample(t)

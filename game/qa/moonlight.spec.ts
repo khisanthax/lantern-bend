@@ -84,15 +84,17 @@ test("all three flights walk continuously each way and survive mid-flight save",
   }
  }
 })
-test("shared owner builds authoritative layout once; helper denied, reconnect preserves version",()=>{
+test("existing admitted helper builds all house additions; stale concurrent revision and reconnect",()=>{
  const r=new SharedGame(createArchive(world,actor));r.connect(actor,"Test owner","owner");r.connect(guest,"Test guest","helper")
  const send=(id:string,choice:ModuleId)=>r.receive(id,{type:"action",seq:r.archive.people[id].ack+1,action:{type:"house-build",choice,revision:r.game.s.layout!.revision}})
- send(guest,"studio");assert.equal(hasModule(r.game.s,"studio"),false)
- send(actor,"studio");assert.equal(hasModule(r.game.s,"studio"),true)
- send(actor,"studio");assert.equal(r.game.s.items.filter(i=>i.id==="mh_studio_bench").length,1)
+ const earlier=r.game.s.layout!.revision
+ send(guest,"studio");assert.equal(hasModule(r.game.s,"studio"),true)
+ r.receive(actor,{type:"action",seq:r.archive.people[actor].ack+1,action:{type:"house-build",choice:"studio",revision:earlier}})
+ assert.equal(r.game.s.items.filter(i=>i.id==="mh_studio_bench").length,1)
+ for(const id of moduleIds.filter(id=>id!=="studio")){send(guest,id);assert.equal(hasModule(r.game.s,id),true,id)}
  const archive=readArchive(r.snapshot());assert.equal(archive.version,2)
  const restore=new SharedGame(archive);restore.connect(actor,"Owner","owner");restore.connect(guest,"Guest","helper")
- assert.deepEqual(restore.game.s.layout?.modules,["studio"])
+ assert.deepEqual(restore.game.s.layout?.modules,[...moduleIds].sort())
 })
 
 

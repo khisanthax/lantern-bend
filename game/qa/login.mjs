@@ -817,11 +817,12 @@ try {
     observe(a)
     await a.waitForFunction(()=>document.querySelector("#player-tag")?.textContent!=="Player")
     a.on("dialog",d=>d.accept())
-    if(combat||furniture){
+    if(combat||furniture||process.argv.includes("permissions")){
       const fixtureModule=await build({entryPoints:["game/src/sim.ts"],bundle:true,format:"esm",platform:"node",target:"node24",write:false})
       const {fresh}=await import("data:text/javascript;base64,"+Buffer.from(fixtureModule.outputFiles[0].contents).toString("base64"))
       const fixture=fresh("normal")
       fixture.p.bag.wood=15
+      if(process.argv.includes("permissions"))Object.assign(fixture.storage,{wood:20,scrap:10})
       if(combat){
         Object.assign(fixture,{day:3,time:(1800-75)*20})
         Object.assign(fixture.p,{x:-8.5,z:3.5,f:0,gold:20})
@@ -1044,16 +1045,64 @@ try {
         await a.reload();await click(a,'Managed players');await a.getByText('Bridge Friend',{exact:true}).waitFor();await click(a,'Bridge Friend');await a.getByText('Bridge Friend',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),words);await click(a,'I’ve saved it')
         assetDirectory='game/dist';workerCode=outputFiles[0].text;await mf.setOptions(settings('players','enabled'));await fourth.reload();await signed(fourth);await fourth.getByText('Connected',{exact:true}).waitFor({state:'attached'});assert.equal(await playerId(fourth),fourthId);assert.equal(state(fourth).id,world);await button(fourth,'jump').click();await until(()=>state(fourth).p.jump?.age>0,'upgraded bridge guest jumps');console.log(mode,'account-aware old-assets bridge accepted a pending new invite, retained scoped password, player ID, shared room and re-upgrade access')
       }
-    }else if(housing){
+    }else if(process.argv.includes("permissions")){
       const state=p=>actions.get(p).state
-      await button(a,"room").click(); await button(a,"house").click()
-      for(const id of ["studio","wing","lookout","basement"]){
-        await button(a,"hpreview-"+id).click();await button(a,"hbuild").click()
-        await until(()=>clients.every(p=>state(p).layout?.modules.includes(id)),"authority built "+id)
-        await button(a,"house").click()
+      const guest=clients[1],other=clients[2]
+      const visit=async(p,key)=>{
+        if(state(p).p.f!==0){
+          if(await button(p,"close").isVisible())await button(p,"close").click()
+          await button(p,"stairs-main").click()
+          await until(()=>state(p).p.f===0&&!state(p).p.stair,"invited member downstairs",45000)
+        }
+        const marker=p.locator('.interaction-marker[data-object="'+key+'"]:visible')
+        if(await marker.count()){await marker.first().click();return}
+        await button(p,"map").click();await button(p,"nearby").click()
+        try{await button(p,key).click()}catch(e){console.log("Fixture visit",key,state(p).p.f,state(p).p.x,state(p).p.z,await p.locator("aside").innerText());throw e}
       }
-      await button(a,"close").click()
-      await button(clients[1],"room").click().catch(()=>{});if(await button(clients[1],"house").isVisible()){await button(clients[1],"house").click();assert.equal(await button(clients[1],"hbuild").count(),0);await button(clients[1],"close").click()}
+      const prior=clients.map(p=>state(p).p.bag.clean_water||0)
+      const stock=state(a).storage.raw_water
+      assert.equal(stock,2)
+      for(const p of [guest,other])await visit(p,"stove")
+      for(const p of [guest,other]){
+        await button(p,"plan-clean_water").click()
+        assert(await button(p,"make-clean_water").isEnabled())
+      }
+      await Promise.all([guest,other].map(p=>button(p,"make-clean_water").click()))
+      await until(()=>[guest,other].every((p,i)=>state(p).p.bag.clean_water===prior[i+1]+1)&&state(a).storage.raw_water===0,"two invited players crafted from shared stock exactly once",20000)
+      assert.equal(state(a).p.bag.clean_water,prior[0])
+      // The imported disposable house has shared building materials. Verify the
+      // invitee can spend those materials directly, without withdrawing them.
+      assert.equal(state(guest).storage.wood,20)
+      assert.equal(state(guest).storage.scrap,10)
+      await visit(guest,"bench");await button(guest,"plan-nails").click();await button(guest,"make-nails").click()
+      await until(()=>state(guest).p.bag.nails>=1,"invited member crafted nails")
+      await visit(guest,"bench");await button(guest,"upgrade-tool_rack").click()
+      await until(()=>clients.every(p=>state(p).items.find(i=>i.id==="bench")?.charges===1),"all see invited member station upgrade")
+      await visit(guest,"bench");await button(guest,"plan-sewing_table").click();await button(guest,"make-sewing_table").click()
+      await until(()=>state(guest).p.bag.sewing_table>=1,"invited member made station")
+      await button(guest,"bag").click();await button(guest,"item-sewing_table").click();await button(guest,"furnish-sewing_table").click()
+      await until(()=>state(guest).carry.startsWith("made_"),"invited member carrying new station")
+      const sid=state(guest).carry
+      for(const q of [[510,385],[450,400],[580,430],[390,460],[630,460],[500,320],[560,520]]){
+        await guest.locator("canvas").click({position:{x:q[0],y:q[1]}})
+        await button(guest,"confirm").click();await new Promise(r=>setTimeout(r,450))
+        if(!state(guest).carry)break
+      }
+      await until(()=>clients.every(p=>state(p).items.find(i=>i.id===sid)?.on),"invited member placed station in all clients")
+      await guest.reload();await signed(guest);await guest.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+      await until(()=>state(guest).items.find(i=>i.id===sid)?.on&&state(guest).items.find(i=>i.id==="bench")?.charges===1,"station and upgrade persist after reconnect")
+      console.log(mode,"two invited players shared stock crafting, guest upgraded bench and crafted/placed sewing station, reconnect")
+      assert.deepEqual(errors,[])
+    }else if(housing){
+      const state=p=>actions.get(p).state, member=clients[1]
+      await button(member,"room").click(); await button(member,"house").click()
+      for(const id of ["studio","wing","lookout","basement"]){
+        await button(member,"hpreview-"+id).click();await button(member,"hbuild").click()
+        await until(()=>clients.every(p=>state(p).layout?.modules.includes(id)),"invited member built "+id)
+        await button(member,"house").click()
+      }
+      await button(member,"close").click()
+      assert.equal(actions.get(member).role,"builder")
       await button(a,"stairs-lookout").click();await until(()=>state(a).p.f===2&&!state(a).p.stair,"owner reached lookout",45000)
       await until(()=>clients.slice(1).every(p=>actions.get(p).players.some(r=>r.id===state(a).p.id&&r.f===2)),"lookout presence synchronized")
       await button(a,"stairs-lookout").click();await until(()=>state(a).p.f===1&&!state(a).p.stair,"owner returned from lookout",45000)
@@ -1063,63 +1112,67 @@ try {
       await until(()=>state(a).p.f===-1&&state(a).layout.modules.length===4,"basement and all modules survive reconnect")
       await a.screenshot({path:"evidence/shared-housing-"+mode+".png"})
       await button(a,"stairs-basement").click();await until(()=>state(a).p.f===0&&!state(a).p.stair,"owner left basement",45000)
-      console.log(mode,"four authenticated clients synchronized four additions, permissions, lookout and basement traversal, reconnect")
+      console.log(mode,"four authenticated clients synchronized guest-built four additions, lookout and basement traversal, reconnect")
       assert.deepEqual(errors,[])
     }else if(furniture){
       const state=p=>actions.get(p).state
-      const guest=clients[1]
+      const decorator=clients[1],guest=clients[2]
+      decorator.on("dialog",d=>d.accept())
+      const storage=async p=>{await button(p,"map").click();await button(p,"nearby").click();await button(p,"cupboard").click();await p.locator('aside[data-panel="storage"]:visible').waitFor()}
+      await storage(a);await button(a,"store-wood").click();await until(()=>state(a).storage.wood>=1,"owner placed wood in shared stock");await button(a,"close").click()
+      await storage(decorator);await button(decorator,"take-wood").click();await until(()=>state(decorator).p.bag.wood>=1,"invited member took shared wood for repair");await button(decorator,"close").click()
       const together=async(id,check,description)=>await until(()=>clients.every(p=>{const i=state(p).items.find(i=>i.id===id);return i&&check(i)}),description)
       const choose=async id=>{
-        await button(a,"room").click();await button(a,"catalog").click();await button(a,"fcat-4").click();await button(a,"freepick-"+id).click()
-        await until(()=>state(a).carry.startsWith("free_"),"free furnishing created in authoritative room")
-        return state(a).carry
+        await button(decorator,"room").click();await button(decorator,"catalog").click();await button(decorator,"fcat-4").click();await button(decorator,"freepick-"+id).click()
+        await until(()=>state(decorator).carry.startsWith("free_"),"free furnishing created in authoritative room")
+        return state(decorator).carry
       }
       const place=async()=>{
         for(const q of [[510,385],[450,400],[580,430],[390,460],[630,460],[500,320]]){
-          await a.locator("canvas").click({position:{x:q[0],y:q[1]}})
-          await button(a,"confirm").click()
+          await decorator.locator("canvas").click({position:{x:q[0],y:q[1]}})
+          await button(decorator,"confirm").click()
           await new Promise(r=>setTimeout(r,450))
-          if(!state(a).carry)return
+          if(!state(decorator).carry)return
         }
         throw Error("No valid visible position for shared furniture")
       }
       const id=await choose("rug_amber")
       await place();await together(id,i=>i.on&&i.kind==="free_rug_amber","all four see free furnishing")
-      if(!await button(a,"move").isVisible())await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
-      if(await button(a,"fapproach-"+id).isVisible()){
-        await button(a,"fapproach-"+id).click();await until(()=>{const i=state(a).items.find(i=>i.id===id),p=state(a).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"approach furniture")
-        await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
+      if(!await button(decorator,"move").isVisible())await button(decorator,"room").click();await button(decorator,"move").click();await button(decorator,"manage-"+id).click()
+      if(await button(decorator,"fapproach-"+id).isVisible()){
+        await button(decorator,"fapproach-"+id).click();await until(()=>{const i=state(decorator).items.find(i=>i.id===id),p=state(decorator).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"approach furniture")
+        await button(decorator,"room").click();await button(decorator,"move").click();await button(decorator,"manage-"+id).click()
       }
-      await button(a,"fstore-"+id).click();await together(id,i=>i.gone===2147483647&&!i.on,"shared storage state")
-      await button(a,"move-"+id).click();await until(()=>state(a).carry===id,"same furniture restored")
-      await button(a,"rotate").click();await place();await together(id,i=>i.on&&i.rot===1,"shared rotated restoration")
-      if(!await button(a,"move").isVisible())await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
-      if(await button(a,"fapproach-"+id).isVisible()){
-        await button(a,"fapproach-"+id).click();await until(()=>{const i=state(a).items.find(i=>i.id===id),p=state(a).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"approach restored furniture")
-        await button(a,"room").click();await button(a,"move").click();await button(a,"manage-"+id).click()
+      await button(decorator,"fstore-"+id).click();await together(id,i=>i.gone===2147483647&&!i.on,"shared storage state")
+      await button(decorator,"move-"+id).click();await until(()=>state(decorator).carry===id,"same furniture restored")
+      await button(decorator,"rotate").click();await place();await together(id,i=>i.on&&i.rot===1,"shared rotated restoration")
+      if(!await button(decorator,"move").isVisible())await button(decorator,"room").click();await button(decorator,"move").click();await button(decorator,"manage-"+id).click()
+      if(await button(decorator,"fapproach-"+id).isVisible()){
+        await button(decorator,"fapproach-"+id).click();await until(()=>{const i=state(decorator).items.find(i=>i.id===id),p=state(decorator).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"approach restored furniture")
+        await button(decorator,"room").click();await button(decorator,"move").click();await button(decorator,"manage-"+id).click()
       }
-      await button(a,"fbreak-"+id).click();await together(id,i=>!i.on&&i.hp===0,"shared broken state")
-      await button(a,"frepair-"+id).click();await together(id,i=>i.hp===100&&i.on,"repair synchronized")
-      await button(a,"close").click()
+      await button(decorator,"fbreak-"+id).click();await together(id,i=>!i.on&&i.hp===0,"shared broken state")
+      await button(decorator,"frepair-"+id).click();await together(id,i=>i.hp===100&&i.on,"repair synchronized")
+      await button(decorator,"close").click()
       const inventory=structuredClone(state(a).p.bag)
       await button(a,"menu").click();await button(a,"account").click()
       const member=a.locator(".shared-member").filter({hasText:"Forest Friend 1"})
-      await member.getByRole("button",{name:"Allow construction"}).click();await member.getByRole("button",{name:"Restrict construction"}).waitFor()
+      assert.equal(await member.getByRole("button",{name:/construction/i}).count(),0)
       await button(a,"close").click()
-      await until(()=>actions.get(guest).role==="builder","guest construction permission synchronized")
+      await until(()=>actions.get(guest).role==="builder","invited member gameplay access synchronized")
       await button(guest,"room").click();await button(guest,"move").click();await button(guest,"manage-"+id).click()
       if(await button(guest,"fapproach-"+id).isVisible()){
         await button(guest,"fapproach-"+id).click();await until(()=>{const i=state(guest).items.find(i=>i.id===id),p=state(guest).p;return !p.path.length&&Math.hypot(p.x-i.x,p.z-i.z)<1.45},"guest approaches foreign furnishing")
         await button(guest,"room").click();await button(guest,"move").click();await button(guest,"manage-"+id).click()
       }
       await button(guest,"fstore-"+id).click()
-      await new Promise(r=>setTimeout(r,700));assert.equal(state(guest).items.find(i=>i.id===id).on,true)
+      await together(id,i=>i.gone===2147483647&&!i.on,"guest stores shared furniture")
       await button(guest,"close").click()
       await a.reload();await signed(a);await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
-      await together(id,i=>i.on&&i.hp===100&&i.rot===1,"restored furnishing persists across reconnect")
+      await together(id,i=>!i.on&&i.gone===2147483647&&i.hp===100&&i.rot===1,"guest shared edit persists across reconnect")
       assert.deepEqual(state(a).p.bag,inventory)
       await Promise.all(clients.map((p,i)=>p.screenshot({path:"evidence/shared-furniture-"+mode+"-"+i+".png"})))
-      console.log(mode,"actual shared furniture placement, store/restore, rotation, break/repair, foreign builder denial and reconnect passed")
+      console.log(mode,"actual shared furniture placement, store/restore, rotation, break/repair, member editing and reconnect passed")
       assert.deepEqual(errors,[])
     }else if(combat){
       const state=p=>actions.get(p).state
@@ -1346,8 +1399,7 @@ try {
     await until(()=>actions.get(a).players.some(p=>p.name==="Forest Scout 1"),"custom username synchronized across sockets")
     await button(a,"menu").click();await button(a,"account").click()
     const member=a.locator(".shared-member").filter({hasText:"Forest Friend 3"})
-    await member.getByRole("button",{name:"Allow construction"}).click()
-    await member.getByRole("button",{name:"Restrict construction"}).waitFor()
+    assert.equal(await member.getByRole("button",{name:/construction/i}).count(),0)
     await member.getByRole("button",{name:"Remove",exact:true}).click()
     await until(()=>!actions.get(guest).players.some(p=>p.name==="Forest Friend 3"),"revoked member removed from live world")
     const removed=clients[3]
@@ -1357,7 +1409,7 @@ try {
     assert.equal(remaining.worlds.find(w=>w.id===sharedId)?.role,"former")
     assert.equal(remaining.worlds.find(w=>w.id===sharedId)?.allowed,false)
     assert.match(await removed.locator('meta[name="lb-player"]').getAttribute("content"),/^[A-Z2-9]{26}$/)
-    console.log(mode,"live alias change, independent construction grant and member removal passed")
+    console.log(mode,"live alias change, automatic member gameplay and owner removal passed")
     await click(a,"Managed player invitation")
     const newQr=await a.getByAltText("Private invitation QR code").getAttribute("src")
     const png=PNG.sync.read(Buffer.from(newQr.split(",")[1],"base64")),decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height)

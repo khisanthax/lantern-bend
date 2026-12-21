@@ -15,7 +15,7 @@ Run node game/qa/interface.mjs full and node game/qa/interface.mjs webkit full o
 
 "If there were only one place where this button, notification, instruction or action could appear, would this be the place where the player would most naturally understand it?"
 
-Use one primary location. Put costs, owned and missing quantities, locked reasons and immediate success or failure feedback beside the relevant action. Check child comprehension, illustrated cues, large targets, contrast and unobstructed gameplay on tablets, desktops and smaller screens. Avoid duplicate menus and conflicting prompts.
+Use one primary location. Never require a separate Select button for an item that can be selected by tapping its tile. Show selected state and preserve mouse, touch and keyboard activation. Put costs, owned and missing quantities, locked reasons and immediate success or failure feedback beside the relevant action. Check child comprehension, illustrated cues, large targets, contrast and unobstructed gameplay on tablets, desktops and smaller screens. Avoid duplicate menus and conflicting prompts.
 
 ### Equipment shortcuts
 
