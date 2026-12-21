@@ -1348,3 +1348,7 @@ PR 41 head 1295c04. Clean private install and build, zero audit findings and 161
 ## 2026-12-21 11:06:37 -05:00 · Isolated four-player endurance and regression gates
 
 Candidate 1295c04 PR 41. All 14 local login, setup, install, recovery, account, world and multiplayer browser runs passed. Chrome desktop, Edge and Windows WebKit simulators, no physical iPad. Mixed two Google fixtures and two password accounts isolated for 1802 seconds. Zero unexpected closes, duplicate receipts, identity mismatches or menu returns. 10792 of 10792 actions acknowledged. Movement peak 20/s each. P95 per client 61, 50, 63 and 33 ms versus 5167–5369 ms under overlapping test workloads. No rate limit change. Integration review requested. Active 5830e334. No rollout until matching recovery assets and final release approval.
+
+## 2026-12-21 11:07:33 -05:00 · Independent integration approval and merge
+
+Reviewer APPROVED exact 1295c04 after examining both endurance and recovery runs, private visuals and tests. PR 41 merged to 42c382b. Fresh checkout identical to approved tree 8a0e8a8. Reconstructing private build and verifying deployment artifacts. Physical device and external Google checks pending. Active development 5830e334. Recovery package awaiting rollout review.
