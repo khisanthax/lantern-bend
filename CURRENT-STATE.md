@@ -2,13 +2,13 @@
 
 Updated 2026-12-20 after verified development activation. This summary complements the authoritative logbook and acceptance matrices.
 
-Audio release PR #35 from `f38d3a5`. See LOGBOOK M1–M6 and D1–D4 for candidate evidence. Activation requires exact independent approval.
+PR #35 defensive audio verified live. See LOGBOOK D1–D4. Physical listening pending.
 
 | Item | Current state |
 | --- | --- |
 | Approved scope | Milestone A, including shared worlds, account/movement/camera, Moonlight House, crafting, furniture, world streaming and multiplayer simplification/iPad installation. Owner-approved one-time world reset completed; preserve all newer worlds. |
-| Latest verified main runtime | `554275085050e491de72218d9e998bdd2c80ba47` (PRs #32 and #33) |
-| Active development | [Lantern Bend](https://lantern-bend-development.lantern-bend.workers.dev/), Cloudflare version `8ea1285d-1741-4085-b8cc-9b1919985267`, verified enabled rollback `e3ce2e01-2de1-4d19-a0e3-ba1a0651cc61`. Epoch `2026-12-20-fresh-worlds`, browser storage generation 3. Do not restore the old singular-membership release or rerun the reset. |
+| Latest verified main runtime | `796f846aab1f02c67c4b568f19a68e4ad4e50797` (PR #35) |
+| Active development | [Lantern Bend](https://lantern-bend-development.lantern-bend.workers.dev/), Cloudflare version `1783a10d-df64-4cc0-a350-0f079100cfbf`, verified enabled rollback `8ea1285d-1741-4085-b8cc-9b1919985267`. Epoch `2026-12-20-fresh-worlds`, browser storage generation 3. Do not restore the old singular-membership release or rerun the reset. |
 | Previous release | [Merged PR #29](https://github.com/khisanthax/lantern-bend/pull/29), 10-minute night, 5% joystick and compact radial mobile HUD, deployed and verified. [Acceptance matrix](docs/playtesting/mobile-radials-night.md). |
 | Current assignment | [P0 room recovery](docs/playtesting/room-recovery.md) and #31 first-floor starts merged and deployed. 1,590 checks passed, 30 minutes with four local clients, two signed hosted clients passed. Refresh open tabs before joining. |
 | Remaining | Physical iPad touch and native Home Screen/storage/performance acceptance and interactive external Google provider check. Await owner device feedback. |
