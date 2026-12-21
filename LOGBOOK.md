@@ -1376,3 +1376,7 @@ Local 747ee71. First four-client pickup failed for a farther spawn. Added valida
 ## 2026-12-21 14:50:30 -05:00 · Opening v2
 
 codex/opening-v2 after 747ee71. Owner chose protected playback immediately after sign-in. Login suite 36/36 including anonymous denial. Authenticated Chrome initially failed media seeking with HTTP 200. Implemented authenticated byte ranges and observed 206, playback, Skip, first appearance and bottom logout passing locally. Fresh simulation reached 38/50 goals including gathering extra berries. Further route, compatibility, performance and independent review pending. No live changes. Development e10132d7 remains the rollback target.
+
+## 2026-12-21 15:05:14 -05:00 · Opening v2
+
+Draft PR #44 at 1b5d3f4 includes #43. Local release QA in progress. Fresh solo simulation earned 50 of 50 credits with save validation. Chrome and WebKit passed five combined viewport sizes. Intermittent freeze reproduced when elapsed caption time was negative. Clamped at zero and passed ten Chrome audio branches including muted and interrupted playback. Four local signed clients showed two pickups and two independent warnings after correction. Earlier suite passed 1645 checks. Final regressions and review underway. No Cloudflare change. Last verified development and rollback target e10132d7.
