@@ -755,7 +755,10 @@ export class Game {
       case "equip":
         if (s.paused && !restriction(s,true)) {
           this.remember()
-          setAppearance(p,look.parse(a.look))
+          const chosen=look.parse(a.look)
+          // Pre-studio commands have no extension data and keep their original replay state.
+          if(chosen.details===undefined&&p.xp.avatar_base===undefined&&chosen.brow===undefined)p.look=chosen
+          else setAppearance(p,chosen)
           p.dressed = true
           this.learn("dress")
         }

@@ -168,7 +168,7 @@ export function creator(style:Style,initial:Look,first:boolean,save:(look:Look)=
    button(footer,"Reset",()=>{current={...base};yaw=0;draw()})
    button(footer,"Done",async()=>{
      busy=true
-     try{await save(current);dispose()}catch{get("output").textContent="Couldn’t save. Check your connection and try Done again.";busy=false}
+     try{await save({...current,details:current.details??0});dispose()}catch{get("output").textContent="Couldn’t save. Check your connection and try Done again.";busy=false}
    },true,"wear")
  }
  d.oncancel=e=>{e.preventDefault();back()}
