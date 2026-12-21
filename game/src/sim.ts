@@ -1,3 +1,4 @@
+import {setAppearance} from "./avatar-continuity"
 import {upstairsResidents,type Resident} from "./upstairs"
 import {maximum,heavyKinds,strengthen,alignment,alignmentOptions,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes,clearAttackApproaches} from "./defense"
 import {record,award,quests,toggleTrack} from "./journal"
@@ -754,7 +755,7 @@ export class Game {
       case "equip":
         if (s.paused && !restriction(s,true)) {
           this.remember()
-          p.look = look.parse(a.look)
+          setAppearance(p,look.parse(a.look))
           p.dressed = true
           this.learn("dress")
         }
@@ -770,7 +771,8 @@ export class Game {
       case "undo":
         if (s.paused && s.undo) {
           s.items = s.undo.items
-          p.look = s.undo.look
+          if(p.xp.avatar_base!==undefined)setAppearance(p,s.undo.look)
+          else p.look = s.undo.look
           s.carry=s.undo.pending&&s.items.some(i=>i.id===s.undo?.pending&&!i.on&&i.gone<0&&(i.id.startsWith("made_")||i.id.startsWith("free_")))?s.undo.pending:""
           s.undo=null
         }

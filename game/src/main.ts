@@ -1,3 +1,4 @@
+import {restoreAppearance,setAppearance} from "./avatar-continuity"
 import { creator } from "./creator"
 import town from "./town.json"
 import { atlas } from "./atlas"
@@ -343,7 +344,7 @@ async function profile(next?:Look){
    const saved=localStorage.getItem(prefix+"lb-avatar-v1")
    return {pending:!saved&&!personalExists&&!import.meta.env.DEV,look:saved?JSON.parse(saved):null}
  }
- const r=await fetch("/access/appearance",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({player,look:next}),cache:"no-store"})
+ const r=await fetch("/access/appearance",{signal:AbortSignal.timeout(12000),method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({player,look:next}),cache:"no-store"})
  if(!r.ok)throw Error("Appearance unavailable")
  return r.json()
 }
@@ -355,7 +356,7 @@ try{
  if(firstTime){
    startPending=true;localStarted=false
    document.body.classList.add("choosing-world")
- }else if(accountLook&&slot==="normal")s.p.look={...accountLook}
+ }else restoreAppearance(s.p,slot==="normal"?accountLook:undefined)
 }catch{
  aside.innerHTML="<h1>Couldn’t check your look</h1><p>Reconnect and try again. Your saves are untouched.</p><button>Retry</button>"
  aside.querySelector("button")!.onclick=()=>location.reload()
@@ -494,7 +495,7 @@ async function switchWorld(to: Slot, reset = false) {
     localStorage[streamPrefix + prefix + "lbSlot"] = slot
     track = -1
     s = g.s = loaded || fresh(to)
-    if(accountLook&&to==='normal')s.p.look={...accountLook}
+    restoreAppearance(s.p,to==="normal"?accountLook:undefined)
     worldLoading=false
     if(to==="normal")personalExists=!!loaded
     localStarted=true
@@ -532,7 +533,7 @@ function onboard():Promise<boolean>{
  return new Promise(resolve=>{
   endStudio=creator(view.style,s.p.look,true,async l=>{
     await profile(l)
-    accountLook={...l};s.p.look={...l};firstTime=false;endStudio=undefined;resolve(true)
+    accountLook={...l};setAppearance(s.p,l);firstTime=false;endStudio=undefined;resolve(true)
   },()=>{endStudio=undefined;sessionStorage.removeItem("lb-enter-shared");open("start");resolve(false)})
  })
 }
@@ -760,10 +761,16 @@ function renderPanel() {
     aside.hidden=true
     if(!endStudio)endStudio=creator(view.style,s.p.look,false,async l=>{
       const studio=endStudio
-      if(sharedClient||slot==="normal"){await profile(l);accountLook={...l}}
-      if(!studio||studio!==endStudio)return
+      if(!studio||restriction(s,true)||!s.paused)throw Error("Cannot dress now")
+      const room=sharedClient
+      if(room){
+        if(!await room.equip(l)||room!==sharedClient||studio!==endStudio)throw Error("Room did not confirm change")
+      }
+      if(room||slot==="normal"){await profile(l);accountLook={...l}}
+      if(studio!==endStudio)return
+      if(!room)cmd({type:"equip",look:l})
       endStudio=undefined
-      cmd({type:"equip",look:l});close();say("Outfit saved!")
+      close();say("Outfit saved!")
     },()=>{endStudio=undefined;close()})
     return
   }

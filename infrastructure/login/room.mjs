@@ -1,3 +1,4 @@
+import {restoreAppearance} from "../../game/src/avatar-continuity.ts"
 import { SharedGame, createArchive, worldId, playerId, roomRole, roomMessage } from "../../game/src/room.ts"
 import { compactView,diffView } from "../../game/src/room-wire.ts"
 import { RoomStore,seedDigest } from "./room-store.mjs"
@@ -48,7 +49,7 @@ export class SharedRoom {
    try{a=await authority(this.env,info)}catch{ws.close(1012,"Reconnect");continue}
    if(!a){ws.close(4003,"Access changed");continue}
    this.game.connect(a.id,a.name,a.role)
-   if(a.look)this.game.archive.people[a.id].p.look=a.look
+   restoreAppearance(this.game.archive.people[a.id].p,a.look)
    this.sockets.set(a.id,{ws,info,lastCheck:Date.now(),window:0,hits:0})
    this.sendSnapshot(a.id)
   }
@@ -107,7 +108,7 @@ export class SharedRoom {
     this.ctx.acceptWebSocket(server)
     server.serializeAttachment(info)
     this.game.connect(a.id,a.name,a.role)
-    if(a.look)this.game.archive.people[a.id].p.look=a.look
+    restoreAppearance(this.game.archive.people[a.id].p,a.look)
     this.sockets.set(a.id,{ws:server,info,lastCheck:Date.now(),window:0,hits:0})
     try{await this.persist()}catch{this.fail();return reply(503)}
     this.sendSnapshot(a.id)
