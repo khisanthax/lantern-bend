@@ -1464,3 +1464,7 @@ Independent review APPROVED fa61f16, PR #47 merged to main b09721c with identica
 ## 2026-12-21 18:09:38 -05:00 · Gameplay refinements
 
 Exact merged b09721c independently APPROVED for private rollout. Fresh build matched all 392 files. Clean 1853 tests, audit zero, free tier verified, live prior remembered identity/member/personal slot verified. Additional 14 functional marker action types passed on each browser. Prior active and compatible rollback e1a1c36f-6bef-4e4c-bbe4-dadcf06a00ca pinned via reviewed operator. Staging underway.
+
+## 2026-12-21 18:18:26 -05:00 · Gameplay refinements
+
+Cloudflare activated f57a38d8-0027-4829-b838-98b6a6660b7b; active version, receipt and reviewed fingerprint verified. All 80 protected private assets matched and denied anonymous access. Remembered managed identity, personal save slot and shared membership verified. Two disposable live players joined and exercised menu roles and continued connection. Live stove recipe used shared ingredients; first probe expected a fresh bag to contain zero clean water although starter contains two, observed three after recipe. Rerunning explicit delta and remaining stock assertion. No critical login/save/gameplay defect observed. Retain rollback e1a1c36f-6bef-4e4c-bbe4-dadcf06a00ca.
