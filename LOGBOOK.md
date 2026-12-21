@@ -1416,3 +1416,7 @@ PR #45 merged main c21d6f5 deployed to private development. Verified enabled 598
 ## 2026-12-21 16:29:28 -05:00 · Compact menus
 
 codex/compact-menus from c21d6f5 · PRs 43–45 retained. Verified both Dropbox archives and all 62 source checksums. Existing four-way root reused. Six panels implemented locally with private cutouts, paged Journal and Equipment linked to current game state. Corrected zero-width control backgrounds and header crowding from initial captures. TypeScript passed. Visual, browser, performance, account continuity and final review underway. No migration. Active development 598f37c9, rollback 1a27a41d unchanged.
+
+## 2026-12-21 16:38:41 -05:00 · Compact menus
+
+Compact menu QA · Chrome and Windows WebKit opened every one of 50 Journal details with actual progression, tracking and untracking where eligible. Fixed pager hit interference and explicitly selected standard mode for five-size tracker checks. All six overlays fit eight viewports from 320 to 1888, including 534 px square at 1888 by 786. Captured private pairs. Radial check caught duplicate Close commands, split Back and Close for retest. Independent sign-in, QR, explicit Play, two-session upgrade recovery and rollback passed. Release remains on 598f37c9. Final performance, review and activation pending.
