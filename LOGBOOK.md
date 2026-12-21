@@ -1290,3 +1290,7 @@ Milestone A · codex/visual-creator from 25f2ab7. A1 first entry and invitations
 ## 2026-12-21 07:29:23 -05:00 · Avatar implementation and first browser pass
 
 A1–A4 implemented locally on codex/visual-creator. New identities have a pending appearance, legacy accounts skip creation. Existing avatar mesh supplies previews. A5 in progress. Build and 58 + 1,548 checks passed. Chrome 120-frame idle FPS before → first pass by width 1280 101.6 → 105.6, 390 102.8 → 109.4, 844 103.1 → 103.5, 1024 101.8 → 102.3. Desktop touch emulation, no physical mobile claim or significant speedup inferred. Full account, room, persistence and review gates pending. No deployment, last verified 7a9529fe / prior 1783a10d.
+
+## 2026-12-21 07:33:57 -05:00 · Avatar compatibility corrections
+
+A1–A4 implemented, A5 in progress, A6 pending. On codex/visual-creator a test selected the wrong accessibility label. Assertions now read the chosen thumbnail. Both legacy imports initially showed Knit instead of Star. Imported personal saves now seed pending profiles. Both verify modes passed on rerun. Initial shared invite collided with mode selection, now suppressing it during enrollment, four-client retest running. Chrome gameplay, standalone two-slot copy and new immutable-owner test passed. 112 desktop choices and all 21 groups on three touch layouts selected and reloaded. Development target and rollback source matched 7a9529fe, disposable prior membership and appearance confirmed. No activation. Physical mobile pending.
