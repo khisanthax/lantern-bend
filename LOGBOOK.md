@@ -1324,3 +1324,7 @@ Milestone A · codex/independent-access from 1545e37. A1 login and recovery, A2 
 ## 2026-12-21 09:41:54 -05:00 · Independent access browser checkpoint
 
 On codex/independent-access from 1545e37, Chromium passed two new isolated accounts, QR confirmation, explicit Play, recovery and reconnect after removing focus-driven form displacement at 320px. Registration 812–817 ms, sign-in to modes 1114 ms, list 143 ms, reconnect 138 ms, heap 94 MB. Separate four-client legacy invite and reconnect passed. Second-world test selected first card and timed out. Retesting by world name. Migration, security review and release gates pending. No deployment. Last recorded development 5830e334, previous 7a9529fe.
+
+## 2026-12-21 09:49:18 -05:00 · Independent access review and recovery findings
+
+Draft PR 41 at 3657eb9. First implementation passed Chrome, Edge and WebKit fixtures. Old Worker rehearsal retained legacy access but denied new independent accounts until re-upgrade. Reviewer requested changes. Testing compatible prior gameplay assets with current directory instead. Follow-up uses Argon2id to avoid platform iteration uncertainty, explicit linking both ways and reversible reentry blocks. 36/36 directory tests pass, audit clean, build passed, Chrome login 1630 ms and list 150 ms. Six streaming asset misses during concurrent rebuild require isolated retest. Further mixed sustained, recovery and final review outstanding. Unmerged and undeployed. Last development 5830e334. Do not use bare prior Worker after new registrations.
