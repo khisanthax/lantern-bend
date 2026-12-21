@@ -243,6 +243,7 @@ test("independent quest caches award both teammates for their own room and hallw
  const g=room(2)
  stage(g,0,-4,-1.25,1);stage(g,1,-3,-1.25,1);steps(g,20)
  stage(g,0,3,-2,1);stage(g,1,4,-2,1);steps(g,22)
+ stage(g,0,-6,3,1);stage(g,1,-5,3,1);steps(g,22)
  for(const id of ids.slice(0,2)){
   assert.equal(g.archive.people[id].p.xp.done_welcome,1)
   assert.equal(g.archive.people[id].p.xp.survivor,10)
@@ -272,4 +273,24 @@ test("shared discovery and fast travel are personal, danger-locked, and regrowth
  s.wave=0;s.day=4;s.time=cycle-1;resource.gone=1;resource.hp=0
  stage(g,0,60,90);stage(g,1,60,93);steps(g,1)
  assert.equal(s.day,5);assert.equal(resource.gone,-1);assert.equal(g.view(ids[1]).state.items.find(i=>i.id===resource.id)?.gone,-1)
+})
+
+test("private radio acquisition, four concurrent players, helper, retransmit and archive recovery",()=>{
+ const g=room(4)
+ g.connect(ids[3],"Player 3","helper")
+ for(let i=0;i<4;i++)stage(g,i,-4,-1.25)
+ const original=ids.slice(0,4).map(id=>structuredClone(g.view(id).state.p.bag))
+ for(let i=0;i<4;i++){
+   send(g,i,{type:"lesson",key:"radio"})
+   for(let n=i+1;n<4;n++)assert.equal(g.view(ids[n]).state.p.xp.quest_radio,undefined)
+ }
+ steps(g,3)
+ for(let i=0;i<4;i++)send(g,i,{type:"lesson",key:"radio"})
+ const restored=new SharedGame(readArchive(g.snapshot()))
+ for(let i=0;i<4;i++){
+   const p=restored.archive.people[ids[i]].p
+   assert.equal(p.xp.quest_radio,1)
+   assert.equal(p.xp.done_radio,1)
+   assert.deepEqual(p.bag,original[i])
+ }
 })

@@ -29,6 +29,7 @@ try {
   const localOrigin=process.env.LB_QA_ORIGIN||"http://127.0.0.1:5177"
   assert.match(localOrigin,/^http:\/\/127\.0\.0\.1:\d{4,5}$/)
   await p.goto(localOrigin)
+  await p.getByRole("button",{name:"Skip",exact:true}).click()
   await p.waitForFunction(() => window.lb?.view.items.size > 0)
   console.log(engine, width, height, await p.evaluate(() => lb.view.driver))
   const tap = async (id) => {
@@ -62,6 +63,7 @@ try {
   }
   assert.equal(await p.locator("#frame-rate").isVisible(), false)
   await tap("menu")
+  await tap("drawer5");await tap("drawer6")
   await tap("fps")
   await tap("close")
   await p
@@ -69,6 +71,7 @@ try {
     .filter({ hasText: /FPS · p95/ })
     .waitFor()
   await tap("menu")
+  await tap("drawer5");await tap("drawer6")
   await tap("fps")
   await tap("close")
   assert.equal(await p.locator("#frame-rate").isVisible(), false)
@@ -82,6 +85,7 @@ try {
   await tap("toggle-moon")
   await tap("close")
   await tap("menu")
+  await tap("drawer2");await tap("drawer9")
   await tap("save")
   await p.waitForTimeout(500)
   await p.reload()
@@ -218,6 +222,7 @@ try {
     assert.equal(done.house, 18)
     await snap("dawn")
     await tap("menu")
+    await tap("drawer2");await tap("drawer15")
     await tap("return")
     await check(() => lb.g.s.slot === "normal" && lb.g.s.p.look.top === 1)
     await p.evaluate(() => {

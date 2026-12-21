@@ -227,6 +227,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
       markup(progress,model.progress)
       if(secondary.hidden!==!model.context)secondary.hidden=!model.context
     },
+    get enabled(){return mode==="Radial"||mode==="Automatic"&&(matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0)&&(innerWidth<=850||innerHeight<=540)},
     get mode(){return mode},
     get opacity(){return opacity+"%"},
     cycleMode(){mode=modes[(modes.indexOf(mode)+1)%modes.length];localStorage[key+"touchHUD"]=mode;paintMode()},

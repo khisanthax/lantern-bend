@@ -219,7 +219,11 @@ export function settle(s: State, cancel = false) {
   s.p.xp[r.skill] = (s.p.xp[r.skill] || 0) + B.skills.recipeXp;
   if (r.station === "hands") record(s,"hand")
   else if(!r.opens)stationCredit(s,r.station)
-  if (r.opens) record(s,"upgrade")
+  if (r.opens&&r.station==="workbench")record(s,"rack")
+  if(r.output==="sewing_table")record(s,"sewing")
+  if(r.output==="slow_mat")record(s,"mat")
+  if(r.output==="bat")record(s,"spare_bat")
+  if(r.output==="pick"||r.output==="nails")record(s,r.output)
   if (r.output === "clean_water") record(s,"boil")
   if (r.output === "meal") record(s,"cook")
   if (["bat","wood_sword","sling","axe"].includes(r.output)) record(s,"weapon")

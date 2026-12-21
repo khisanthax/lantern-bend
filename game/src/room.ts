@@ -366,7 +366,7 @@ export class SharedGame {
     if(g.advanceClock()){
       for(const [id,c] of this.online)this.withPlayer(id,()=>{
         if(g.s.paused&&restriction(g.s,false)){g.s.paused=false;g.note(restriction(g.s,false));this.changed=true}
-        g.tickPlayer(now-c.inputAt<=750?c.input:noInput)
+        g.tickPlayer(now-c.inputAt<=750?c.input:noInput,c.role==="helper")
         c.sprinting=g.isSprinting;c.exhausted=g.sprintExhausted
       })
       this.audience=null

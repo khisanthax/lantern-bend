@@ -19,3 +19,7 @@ For the installable web app, run `node tools/prepare-app-icons.mjs "<verified pr
 ## Illustrated interface
 
 After npm ci and before building, verify all 26 SHA256SUMS entries and run `node tools/prepare-interface.mjs "<verified private game screen root>"`. Keep the source, .work/interface.private.json and game/public/illustrated private. Confirm 20 WebP files. See [interface checks](playtesting/illustrated-interface.md).
+
+## Opening v2
+
+Extract the authorized v2 bundle and both nested artwork packages in private staging. Keep the source files intact. After restoring earlier dependencies, run `node tools/prepare-opening.mjs .work/op2` with the private staging directory as argument before building. Check the 71 generated entries against the private manifest. Never publish that manifest, the archive or generated images and recordings. Keep opening media behind the authenticated Worker.

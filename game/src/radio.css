@@ -1,0 +1,32 @@
+.table-radio,.radio-line{position:fixed;z-index:6;top:0;left:0}
+.table-radio{width:56px;height:56px;border:none;background:transparent;box-shadow:none;padding:0;touch-action:manipulation}
+.table-radio i{display:block;margin:auto;width:34px;height:23px;border-radius:5px;border:2px solid #3b271d;background:radial-gradient(circle at 76% 45%,#ffd063 0 3px,#a75920 4px,transparent 5px),repeating-linear-gradient(90deg,#38271d 0 2px,#865a3c 2px 4px);box-shadow:0 3px #36241a}
+.table-radio i:before{content:"";position:absolute;top:3px;left:15px;height:16px;width:2px;background:#eedcba;transform:rotate(-26deg)}
+.table-radio span{position:absolute;right:0;top:0;font:bold 15px sans-serif;color:#ffdb82;text-shadow:1px 1px 2px #271506}
+.table-radio.calling:not(.steady) span{animation:signal .75s infinite alternate}
+@keyframes signal{to{opacity:.42;transform:scale(.82)}}
+.radio-line{pointer-events:none;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 16%);padding:7px 12px;border-radius:12px;background:#201711ec;color:#ffe2a1;font:bold 16px system-ui;width:max-content;max-width:80vw}
+.radio-line span:first-child{display:inline-block;margin-right:6px}
+.table-radio[hidden],.radio-line[hidden]{display:none}
+aside.parchment{background:#f6ce94 url(/opening/paper.webp);color:#301905;border:4px double #5d371f;width:min(368px,95vw);max-height:90dvh;overflow:auto;padding:12px}
+aside.parchment header,aside.parchment h1,aside.parchment small,aside.parchment p{background:none;color:#321b0c;text-shadow:none;font-family:Georgia,serif}
+aside.parchment button{min-height:48px}
+aside.parchment>button{width:100%;margin:3px 0}
+aside.parchment button.engraved{display:block;padding:0;border:none;border-radius:0;background:none;box-shadow:none}
+.engraved img,.scenelet{display:block;max-width:100%;margin:auto;pointer-events:none}
+.scenelet{max-height:21dvh}
+@media(max-height:480px){aside.parchment .engraved img{height:48px}}
+
+.radio-line .pulse{animation:signal .75s infinite alternate}
+
+aside.parchment header h1 img{display:block;max-width:100%;max-height:60px;margin:auto}
+aside.parchment header h1{min-width:0}
+aside.parchment header button{flex-shrink:0}
+aside .engraved img{max-width:100%;max-height:92px}
+aside[data-panel=account]>.engraved{max-width:100%;background:none;box-shadow:none;border:0;padding:0}
+
+aside.parchment button.illustrated-setting{width:100%;display:flex;align-items:center;justify-content:space-between;background:transparent;border:1px solid #714427;border-radius:12px;min-height:48px;padding:4px;box-shadow:none}
+.illustrated-setting img{width:54%;max-height:64px;object-fit:contain;object-position:left;pointer-events:none}
+.illustrated-setting span{background:#1a3437;color:#ffe8b7;border:2px solid #865931;border-radius:12px;padding:6px 4px;font:bold clamp(14px,3vw,18px) Georgia;overflow-wrap:anywhere}
+.radio-tip{background:#2c241e;color:#ffedbc;padding:.6em;border-radius:.6em;font-size:1rem}
+@media(prefers-reduced-motion:no-preference){.radio-tip span{animation:signal .9s infinite alternate}}

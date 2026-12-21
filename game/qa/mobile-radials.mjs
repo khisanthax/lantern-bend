@@ -17,6 +17,7 @@ try{
   let p=await context.newPage()
   const errors=[]
   p.on("pageerror",e=>errors.push(e.message))
+  await context.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
   await p.goto(origin)
   await p.waitForFunction(()=>window.lb?.view.items.size>0)
   let main=p.getByRole("button",{name:"Actions",exact:true})
@@ -36,6 +37,12 @@ try{
   assert.equal(await p.locator("#quest-tracker").isVisible(),false)
   for(const [key,screen] of [["bag","bag"],["craftMenu","craft"],["room","room"],["look","look"],["journal","journal"]]){
     await choose(main,key)
+    if(key==="look"){
+      const studio=p.locator("dialog.portrait-studio")
+      await studio.getByRole("button",{name:"Back",exact:true}).tap()
+      await studio.waitFor({state:"hidden"})
+      continue
+    }
     await panel(screen).waitFor()
     if(key==="bag"){await panel(screen).getByText(/My Gold/).waitFor();await panel(screen).getByText(/House Gold/).waitFor()}
     if(key==="room"){await panel(screen).locator('[data-do="move"]').first().tap();await panel("move").waitFor()}
@@ -98,6 +105,8 @@ try{
   assert.equal(await wheel.count(),0)
   assert.equal(await p.locator("aside:not([hidden])").count(),0)
   await p.locator('#hud [data-do="menu"]').tap()
+  await p.locator('aside [data-do="drawer5"]').tap()
+  await p.locator('aside [data-do="drawer8"]').tap()
   await p.locator('aside [data-do="touchOpacity"]').tap()
   assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector("#touch-layer")).getPropertyValue("--idle-alpha").trim()),"0.25")
   await p.locator('aside [data-do="touchHUD"]').tap()
@@ -105,6 +114,8 @@ try{
   await closePanel()
   assert.equal(await p.locator("#tools").isVisible(),true)
   await p.locator('#hud [data-do="menu"]').tap()
+  await p.locator('aside [data-do="drawer5"]').tap()
+  await p.locator('aside [data-do="drawer8"]').tap()
   await p.locator('aside [data-do="touchHUD"]').tap()
   await closePanel()
   await main.waitFor()
@@ -157,6 +168,7 @@ try{
     // browser's synthetic compatibility-click state cannot affect the next test.
     await context.close()
     context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+    await context.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
     p=await context.newPage()
     p.on("pageerror",e=>errors.push(e.message))
     await p.goto(origin);await p.waitForFunction(()=>window.lb?.view.items.size>0)
@@ -184,6 +196,8 @@ try{
   }
   console.log(mode,"radial actions, keyboard, preferences and pointer tests passed")
   await p.locator('#hud [data-do="menu"]').tap()
+  await p.locator('aside [data-do="drawer2"]').tap()
+  await p.locator('aside [data-do="drawer4"]').tap()
   await p.locator('aside [data-do="practice"]').tap()
   await p.waitForFunction(()=>lb.g.s.slot==="practice")
   if(await panel("room").isVisible())await closePanel()

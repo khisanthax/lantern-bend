@@ -955,3 +955,15 @@ PR #41, codex/independent-access from 1545e37. See docs/playtesting/independent-
 Main 42c382b, independent approval for integration and private deployment. [Screen matrix](docs/playtesting/illustrated-interface.md) and [recovery](docs/playtesting/independent-access.md). Audit clean, 1,616 checks and 14 browser suites passed. Clean build matched 312 files. Isolated reruns resolved host contention and concurrent build misses. Four Chrome clients over 1,802 seconds acknowledged 10,792/10,792 actions, p95 33–63 ms, zero disconnects. Live landing 405 ms. Corrected stale comparison path and verified deployed bundle. Hosted independent recovery, managed identity, personal save, appearance, memberships and two-player QR join and reconnect passed. All 300 protected paths denied anonymous access.
 
 Development e10132d7-2a46-42c2-8d10-bffa775b362e. Compatible bridge 59bcbfdd-6541-4d3e-82f6-6568348fa5de. Preserve storage. Physical devices, camera scan, live Google provider and child usability pending. See [checkpoint log](https://github.com/khisanthax/lantern-bend/blob/codex/progress-record/LOGBOOK.md).
+
+## 2026-12-21 12:23:19 -05:00 · In-game logout
+
+L1 VERIFIED on codex/menu-logout from a4bf526. Authenticated Menu ends with Log Out. L2 VERIFIED for normal session logout in local Chromium and WebKit using disposable Google fixtures. Both reached Sign In and confirmed unsigned profile. First test expected the wrong Google control in legacy verification mode. Corrected fixture to players mode. TypeScript and build passed. Existing save routine runs before logout. Save failure prompt, live sessions and physical devices untested. No storage changes or performance measurements. Review and release pending. Development e10132d7 and rollback 59bcbfdd unchanged.
+
+## 2026-12-21 15:04:10 -05:00 Opening v2 local checkpoint
+
+On codex/opening-v2 following 747ee71. Full run passed 63 plus 1582 checks including fresh 50-credit simulation and save validation. Audit clean. Chrome exposed authenticated media seeking failure and intermittent subtitle frame crash. Added authenticated byte ranges and clamped negative elapsed time. Chrome playback, Skip and logout passed. All ten radio scenarios passed after timing fix. Five Chrome/WebKit viewport checks passed. Local four-client fixture reported 16.8 ms p95 in one viewport before timing correction. See docs/playtesting/opening-v2.md for outstanding checks. No live changes or resets. Development e10132d7 retained as proposed rollback pending approval.
+
+## 2026-12-21T20:15:53.017Z · Opening v2 review corrections
+
+PR #44 following 1b5d3f4. Review required in-panel missing material hints, emergency precedence and correct legacy stair placement. Updated all three. Local production build and 1,649 tests passed including both 50-credit routes. Chrome intro fallback modes and four-client radio recovery passed. Four desktop Chrome clients measured 80.9–81.3 FPS each. Login fixtures and simulated mobile evidence are separate from physical acceptance. See docs/playtesting/opening-v2.md. Fresh approval pending. No activation. Development e10132d7 remains the verified recovery target.

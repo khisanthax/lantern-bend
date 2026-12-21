@@ -1,7 +1,7 @@
 import {setAppearance} from "./avatar-continuity"
 import {upstairsResidents,type Resident} from "./upstairs"
 import {maximum,heavyKinds,strengthen,alignment,alignmentOptions,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes,clearAttackApproaches} from "./defense"
-import {record,award,quests,toggleTrack} from "./journal"
+import {record,award,quests,legacy,defer,toggleTrack} from "./journal"
 import { furnitureChoice, furnishing, ordinaryFurniture, inProperty, storedFurniture, pendingFree, furnitureName, validFreeFurniture } from "./furniture"
 import { combatRules,rangedWeapon,rangedStats } from "./combat"
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
@@ -191,9 +191,11 @@ export function canReachGlass(s: State) {
 }
 export const action = z.discriminatedUnion("type", [
   z.strictObject({type:z.literal("jump")}),
+  z.object({type:z.literal("lesson"),key:z.enum(["rotate","zoom","map","journal","skip","radio"])}),
   z.object({type:z.literal("journal-view"),page:z.enum(["bag","inspect"]),key:z.string().optional()}),
+  z.object({type:z.literal("journal-later"),id:z.string().max(24)}),
   z.object({type:z.literal("journal-track"),id:z.string()}),
-  z.object({type:z.literal("journal-settings"),tab:z.int().min(0).max(2).optional(),selected:z.int().min(0).max(30).optional(),collapsed:z.boolean().optional()}),
+  z.object({type:z.literal("journal-settings"),tab:z.int().min(0).max(2).optional(),selected:z.int().min(0).max(50).optional(),collapsed:z.boolean().optional()}),
   z.object({ type: z.literal("travel"), name: z.enum(["Home", "Forest", "School", "Field", "Library"]) }),
   z.object({ type: z.literal("hold"), tool: z.enum(["bat", "axe", "cup"]) }),
   z.object({ type: z.literal("make"), id: z.string(), station:z.string().optional() }),
@@ -237,6 +239,10 @@ export const action = z.discriminatedUnion("type", [
   }),
 ])
 export type Action = z.infer<typeof action>
+export function radioPosition(s:State){
+ const t=s.items.find(i=>i.id==="coffee"&&i.on&&i.f===0&&i.gone<0&&!carriedByAnyone(s,i.id)&&Math.abs(i.x)<9&&Math.abs(i.z)<6)
+ return t?{x:t.x+.36,z:t.z}:{x:-4,z:-2}
+}
 export const get = (s: State, id: string) => s.items.find((i) => i.id === id)!
 export const home = (p: Point) => Math.abs(p.x) < 10 && Math.abs(p.z) < 7
 export const freshLegacy = (slot: Slot, id: string = slot, playerId = "local"): State => {
@@ -538,11 +544,17 @@ export class Game {
       0,
       Math.min(1, stair.progress + (direction * speed) / Math.hypot(dist(a.from,a.to),rise)),
     )
+    if(s.slot==="normal"&&a.low===0&&a.high===1&&direction>0&&p.f===0&&stair.progress>0&&!p.xp.quest_radio&&!p.xp.radio_warned){
+      p.xp.radio_warned=1
+      this.changed=true
+    }
     Object.assign(p,progressPoint(a,stair.progress))
     if (stair.progress > 0 && stair.progress < 1) return
     const previousFloor=p.f
     p.f = stair.progress === 1 ? a.high : a.low
     if(previousFloor!==p.f)this.learn("stairs")
+    if(previousFloor===0&&p.f===1&&s.slot==="normal"){this.learn("upstairs");if(!p.xp.quest_radio)p.xp.radio_warned=1}
+    if(previousFloor===1&&p.f===0&&s.carry)this.learn("carried_down")
     delete p.stair
     p.path = []
     this.changed = true
@@ -570,6 +582,13 @@ export class Game {
       p = s.p,
       id = p.intent
     p.intent = ""
+    if(id==="radio_pickup"){
+      if(!p.f&&!p.stair&&s.slot==="normal"&&!p.xp.quest_radio&&!p.dead&&dist(p,radioPosition(s))<=2.5){
+        this.learn("radio")
+        this.note("Radio added to Bag")
+      }
+      return
+    }
     const i = get(s, id)
     if (!i || i.f !== p.f || carriedByAnyone(s,id)) return
     if ((i.kind==="door"||i.kind==="window")&&s.carry&&heavyKinds.has(get(s,s.carry)?.kind)){
@@ -599,8 +618,8 @@ export class Game {
       this.note("", "look")
     } else if (i.kind === "bed" || furnishing(i.kind)?.shape==="bed") {this.learn("bed");this.command({ type: "sleep" })}
     else if (i.kind === "bookcase") this.command({ type: "carry", id })
-    else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") this.note("", "storage")
-    else if(stations.has(i.kind)){this.learn("station");this.station=i.id;this.note("",i.kind)}
+    else if (i.kind === "chest" || i.kind === "cupboard" || i.kind === "cabinet") {if(i.kind==="cupboard")this.learn("cupboard");this.note("", "storage")}
+    else if(stations.has(i.kind)){this.learn("station");this.learn(i.kind==="workbench"?"bench":i.kind);this.station=i.id;this.note("",i.kind)}
     else if(deployable(i.kind)) activate(this,i)
     else if (i.kind === "well" || i.kind === "sink") {
       const qty=kit(s).weapon==="bucket"&&p.bag.bucket?3:1
@@ -663,7 +682,7 @@ export class Game {
       this.go(pos(i.x,i.z+dir*(out?distance:-distance)))
     } else if (i.id === "window" && get(s,s.carry)?.kind==="bookcase") {
       this.command({ type: "place", to: socket, rot: 1 })
-    } else if (i.kind === "window") {this.learn("defense");if(s.p.xp.quest_prepared)this.learn("repair");this.note("Glass " + i.hp + "/60 · Carry heavy furniture here to block it")}
+    } else if (i.kind === "window") {this.learn("glass");this.learn("defense");if(s.p.xp.quest_prepared)this.learn("repair");this.note("Glass " + i.hp + "/60 · Carry heavy furniture here to block it")}
     else if (i.kind === "locked") this.note("This house is locked")
     else if(ordinaryFurniture(i.kind)) this.command({type:"carry",id})
     else this.note(label[i.kind] || "Home")
@@ -704,6 +723,16 @@ export class Game {
       return this.note("Step off the stairs first")
     }
     switch (a.type) {
+      case "lesson":
+        if(s.slot!=="normal")break
+        if(a.key==="radio"){
+          if(p.f!==0||p.stair||s.slot!=="normal"||p.xp.quest_radio)break
+          if(dist(p,radioPosition(s))>4)return this.go(radioPosition(s),"radio_pickup",2)
+          this.learn("radio")
+          this.note("Radio added to Bag")
+        }else if(a.key==="skip"){this.learn("rotate");this.learn("zoom")}
+        else this.learn(a.key)
+        break
       case "journal-view":
         if(a.page==="bag"||a.key&&!Object.hasOwn(Object.prototype,a.key)&&Object.hasOwn(p.bag,a.key)&&p.bag[a.key]>0)this.learn(a.page)
         break
@@ -713,8 +742,9 @@ export class Game {
         if(a.collapsed!==undefined)p.xp.quest_collapsed=Number(a.collapsed)
         this.changed=true
         break
+      case "journal-later":defer(s,a.id);this.changed=true;break
       case "journal-track": {
-        const quest=quests.find(q=>q.id===a.id)
+        const quest=(s.slot==="practice"?legacy:quests).find(q=>q.id===a.id)
         if(quest){toggleTrack(s,quest);this.changed=true}
         break
       }
@@ -827,14 +857,14 @@ export class Game {
         this.cancelWork()
         break
       case "transfer":
-        this.note(transfer(s, a.key, a.take), "storage")
+        {const result=transfer(s,a.key,a.take);if(result.startsWith("Stored "))this.learn("stored");this.note(result,"storage")}
         break
       case "make":
         this.note(startOrder(s,a.id,a.station))
  break
  case "upgrade":this.note(startOrder(s,a.id,a.station,true));break
  case "bind":this.note(bind(s,a.slot,a.key));break
- case "gear":this.note(useGear(s,a.key));if(kit(s).weapon==="sling")this.learn("sling");break
+ case "gear":this.note(useGear(s,a.key));if(kit(s).weapon===a.key&&["sling","axe","bat"].includes(a.key))this.learn(a.key);break
  case "pack":this.note(changePack(s,a.key))
         break
       case "free-furnish": {
@@ -963,7 +993,7 @@ export class Game {
         kit(s).weapon=""
         if (!p.bag[a.tool]) return this.note("Check your bag for this tool")
         p.held = a.tool
-        if(a.tool==="bat")this.learn("bat")
+        this.learn(a.tool)
         break
       case "smash": {
         if (!canReachGlass(s)) return this.note("Stand beside intact kitchen glass with the opening clear")
@@ -1085,6 +1115,7 @@ export class Game {
     Object.assign(i, { x, z, rot, f: p.f, on: !!i.hp||!maximum(i.kind),gone:-1 })
     s.carry = ""
     if(heavyKinds.has(i.kind))this.learn("place")
+    if(snap&&p.f===0&&heavyKinds.has(i.kind))this.learn("carried_down")
     if(snap)this.learn(snap.kind==="window"?"window":"door")
     if(["slow_mat","spike_board","spike_strip","snare_mat","dart_trap"].includes(i.kind))this.learn("trap_place")
     this.sound(combatRules.hearing.construction,p)
@@ -1184,12 +1215,15 @@ export class Game {
     const stats=rangedStats(weapon)
     const reach=ranged?stats.range:weapon.includes("spear")?3.6:2
     if (weapon === "cup" || weapon==="bucket"||!p.bag[weapon]) return this.note("Equip the bat or axe to attack")
+    if(!ranged)this.learn("swing")
     p.cool = ranged?stats.interval:weapon.endsWith("sword")&&weapon!=="greatsword"?10:14
     if(ranged){
+
       const terrain=p.f?obstacles(s,p.f,true):attackBoxes(s)
       let to=pos(p.x,p.z)
       for(let length=.25;length<=reach;length+=.25){const q=pos(p.x+Math.sin(p.angle)*length,p.z+Math.cos(p.angle)*length);if(!clear(p,q,terrain,.05))break;to=q}
       this.shot={world:s,from:pos(p.x,p.z),to,f:p.f,tick:s.tick}
+      if(!p.f&&insideHouse(s,p)&&weapon==="sling"&&dist(p,to)>=1.5&&insideHouse(s,to))this.learn("practice_shot")
     }
     // Respawn protection lasts the entire recovery window.
     this.sound(combatRules.hearing.melee, p)
@@ -1225,6 +1259,7 @@ export class Game {
       const hp=kit(s).practiceHp??=[30,30,30]
       if(hp[u.index]!==u.hp)return
       hp[u.index]=remaining
+      if(actor)this.withPlayer(actor,()=>this.learn("target"))
     }else{
       if (actor && !u.credit.includes(actor)) u.credit.push(actor)
       u.hp -= n
@@ -1294,7 +1329,7 @@ export class Game {
     }
     return true
   }
-  tickPlayer(input:Input = {x:0,z:0}): boolean | void {
+  tickPlayer(input:Input = {x:0,z:0},helper=false): boolean | void {
     const s=this.s,p=s.p
     this.isSprinting=false;this.sprintExhausted=false
     if(s.paused&&!this.room)return
@@ -1320,6 +1355,7 @@ export class Game {
       if(active(s,"regen")&&s.tick%T===0)p.hp=Math.min(100,p.hp+1)
       p.food = Math.max(0, p.food - (active(s,"full")?.3:1) / 1200)
       p.water = Math.max(0, p.water - 1.5 / 1200)
+      const oldX=p.x,oldZ=p.z
       const n = Math.hypot(input.x, input.z),
         run = (n || p.path.length) && input.sprint && !s.carry && p.energy >= 0.5
       this.isSprinting=!!run
@@ -1384,8 +1420,28 @@ export class Game {
         }else follow(p, p.path, speed)
         if (!p.path.length){if(this.room)this.clearRoomRoute(p.id);if(p.intent&&!p.jump)this.arrive()}
       } else if (p.intent && !p.cool&&!p.jump) this.arrive()
+      if(!p.f&&!p.stair&&(p.x!==oldX||p.z!==oldZ)&&!p.xp.quest_walk&&insideHouse(s,p))record(s,"walk")
+    }
+    if(!p.dead&&!p.stair&&!p.f&&s.slot==="normal"&&p.xp.done_walk&&p.xp.done_camera&&!p.xp.quest_radio&&!p.xp.radio_contact&&!s.wave){
+      p.xp.radio_contact=1
+      this.changed=true
     }
     if(!p.dead&&!p.stair&&s.tick%T===0){
+      if(s.slot==="normal"&&!p.f&&insideHouse(s,p)){
+        for(const i of s.items){
+          if(!i.on||i.f!==0||i.gone>=0||carriedByAnyone(s,i.id)||dist(p,i)>3)continue
+          if(i.kind==="sewing_table")record(s,"sewing")
+          if(i.kind==="workbench"&&i.charges>=1)record(s,"rack")
+          if(i.kind==="window"&&i.id==="window"&&behind(s,i)){record(s,"window");record(s,"carried_down")}
+          if(i.kind==="door"&&behind(s,i))record(s,"door")
+          if(i.kind==="slow_mat"&&helper){record(s,"mat");record(s,"trap_place")}
+        }
+      }
+      if(!p.f&&!insideHouse(s,p)&&s.items.some(i=>i.kind==="locked"&&Math.abs(i.x-p.x)<12&&Math.abs(i.z-p.z)<9))record(s,"neighbor")
+      if(p.f===1){if(p.x< -2&&p.z<0)record(s,"west");if(p.x>2&&p.z<0)record(s,"east");if(p.x< -3&&p.z>0)record(s,"office")}
+      if(!p.f&&dist(p,pos(0,7))<2)record(s,"exit")
+      if(!upstairsResidents(s).length&&p.xp.quest_practice_shot)record(s,"target")
+      if(s.discovered?.some(n=>/library|school/i.test(n)))record(s,"landmark")
       if(p.f){if(p.x< -2)record(s,"room");else record(s,"hall")}
       else if(forestContains(p.x,p.z))record(s,"forest")
     }

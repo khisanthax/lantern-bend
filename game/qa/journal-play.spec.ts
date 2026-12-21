@@ -29,6 +29,7 @@ test("real simulation events for room, stair, dress, food, bed, station and defe
   for (let i = 0; i < T; i++) g.tick()
   stage(g, 3, -1, 1)
   for (let i = 0; i < T + 1; i++) g.tick()
+  stage(g,-6,3,1);for(let i=0;i<T;i++)g.tick()
   complete(g, "welcome")
   g.command({ type: "eat" })
   g.command({ type: "drink" })
@@ -43,6 +44,7 @@ test("real simulation events for room, stair, dress, food, bed, station and defe
   stage(g, landing[1].x, landing[1].z, 1)
   use(g, "stairs-up")
   assert.equal(s.p.f, 0)
+  use(g,"stairs-down")
   complete(g, "stairs")
   stage(g, 4.7, 4.2, 0)
   use(g, "bench")
@@ -101,7 +103,7 @@ test("actual successful gathering and repeat depletion feed quest counters", () 
 test("crafting events count successful orders and station types independently", () => {
   const g = new Game(fresh("normal")),
     s = g.s
-  const recipes = ["bat", "clean_water", "meal", "thread", "cloth", "sling", "slow_mat", "small_pack"]
+  const recipes = ["pick","nails","bat", "clean_water", "meal", "thread", "cloth", "sling", "slow_mat", "small_pack"]
   kit(s).minimum = 32
   const stationIds: Record<string, string> = { workbench: "bench", stove: "stove" }
   for (const k of ["sewing_table", "forge", "engineering_table", "apothecary_table"]) {
@@ -201,7 +203,7 @@ test("carry, window and door placement use existing validation, cover shot, comb
     }
     assert.ok(!s.units.includes(u))
   }
-  complete(g, "kill")
+  assert.equal(s.p.xp.done_kill,1)
   stage(g, -4, -1, 1)
   s.day = 3
   s.time = day

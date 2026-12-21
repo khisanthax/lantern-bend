@@ -80,3 +80,5 @@ Preserve all Milestone A features and [private build inputs](docs/private-build.
 Track the [53-item acceptance matrix](docs/playtesting/account-movement-camera.md), scoped invitation recovery, in-place Google linking, real authoritative jumping and camera improvements. Preserve all existing Moonlight and Milestone A behavior, and keep previously outstanding acceptance open until individually verified.
 
 Verified development release 2026-12-20, PR #23, deployed source `19db2837`, serving `25c1dc83` with compatible account-aware rollback `7abe7a24`. All 1,573 automated checks, browser regression and exact independent review passed. Live protected assets, returning existing manager and disposable managed login, save continuity and real two-player invitation/jump/reconnect passed. Physical iPad numeric performance and independent live Google linking remain pending; retain the complete acceptance matrix and previously outstanding Milestone A requirements.
+
+Milestone A opening v2 and menu logout remain in release QA. See [acceptance](docs/playtesting/opening-v2.md).
