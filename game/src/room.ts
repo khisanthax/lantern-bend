@@ -112,7 +112,14 @@ export class SharedGame {
   constructor(readonly archive:RoomArchive){
     this.current=archive.owner
     for(const [id,personal] of Object.entries(archive.people))if(personal.carry)this.pendingReturns.add(id)
-    this.sharedWork=worldWork(kit(archive.state))
+    const work=kit(archive.state)
+    // A pre-practice server can save a newly joined actor's empty workshop
+    // as the current state. Recover only this world's validated mirrored HP.
+    if(!work.practiceHp){
+      const copies=Object.values(archive.people).flatMap(member=>member.work.practiceHp?[member.work.practiceHp]:[])
+      if(copies.length)work.practiceHp=[0,1,2].map(i=>Math.min(...copies.map(hp=>hp[i])))
+    }
+    this.sharedWork=worldWork(work)
     this.game=new Game(archive.state)
     this.select(this.current,true)
     const g=this.game

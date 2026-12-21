@@ -130,3 +130,18 @@ test("diagonal keys travel through the room wire at full pressure at every camer
    assert(Math.abs(message.input.x*input.z-message.input.z*input.x)<.01)
  }
 })
+
+test("a rollback snapshot selected on a new guest recovers the room's defeated targets",()=>{
+ const owner="A".repeat(26),guest="C".repeat(26)
+ const room=new SharedGame(createArchive("B".repeat(26),owner))
+ room.connect(owner,"Owner","owner")
+ room.game.s.work!.practiceHp=[0,6,18]
+ const archive=room.snapshot()
+ const member=createArchive(archive.id,guest).people[guest]
+ archive.people[guest]=member
+ delete archive.state.work!.practiceHp
+ const recovered=new SharedGame(readArchive(archive))
+ recovered.connect(guest,"New guest","builder")
+ recovered.connect(owner,"Owner","owner")
+ for(const id of [owner,guest])assert.deepEqual(recovered.view(id).state.work!.practiceHp,[0,6,18])
+})
