@@ -1460,3 +1460,7 @@ PR #47 at 9c8e911 during final QA. Fresh private build matched 392 assets; clean
 ## 2026-12-21 18:07:37 -05:00 · Gameplay refinements
 
 Independent review APPROVED fa61f16, PR #47 merged to main b09721c with identical tree 4701451. Chrome and WebKit complete radial suites, five repeated CDP hold-slide close/reopen, both actual 13 station/container marker loops, two separate storage deposits and combined 3/3 craft passed. Clean candidate full suite 1853 passed, audit zero. Actual natural movie completion/Skip/reduced motion and idle radio repeat both passed. All 50 details and prior/new/rollback state tests passed. Main rebuild, fresh exact deployment review and hosted checks pending. Active e1a1c36f unchanged; compatible rollback is that same prior release.
+
+## 2026-12-21 18:09:38 -05:00 · Gameplay refinements
+
+Exact merged b09721c independently APPROVED for private rollout. Fresh build matched all 392 files. Clean 1853 tests, audit zero, free tier verified, live prior remembered identity/member/personal slot verified. Additional 14 functional marker action types passed on each browser. Prior active and compatible rollback e1a1c36f-6bef-4e4c-bbe4-dadcf06a00ca pinned via reviewed operator. Staging underway.
