@@ -1380,3 +1380,7 @@ codex/opening-v2 after 747ee71. Owner chose protected playback immediately after
 ## 2026-12-21 15:05:14 -05:00 · Opening v2
 
 Draft PR #44 at 1b5d3f4 includes #43. Local release QA in progress. Fresh solo simulation earned 50 of 50 credits with save validation. Chrome and WebKit passed five combined viewport sizes. Intermittent freeze reproduced when elapsed caption time was negative. Clamped at zero and passed ten Chrome audio branches including muted and interrupted playback. Four local signed clients showed two pickups and two independent warnings after correction. Earlier suite passed 1645 checks. Final regressions and review underway. No Cloudflare change. Last verified development and rollback target e10132d7.
+
+## 2026-12-21 15:19:43 -05:00 · Opening v2
+
+Independent integration approval ed19cfe. Merged PR 44 as dcf62e2, same reviewed tree. Fixed emergency precedence, contextual material captions and legacy landing detection. Branch suite 1649 passed. Fresh private build on merged main matches all 383 outputs byte for byte. Four signed Chrome contexts averaged about 81 FPS each and retained radio ownership and warning receipts through recovery. WebKit verify navigation timeout passed on isolated rerun. Prior live disposable managed session, membership and personal slot confirmed. Active development and rollback target e10132d7 unchanged. Deployment review and live candidate checks pending.
