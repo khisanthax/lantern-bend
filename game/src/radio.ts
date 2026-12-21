@@ -1,3 +1,4 @@
+import {day,T,B} from "./content"
 import {radioPosition,type State} from "./sim"
 import {upstairsResidents} from "./upstairs"
 import type {View} from "./view"
@@ -35,6 +36,7 @@ export class Radio {
  private owned=false
  private returning=false
  private wave=false
+ private emergency=0
  private last=0
  private lastCue=0
  replay(s:State){if(this.owned&&this.lastCue)this.say(this.lastCue,s,true)}
@@ -112,31 +114,37 @@ export class Radio {
    const xp=s.p.xp
    if(s.carry&&!xp.done_window&&/fit|blocked|closer|space/i.test(msg))this.say(3,s)
    else if(!xp.done_gather&&/chop|axe/i.test(msg))this.say(4,s)
-   else if(!xp.done_cook&&/need.*(berr|water)/i.test(msg))this.say(5,s)
-   else if(!xp.done_scrap&&/need.*scrap/i.test(msg))this.say(6,s)
-   else if(!xp.done_upgrade&&/need.*nail/i.test(msg))this.say(7,s)
+   else if(!xp.done_cook&&/(?:need|missing).*(berr|water)/i.test(msg))this.say(5,s)
+   else if(!xp.done_scrap&&/(?:need|missing).*scrap/i.test(msg))this.say(6,s)
+   else if(!xp.done_upgrade&&/(?:need|missing).*nail/i.test(msg))this.say(7,s)
  }
  update(s:State,v:View,key:string,hidden:boolean){
    const t=performance.now(),p=s.p,x=p.xp,owned=!!x.quest_radio
    if(this.world!==key){
-     this.stop();this.marker.hidden=true;this.world=key;this.seen.clear();this.lastCue=0
+     this.stop();this.marker.hidden=true;this.world=key;this.seen.clear();this.lastCue=0;this.emergency=0
      this.contact=!!x.radio_contact;this.warned=!!x.radio_warned
      this.owned=owned;this.returning=false;this.wave=false
      if(this.contact&&!owned)this.next=t+4000+4000*Math.random()
    }
    if(!key)return
    if(!owned&&x.radio_warned&&x.radio_contact&&!this.warned)this.contact=true
-   if(owned!==this.owned){this.stop();this.owned=owned;this.marker.hidden=true}
+   if(owned!==this.owned){this.stop();this.owned=owned;this.marker.hidden=true;if(t<this.emergency){this.text=help[8];this.until=this.emergency}}
    if(!owned&&!this.warned&&x.radio_warned){
      this.warned=true;this.returning=false;this.stop()
-     if(upstairsResidents(s).length)this.play("stairs")
+     if(t<this.emergency){this.text=help[8];this.until=this.emergency;if(this.contact)this.next=t+8000}
+     else if(upstairsResidents(s).length)this.play("stairs")
      else {this.text="Pick up the radio downstairs.";this.until=t+5000;if(this.contact)this.next=t+6000}
    }
-   if(!owned&&!this.contact&&x.radio_contact&&!this.clip&&!p.f&&!p.stair){this.contact=true;this.start()}
-   if(owned&&!this.seen.has(2)&&!p.f&&Math.hypot(p.x-1,p.z+.55)<1.7&&upstairsResidents(s).length)this.say(2,s)
-   if(s.wave&&!this.wave){if(this.clip)this.stop();this.say(8,s);if(!owned&&this.contact)this.next=t+8000}
-   this.wave=!!s.wave
-   if(!owned&&!s.wave&&t>=this.next)this.play("static")
+   if(!owned&&!this.contact&&x.radio_contact&&!this.clip&&!p.f&&!p.stair&&t>=this.emergency&&!s.wave){this.contact=true;this.start()}
+   if(owned&&t>=this.emergency&&!this.seen.has(2)&&!p.f&&Math.hypot(p.x-1,p.z+.55)<1.7&&upstairsResidents(s).length)this.say(2,s)
+   const alert=!!s.wave||(s.day%3===0&&s.time>=day-T*Math.max(...B.clock.waveWarningsBeforeDusk)&&s.time<day)
+   if(alert&&!this.wave){
+     if(this.clip)this.stop()
+     this.say(8,s,true);this.emergency=t+5500
+     if(!owned&&this.contact)this.next=t+8000
+   }
+   this.wave=alert
+   if(!owned&&t>=this.emergency&&t>=this.next)this.play("static")
    if(this.clip){
      this.audio.muted=this.sound.silent
      if(t-this.began>duration[this.clip]*1000+350&&(this.audio.paused||this.audio.readyState<2||t-this.began>duration[this.clip]*1000+2000))this.finish()
@@ -145,13 +153,17 @@ export class Radio {
    if(owned&&this.caption.hidden&&t>=this.until)return
    this.last=t
    const pos=radioPosition(s),pt=v.screen(pos,.8-v.height),clip=this.clip
-   this.marker.hidden=hidden||owned||p.f!==0||!!p.stair||pt.x<0||pt.y<0
+   const distant=!!p.stair||p.f!==0
+   this.marker.hidden=hidden||owned||distant&&clip!=="stairs"||pt.x<0||pt.y<0
+   this.marker.disabled=distant
+   this.marker.style.pointerEvents=distant?"none":"auto"
    if(!this.marker.hidden)this.marker.style.transform="translate("+Math.round(pt.x-28)+"px,"+Math.round(pt.y-28)+"px)"
    this.marker.classList.toggle("calling",!!clip)
    this.marker.classList.toggle("steady",v.reduced)
    if(clip){
-     const seconds=this.audio.currentTime||(t-this.began)/1000
-     this.text=lines[clip].filter(a=>a[0]<=seconds).at(-1)![1]
+     // A new clip can begin after this frame sampled t.
+     const seconds=this.audio.currentTime||Math.max(0,t-this.began)/1000
+     this.text=lines[clip].findLast(a=>a[0]<=seconds)?.[1]??lines[clip][0][1]
      const d=Math.hypot(pos.x-p.x,pos.z-p.z)
      const level=Math.max(clip==="stairs"?.6:.08,Math.min(1,4/(1+d)))
      if(this.volume&&this.pan){

@@ -66,8 +66,9 @@ const server = createServer({ key: pem, cert: pem }, async (req, res) => {
     delete headers["content-encoding"]
     delete headers["transfer-encoding"]
     if (result.status >= 400 && req.url !== "/") console.log("Response", req.url, result.status)
-    res.writeHead(result.status, headers)
-    res.end(Buffer.from(await result.arrayBuffer()))
+    const payload=Buffer.from(await result.arrayBuffer())
+    res.writeHead(result.status, {...headers,"content-length":String(payload.length)})
+    res.end(payload)
   } catch {
     res.writeHead(500)
     res.end()
@@ -283,7 +284,7 @@ async function newPlayer(identity = "fixture",standalone=false) {
 const click = async (p, text) => p.locator('[aria-label="'+text+'"]').or(p.getByText(text, {exact:true})).first().click()
 const button = (p, cmd) => p.locator('[data-do="' + cmd + '"]:visible'+(cmd==='stairs'?', [data-do="stairs-main"]:visible':'')).first()
 async function drawer(p,key){
-  const shared=await p.locator("aside h1").filter({hasText:"Shared World"}).count()
+  const shared=await p.locator('aside h1 img[alt="Shared World"]').count()
   const paths={worlds:[2,3],save:[2,9],quiet:[5,7],practice:[2,4],return:[2,15],transfer:shared?[2]:[2,9,10],import:[2,9,10],install:[]}
   for(const page of paths[key])await button(p,"drawer"+page).click()
   if(key==="install")await button(p,"account").click()
@@ -358,8 +359,24 @@ try {
         await mf.setOptions(settings("players","enabled"))
       }:null})
   }else{
+  if(process.argv.includes("opening")){
+    a.on("response",r=>{if(r.url().endsWith("intro.mp4"))console.log("Movie",r.status(),r.headers()["content-type"])})
+    await a.addInitScript(()=>{for(const event of ["playing","error","stalled","loadedmetadata","pause"])document.addEventListener(event,e=>{if(e.target instanceof HTMLVideoElement)console.info("Intro",event,e.target.error?.message)},true)})
+    a.on("console",e=>{if(e.text().startsWith("Intro"))console.log(e.text())})
+  }
   await click(a, "Continue with Google")
   await click(a, "Fixture Google")
+  if(process.argv.includes("opening")){
+    const movie=a.locator('dialog video[src="/opening/intro.mp4"]')
+    await movie.waitFor()
+    await a.waitForFunction(()=>{const v=document.querySelector("dialog video");return v&&(v.currentTime>0||!v.nextElementSibling.firstElementChild.hidden)})
+    const play=a.getByRole("button",{name:"Play intro"})
+    if(await play.isVisible())await play.click()
+    await a.waitForFunction(()=>document.querySelector("dialog video")?.currentTime>0)
+    await click(a,"Skip")
+    await movie.waitFor({state:"detached"})
+    console.log("Protected intro playback and skip passed")
+  }
   if(!simplified)await signed(a)
   if(process.argv.includes("moans")){
     assert(await a.evaluate(()=>typeof AudioContext!=="undefined"),"Browser lacks Web Audio; moans unverified")
@@ -875,11 +892,17 @@ try {
       await Promise.all(clients.slice(0,2).map(p=>p.locator(".table-radio").click()))
       await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.quest_radio===1),"two pickups",15000)
       for(const p of clients.slice(2))assert(!actions.get(p).state.p.xp.quest_radio)
-      await Promise.all(clients.map(p=>button(p,"stairs").click()))
+      // Observe the transient cue during ascent, before waiting for the slowest arrival.
+      await Promise.all([
+        ...clients.slice(2).map(async(p,i)=>{
+          await p.locator(".radio-line").filter({hasText:"Pick up the radio downstairs"}).waitFor({timeout:45000})
+          await p.screenshot({path:".work/four-ascent-"+i+".png"})
+        }),
+        ...clients.map(p=>button(p,"stairs").click())
+      ])
       await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"four upstairs",45000)
       for(const [i,p] of clients.entries()){
         assert.equal(!!actions.get(p).state.p.xp.radio_warned,i>=2)
-        if(i>=2)await p.locator(".radio-line").filter({hasText:"Pick up the radio downstairs"}).waitFor()
         await p.screenshot({path:".work/four-radio-"+i+".png"})
       }
       console.log(mode,"four signed radio listeners, two collected, two warned")

@@ -19,3 +19,5 @@ PR #39 visual creator verified live. Prior PR #37 practice combat verified live.
 | Blockers | Physical-device and interactive external Google acceptance remain unavailable. No unresolved release-critical access, save or provider problem identified. |
 
 [Continuous checkpoints](https://github.com/khisanthax/lantern-bend/blob/codex/progress-record/LOGBOOK.md). Private QA evidence, raw saves, inputs, icon artwork and operator material remain outside Git. Refresh after significant checkpoints, integration and verified deployment.
+
+Opening v2 in local QA on codex/opening-v2, including the pending logout work. See docs/playtesting/opening-v2.md. Development remains on e10132d7 pending final review and verification.

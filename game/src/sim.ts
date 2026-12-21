@@ -1,7 +1,7 @@
 import {setAppearance} from "./avatar-continuity"
 import {upstairsResidents,type Resident} from "./upstairs"
 import {maximum,heavyKinds,strengthen,alignment,alignmentOptions,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes,clearAttackApproaches} from "./defense"
-import {record,award,quests,toggleTrack} from "./journal"
+import {record,award,quests,legacy,defer,toggleTrack} from "./journal"
 import { furnitureChoice, furnishing, ordinaryFurniture, inProperty, storedFurniture, pendingFree, furnitureName, validFreeFurniture } from "./furniture"
 import { combatRules,rangedWeapon,rangedStats } from "./combat"
 import {storageKinds,device,activate,runDevices,protectionFor,barriers} from "./mechanisms"
@@ -193,6 +193,7 @@ export const action = z.discriminatedUnion("type", [
   z.strictObject({type:z.literal("jump")}),
   z.object({type:z.literal("lesson"),key:z.enum(["rotate","zoom","map","journal","skip","radio"])}),
   z.object({type:z.literal("journal-view"),page:z.enum(["bag","inspect"]),key:z.string().optional()}),
+  z.object({type:z.literal("journal-later"),id:z.string().max(24)}),
   z.object({type:z.literal("journal-track"),id:z.string()}),
   z.object({type:z.literal("journal-settings"),tab:z.int().min(0).max(2).optional(),selected:z.int().min(0).max(50).optional(),collapsed:z.boolean().optional()}),
   z.object({ type: z.literal("travel"), name: z.enum(["Home", "Forest", "School", "Field", "Library"]) }),
@@ -723,6 +724,7 @@ export class Game {
     }
     switch (a.type) {
       case "lesson":
+        if(s.slot!=="normal")break
         if(a.key==="radio"){
           if(p.f!==0||p.stair||s.slot!=="normal"||p.xp.quest_radio)break
           if(dist(p,radioPosition(s))>4)return this.go(radioPosition(s),"radio_pickup",2)
@@ -740,8 +742,9 @@ export class Game {
         if(a.collapsed!==undefined)p.xp.quest_collapsed=Number(a.collapsed)
         this.changed=true
         break
+      case "journal-later":defer(s,a.id);this.changed=true;break
       case "journal-track": {
-        const quest=quests.find(q=>q.id===a.id)
+        const quest=(s.slot==="practice"?legacy:quests).find(q=>q.id===a.id)
         if(quest){toggleTrack(s,quest);this.changed=true}
         break
       }
@@ -1326,7 +1329,7 @@ export class Game {
     }
     return true
   }
-  tickPlayer(input:Input = {x:0,z:0}): boolean | void {
+  tickPlayer(input:Input = {x:0,z:0},helper=false): boolean | void {
     const s=this.s,p=s.p
     this.isSprinting=false;this.sprintExhausted=false
     if(s.paused&&!this.room)return
@@ -1352,6 +1355,7 @@ export class Game {
       if(active(s,"regen")&&s.tick%T===0)p.hp=Math.min(100,p.hp+1)
       p.food = Math.max(0, p.food - (active(s,"full")?.3:1) / 1200)
       p.water = Math.max(0, p.water - 1.5 / 1200)
+      const oldX=p.x,oldZ=p.z
       const n = Math.hypot(input.x, input.z),
         run = (n || p.path.length) && input.sprint && !s.carry && p.energy >= 0.5
       this.isSprinting=!!run
@@ -1371,7 +1375,6 @@ export class Game {
         p.path = []
         p.intent = ""
         if(this.room)this.clearRoomRoute(p.id)
-        if(!p.f&&insideHouse(s,p))record(s,"walk")
         p.angle = Math.atan2(input.x, input.z)
         const boxes = obstacles(s,p.f,!!p.jump)
         const a=!p.jump&&flightAt(s,p.f).find(a=>{
@@ -1417,6 +1420,7 @@ export class Game {
         }else follow(p, p.path, speed)
         if (!p.path.length){if(this.room)this.clearRoomRoute(p.id);if(p.intent&&!p.jump)this.arrive()}
       } else if (p.intent && !p.cool&&!p.jump) this.arrive()
+      if(!p.f&&!p.stair&&(p.x!==oldX||p.z!==oldZ)&&!p.xp.quest_walk&&insideHouse(s,p))record(s,"walk")
     }
     if(!p.dead&&!p.stair&&!p.f&&s.slot==="normal"&&p.xp.done_walk&&p.xp.done_camera&&!p.xp.quest_radio&&!p.xp.radio_contact&&!s.wave){
       p.xp.radio_contact=1
@@ -1430,7 +1434,7 @@ export class Game {
           if(i.kind==="workbench"&&i.charges>=1)record(s,"rack")
           if(i.kind==="window"&&i.id==="window"&&behind(s,i)){record(s,"window");record(s,"carried_down")}
           if(i.kind==="door"&&behind(s,i))record(s,"door")
-          if(i.kind==="slow_mat"){record(s,"mat");record(s,"trap_place")}
+          if(i.kind==="slow_mat"&&helper){record(s,"mat");record(s,"trap_place")}
         }
       }
       if(!p.f&&!insideHouse(s,p)&&s.items.some(i=>i.kind==="locked"&&Math.abs(i.x-p.x)<12&&Math.abs(i.z-p.z)<9))record(s,"neighbor")

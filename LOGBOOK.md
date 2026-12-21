@@ -959,3 +959,7 @@ Development e10132d7-2a46-42c2-8d10-bffa775b362e. Compatible bridge 59bcbfdd-654
 ## 2026-12-21 12:23:19 -05:00 · In-game logout
 
 L1 VERIFIED on codex/menu-logout from a4bf526. Authenticated Menu ends with Log Out. L2 VERIFIED for normal session logout in local Chromium and WebKit using disposable Google fixtures. Both reached Sign In and confirmed unsigned profile. First test expected the wrong Google control in legacy verification mode. Corrected fixture to players mode. TypeScript and build passed. Existing save routine runs before logout. Save failure prompt, live sessions and physical devices untested. No storage changes or performance measurements. Review and release pending. Development e10132d7 and rollback 59bcbfdd unchanged.
+
+## 2026-12-21 15:04:10 -05:00 Opening v2 local checkpoint
+
+On codex/opening-v2 following 747ee71. Full run passed 63 plus 1582 checks including fresh 50-credit simulation and save validation. Audit clean. Chrome exposed authenticated media seeking failure and intermittent subtitle frame crash. Added authenticated byte ranges and clamped negative elapsed time. Chrome playback, Skip and logout passed. All ten radio scenarios passed after timing fix. Five Chrome/WebKit viewport checks passed. Local four-client fixture reported 16.8 ms p95 in one viewport before timing correction. See docs/playtesting/opening-v2.md for outstanding checks. No live changes or resets. Development e10132d7 retained as proposed rollback pending approval.

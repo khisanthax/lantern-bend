@@ -26,3 +26,31 @@ for(const pickup of [true,false])for(const cleared of [true,false])test("stairs 
  assert.equal(!!next.s.p.xp.radio_warned,!pickup)
  assert.equal(!!next.s.p.xp.quest_radio,pickup)
 })
+
+import {RoomClient} from "../src/room-client"
+import {defer,recommended,record,award} from "../src/journal"
+test("camera actions stay bounded during delayed acknowledgements",()=>{
+ const room=new RoomClient("world","actor",()=>{},()=>{})
+ const queue:{action:{key:string}}[]=[]
+ Object.assign(room,{pending:queue,connected:true,state:fresh("normal"),socket:{readyState:WebSocket.OPEN},flushActions:()=>{}})
+ for(let i=0;i<1000;i++)for(const key of ["rotate","zoom"] as const)assert(room.action({type:"lesson",key}))
+ assert.deepEqual(queue.map(c=>c.action.key),["rotate","zoom"])
+})
+test("defer one objective without claiming it, then resume",()=>{
+ const s=fresh("normal")
+ for(const key of ["walk","rotate","zoom","radio","bag","inspect","journal"])record(s,key)
+ award(s)
+ assert.equal(recommended(s)[0].id,"cupboard")
+ defer(s,"cupboard")
+ assert.equal(recommended(s)[0].id,"store")
+ assert(!s.p.xp.done_cupboard)
+ defer(s,"cupboard")
+ assert.equal(recommended(s)[0].id,"cupboard")
+})
+test("practice keeps prior objectives and never starts radio",()=>{
+ const s=fresh("practice"),g=new Game(s)
+ for(const key of ["rotate","zoom","radio"] as const)g.command({type:"lesson",key})
+ g.tick()
+ assert(!s.p.xp.radio_contact&&!s.p.xp.quest_rotate&&!s.p.xp.quest_radio)
+ assert(!recommended(s).some(q=>q.id==="camera"||q.id==="radio"))
+})

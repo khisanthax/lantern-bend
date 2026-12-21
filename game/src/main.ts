@@ -16,7 +16,7 @@ import "./furniture.css"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
 import {strengthen,maximum,repairInfo,repairable,heavyKinds,alignment,openings,exteriorKinds,exteriorAlignment} from "./defense"
-import {quests,recommended,progress,completed,unlocked,toggleTrack,journalRevision} from "./journal"
+import {quests as routeQuests,legacy,canDefer,recommended,progress,completed,unlocked,toggleTrack,journalRevision} from "./journal"
 import "./journal.css"
 import {combatRules} from "./combat"
 import {extraHealth,deployable,weapon,gearSlot} from "./gear"
@@ -78,7 +78,7 @@ import { View, gameplaySpan, modes } from "./view"
 import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError, exportDeviceWorldCopy, importDeviceWorldCopy } from "./store"
 import { placeName, initName, displayName, editName } from "./username"
 import { RoomClient } from "./room-client"
-import { sharedMenu } from "./shared-menu"
+import { sharedMenu,worldRequest } from "./shared-menu"
 import { guardPlayer, player, prefix } from "./player"
 import { flightAt,endpoint,insideHouse,moduleIds,moduleNames,moduleDescriptions,hasModule,layoutKey,findFlight } from "./house"
 import { previewHouse,type HouseChoice } from "./housing"
@@ -651,19 +651,21 @@ async function loadPersonalAfterConnectionFailure(message:string){
   }catch{recovery=true;open("recovery")}
   finally{worldChanging=false;worldLoading=false}
 }
+let backupRevision:State|undefined,canHost=false
 let inviteFromDrawer=false,createFromDrawer=false
 let drawer=1,helpPage=0,backupAvailable=false
 const parentPage:Record<number,number>={2:1,3:2,4:2,5:1,6:5,7:5,8:5,9:2,10:9,11:9,12:1,14:1,15:2,16:5}
 function navigateDrawer(page:number){
  drawer=page
- if(page===9)backupAvailable=false
+ if(page===9){backupAvailable=false;backupRevision=undefined}
+ if(page===3){canHost=false;void worldRequest<{host:boolean}>("list",{}).then(list=>{if(panel==="menu"&&drawer===3&&list.host){canHost=true;renderPanel()}}).catch(()=>{})}
  open("menu")
  aside.scrollTop=0
  aside.querySelector("button")?.focus({preventScroll:true})
  if(page===9&&!sharedClient){
    const source=slot
    void store.load(source,true).then(data=>{
-     if(panel==="menu"&&drawer===9&&source===slot&&!!data!==backupAvailable){backupAvailable=!!data;renderPanel()}
+     if(panel==="menu"&&drawer===9&&source===slot&&!!data!==backupAvailable){backupRevision=data;backupAvailable=!!data;renderPanel()}
    }).catch(()=>{})
  }
 }
@@ -730,7 +732,7 @@ function open(name: string) {
   pad.reset()
   panel = name
   journalTracker.hidden=true
-  if(name==="journal"||name==="town"||name==="map")cmd({type:"lesson",key:name==="journal"?"journal":"map"})
+  if(s.slot==="normal"&&(name==="journal"||name==="town"||name==="map"))cmd({type:"lesson",key:name==="journal"?"journal":"map"})
   if(name==="bag"){if(sharedClient)cmd({type:"journal-view",page:"bag"});else g.learn("bag")}
   aside.hidden = false
   keys.clear()
@@ -788,6 +790,7 @@ function stairButtons(){
  return flightAt(s,p.f).map(a=>btn("stairs-"+a.id,stairName(p.f===a.low?a.high:a.low),"House",s.carry?"primary":"")).join("")
 }
 function renderPanel() {
+  const quests=s.slot==="practice"?legacy:routeQuests
   const p = s.p
   if(panel==="look"){
     aside.hidden=true
@@ -812,14 +815,17 @@ function renderPanel() {
   if(panel==="journal"){
     const group=quests.filter(q=>journalTab==="Completed"?completed(s,q):journalTab==="Upcoming"?!completed(s,q)&&!unlocked(s,q):!completed(s,q)&&unlocked(s,q))
     const selected=quests.find(q=>q.id===journalSelected)
-    html=heading("Survivor’s Journal")+(player?"<details><summary>Playing together</summary><p>Open Worlds to create a shared world or copy your personal world. Invite from Account and send your friend the private QR. They choose a username and join. Follow names above teammates, defend the same house, and use the shared cupboard to exchange supplies. Return to My World from Menu; your personal save stays separate.</p></details>":"")+`<p>${quests.filter(q=>completed(s,q)).length}/50 · ${s.p.xp.survivor||0} XP</p><div class="journal-tabs">${["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")}</div>`
-    if(selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
+    html=heading("Survivor’s Journal")+(player?"<details><summary>Playing together</summary><p>Open Worlds to create a shared world or copy your personal world. Invite from Account and send your friend the private QR. They choose a username and join. Follow names above teammates, defend the same house, and use the shared cupboard to exchange supplies. Return to My World from Menu; your personal save stays separate.</p></details>":"")+`<p>${quests.filter(q=>completed(s,q)).length}/${quests.length} · ${s.p.xp.survivor||0} XP</p><div class="journal-tabs">${["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")}</div>`
+    if(selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${s.slot==="normal"&&!completed(s,selected)&&canDefer(selected.id)?btn("later-"+selected.id,p.xp["later_"+selected.id]?"Resume objective":"Do later"):""}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
     let lastChapter=0
     html+=group.map(q=>{const n=progress(s,q);const chapter=q.chapter!==lastChapter?`<h2 class="quest-chapter">${["Welcome Home","Know Your House","Gather Supplies","Learn to Craft","Fortify Your Home","Survive the Night"][q.chapter-1]}</h2>`:"";lastChapter=q.chapter;return chapter+`<div class="quest-row">${ico((q.icon in icons?q.icon:"Star") as Icon)}<span>${completed(s,q)?"✓ ":""}${q.title}<small>${q.location} · ${n.done}/${n.total} · ${q.reward} XP</small></span>${btn("jdetail-"+q.id,"Details")}</div>`}).join("")
   }
   const itemIcon = (k: string) => picture(k, ico(supplyIcon(k)))
-  const setting = (id: string, word: string, value: string, i?: Icon) =>
-    row(value, btn(id, word + " · " + value, i, "", word))
+  const setting = (id:string,word:string,value:string,_icon?:Icon)=>{
+    const page=id==="quiet"||id==="music"?7:["quality","swap","light","fps"].includes(id)?6:8
+    const index=["quality","swap","light","fps","reduced","tips","touchHUD","touchOpacity","quiet","music"].indexOf(id)%4
+    return '<button class="illustrated-setting" data-do="'+id+'" aria-label="'+word+' · '+value+'"><img alt="" src="/opening/label'+page+'-'+index+'.webp"><span>'+value+'</span></button>'
+  }
   const tool = (id: string) => ["axe", "bat", "cup"].includes(id)
   if (panel === "username")
     html = heading("Username") + '<section id="username-settings"></section>' + btn(player?"account":"menu",player?"Account":"Menu")
@@ -858,15 +864,15 @@ function renderPanel() {
         html+=(sharedClient?"<small>Friends keep playing</small>":"")+art("close","Resume","main0")+art("drawer2","Worlds","main1")+art("drawer5","Settings","main2")+(player?art("account","Account","main3")+btn("logout","Log Out"):btn("username","Username","Star"))
         break
       case 2:html+=(sharedEnabled?nav(3,"Multiplayer"):"")+nav(slot==="practice"?15:4,"Practice")+nav(9,"Saves");break
-      case 3:html+=btn("worlds","Join")+btn("createfromdrawer","Create");break
+      case 3:html+=btn("worlds","Join")+(canHost?btn("createfromdrawer","Create"):"");break
       case 4:html+='<img class="scenelet" alt="" src="/opening/night.webp"><p>Night 3 · Separate save</p>'+btn("practice",practiceExists?"Resume":"Start","Play","primary");break
       case 5:html+=["Display","Audio","Controls","Help"].map((name,i)=>art("drawer"+[6,7,8,16][i],name,"settings"+i)).join("");break
       case 6:html+=setting("quality","Graphics",modes[view.mode],"Palette")+setting("swap","Art",view.style,"Palette")+setting("light","Daylight",toggle(view.daylight),"Sun")+setting("fps","Stats",toggle(!readout.hidden));break
       case 7:html+='<img class="scenelet" alt="" src="/opening/gramophone.webp">'+setting("quiet","Sounds",toggle(!sound.silent),"Volume2")+setting("music","Music",toggle(sound.playing),"Music2");break
-      case 8:html+=setting("reduced","Motion",view.reduced?"Reduced":"Full")+setting("tips","Hints",toggle(tips),"Star")+setting("touchHUD","Touch HUD",radial.mode)+setting("touchOpacity","Opacity",radial.opacity);break
+      case 8:html+=setting("reduced","Motion",view.reduced?"Reduced":"Full")+setting("tips","Hints",toggle(tips),"Star")+setting("touchHUD","Touch HUD",radial.mode)+(radial.enabled?setting("touchOpacity","Opacity",radial.opacity):"");break
       case 9:html+=btn("save","Save","Save")+(backupAvailable?nav(11,"Restore"):"")+nav(10,"Transfer");break
       case 10:html+=btn("export","Export")+btn("import","Import")+(player?btn("transfer","Copy Saves","Package","","Copy"):"");break
-      case 11:html+="<p>Replace current "+(slot==="normal"?"personal":"practice")+" progress with the previous save?</p>"+nav(9,"Cancel")+btn("backup","Restore","Undo2");break
+      case 11:html+="<p>Replace current "+(slot==="normal"?"personal":"practice")+" progress with Day "+backupRevision?.day+" · revision "+backupRevision?.tick+"."+backupRevision?.seq+"?</p>"+nav(9,"Cancel")+btn("backup","Restore","Undo2");break
       case 14:html+="<p>Shared progress saves automatically.</p>"+(sharedRole==="owner"?btn("invitefromdrawer","Invite"):"")+nav(3,"Multiplayer")+btn("single-player","Solo")+btn("transfer","Copy Saves");break
       case 15:html+=art("close","Resume","main0")+btn("retry","Restart Night 3")+btn("return","Return to personal world");break
       case 16:html+=["Movement","Combat","Building"].map((word,i)=>btn("help"+i,word)).join("")+"<p>"+["Use the stick or WASD. Drag to look. Pinch or scroll to zoom. Jump twice for a double jump. Shift to run.","Attack or press F. Select weapons in Bag. Tap nearby objects or press E to use.","Open Room. Carry furniture, rotate with R and place it. Choose Barricade near an opening. Escape cancels."][helpPage]+"</p>";break
@@ -1151,7 +1157,7 @@ function renderPanel() {
   }
   const scroll = aside.scrollTop
   if(panel==="bag"&&p.xp.quest_radio)html+="<p>📻 Radio · Personal</p>"+(radio.replayable?btn("replaycue","Replay broadcast"):"")
-  if(panel==="journal"&&!p.xp.done_camera)html=html.replace("</header>","</header>"+btn("skipcamera","Skip camera"))
+  if(panel==="journal"&&s.slot==="normal"&&!p.xp.done_camera)html=html.replace("</header>","</header>"+btn("skipcamera","Skip camera"))
   aside.classList.toggle("parchment",panel==="menu")
   if(panel==="account"&&player&&!standalone)html+=btn("install","Add to Home Screen","ArrowUpFromLine","","Install")
   aside.innerHTML = html
@@ -1213,6 +1219,7 @@ async function buildHouse(){
  finally{houseBusy=false}
 }
 function doAction(key: string) {
+  const quests=s.slot==="practice"?legacy:routeQuests
   if(key==="menu")drawer=1
   if(key==="backup"&&sharedClient)return
   if(key==="drawerback"){navigateDrawer(parentPage[drawer]||1);return}
@@ -1255,6 +1262,7 @@ function doAction(key: string) {
   if(key==="jcollapse"){if(sharedClient)cmd({type:"journal-settings",collapsed:!s.p.xp.quest_collapsed});else{s.p.xp.quest_collapsed=s.p.xp.quest_collapsed?0:1;g.changed=true}return}
   if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";if(sharedClient)cmd({type:"journal-settings",tab:Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab)),selected:0});else{s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true}renderPanel();return}
   if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";if(sharedClient)cmd({type:"journal-settings",selected:q.order+1,tab:["Active","Upcoming","Completed"].indexOf(journalTab)});else{s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true}open("journal")}return}
+  if(parts[0]==="later"){cmd({type:"journal-later",id:parts[1]});close();return}
   if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){if(sharedClient)cmd({type:"journal-track",id:q.id});else {toggleTrack(s,q);g.changed=true}renderPanel()}return}
   if(parts[0]==="jlocate"){const q=quests.find(q=>q.id===parts[1]);if(q){if(q.location==="Forest"||q.location==="Yard"||q.location==="Outdoors"){pick=q.location==="Forest"?1:0;open("map")}else open("nearby")}return}
   if (parts[0] === "item") {
@@ -1438,6 +1446,7 @@ function doAction(key: string) {
       $("#file").click()
       break
     case "backup":
+      if(panel==="menu"&&drawer===11&&backupRevision){void restore(backupRevision,true);break}
       store
         .load(slot, true)
         .then(restore)
@@ -1599,10 +1608,10 @@ function doAction(key: string) {
       break
   }
 }
-async function restore(data?: State) {
+async function restore(data?: State,confirmed=false) {
   if (!data) return say("No previous save available")
   if(s.layout&&!recovery&&(!data.layout||data.layout.revision<s.layout.revision||s.layout.modules.some(id=>!data.layout!.modules.includes(id))))return say("This backup would remove a built room. Your current world is safe.")
-  if (confirm("Replace this slot with the selected revision?")) {
+  if (confirmed||confirm("Replace this slot with the selected revision?")) {
     if(houseBusy||saveConflict)return say("Reload before restoring a world.")
     houseBusy=true
     try{
@@ -1678,7 +1687,7 @@ document.addEventListener("click", (e) => {
 })
 function zoom(m: number) {
   if (view.preview) return
-  if(m!==1&&!s.p.xp.quest_zoom)cmd({type:"lesson",key:"zoom"})
+  if(!startPending&&!worldLoading&&s.slot==="normal"&&m!==1&&!s.p.xp.quest_zoom)cmd({type:"lesson",key:"zoom"})
   const next = Math.max(4, Math.min(164, view.zoom * m))
   if (next > 50) overview ??= view.zoom
   else if (next < 22) {
@@ -1721,7 +1730,7 @@ const pad = controls(
   (x, y) => {
     if (panel || recovery) return
     followPlayer()
-    if(x&&!s.p.xp.quest_rotate)cmd({type:"lesson",key:"rotate"})
+    if(!startPending&&!worldLoading&&s.slot==="normal"&&x&&!s.p.xp.quest_rotate)cmd({type:"lesson",key:"rotate"})
     view.yaw += x
     view.pitch = Math.max(0.08, Math.min(1.18, view.pitch + y))
   },

@@ -478,6 +478,16 @@ export const quests:Quest[]=route.map(([id,title,requirements],order)=>{
     icon:prior?.icon||"Star",reward:prior?.reward??0,prerequisites:({boil:["water"],cook:["boil"],upgrade:["trade"],repair:["wave"]} as Record<string,string[]>)[id]||[],
     guidance:tips[id]||title}
 })
+const routeQuests=quests
+const sourceFor:Record<string,string>={gather:"wood",fiber:"fiber",stone:"stone",berries:"berry",scrap:"scrap",water:"raw_water"}
+export function canDefer(id:string){return !["walk","camera","radio","bag","journal","wave"].includes(id)}
+export function defer(s:State,id:string){
+ const q=quests.find(q=>q.id===id)
+ if(!q||!canDefer(id)||s.slot!=="normal"||completed(s,q))return
+ const key="later_"+id
+ if(s.p.xp[key])delete s.p.xp[key];else s.p.xp[key]=1
+ touch(s)
+}
 const kill=legacy.find(q=>q.id==="kill")!
 const all=[...quests,kill]
 function caps(list:Quest[]){
@@ -531,6 +541,7 @@ export function stationCredit(s: State, kind: string) {
   record(s, "station_types")
 }
 export function recommended(s: State) {
+  const quests=s.slot==="practice"?legacy:routeQuests
   const current = s.p.f
     ? "Upstairs"
     : Math.abs(s.p.x) < 10 && Math.abs(s.p.z) < 7
@@ -548,13 +559,23 @@ export function recommended(s: State) {
         : q.location === "House" || q.location === "Anywhere"
           ? 1
           : 2
-  const eligible=(q:Quest)=>q.id!=="cover"||s.items.some(i=>i.f===0&&i.on&&(i.kind==="window"&&!i.hp||["bars","steel_bars","iron_grille"].includes(i.kind)))
+  const eligible=(q:Quest)=>s.slot==="practice"||q.id!=="cover"||s.items.some(i=>i.f===0&&i.on&&(i.kind==="window"&&!i.hp||["bars","steel_bars","iron_grille"].includes(i.kind)))
+  const ready=(q:Quest)=>{
+    if(s.slot==="practice")return true
+    if(s.p.xp["later_"+q.id])return false
+    const material=sourceFor[q.id]
+    if(material&&s.work?.depleted){
+      const sources=s.items.filter(i=>i.kind==="supply_"+material)
+      if(sources.length&&sources.every(i=>(s.work?.depleted[i.id]||0)>s.day))return false
+    }
+    return true
+  }
   const tracked = quests.filter((q) => s.p.xp["track_" + q.id] && !completed(s, q) && unlocked(s, q)&&eligible(q))
   const available = quests
     .filter((q) => !completed(s, q) && unlocked(s, q) && !tracked.includes(q)&&eligible(q))
     .sort((a, b) => a.order - b.order)
   return (
-    s.wave ? [...tracked, ...available].sort((a, b) => priority(a) - priority(b)) : [...new Set([quests.find(q=>!completed(s,q)&&unlocked(s,q)&&eligible(q)&&!["look","weapon","landmark","sewing","cover"].includes(q.id)),...tracked,...available].filter((q):q is Quest=>!!q))]
+    s.wave ? [...tracked, ...available].sort((a, b) => priority(a) - priority(b)) : [...new Set([quests.find(q=>!completed(s,q)&&unlocked(s,q)&&eligible(q)&&ready(q)&&!["look","weapon","landmark","sewing","cover"].includes(q.id)),...tracked,...available].filter((q):q is Quest=>!!q))]
   ).slice(0, 3)
 }
 export function toggleTrack(s: State, q: Quest) {

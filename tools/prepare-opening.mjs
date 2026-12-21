@@ -45,6 +45,9 @@ for(const [i,name] of filesIn.entries()){
   16:[[28,59,191,109],[28,110,191,160],[28,162,191,213]]
  }[i+1]||[]
  for(const [n,[x,y,r,b]] of buttons.entries())await box("action"+(i+1)+"-"+n,428+x*2,y*2,(r-x)*2,(b-y)*2)
+ // Strip the sample values from each control. Keep original icons and lettering.
+ const labels=({6:[[58,102],[96,102],[135,105],[174,105]],7:[[154,117],[190,117]],8:[[58,119],[96,119],[135,119],[173,119]]})[i+1]||[]
+ for(const [j,[y,right]] of labels.entries())await box("label"+(i+1)+"-"+j,456,y*2,(right-14)*2,66)
  if(i===0){
    await box("paper",572,103,110,10)
    for(const [j,top] of [119,205,287,369].entries())await box("main"+j,477,top,312,71)
@@ -53,3 +56,12 @@ for(const [i,name] of filesIn.entries()){
  if(i===6)await box("gramophone",458,100,334,206)
  if(i===3)await box("night",464,118,332,164)
 }
+
+import {writeFileSync} from "node:fs"
+const derived=readdirSync(dest).sort().map(name=>{
+ if(!/^(?:(?:action(?:[2349]|1[0-6])-[0-3]|label[678]-[0-3]|title(?:[1-9]|1[0-6])|main[0-3]|settings[0-3]|paper|gramophone|night)\.webp|intro\.mp4|stairs\.mp3|contact\.wav|static\.wav)$/.test(name))throw Error("Unexpected opening asset")
+ const data=readFileSync(join(dest,name))
+ return {name,hash:createHash("sha256").update(data).digest("hex"),bytes:data.length}
+})
+mkdirSync(".work",{recursive:true})
+writeFileSync(".work/opening.private.json",JSON.stringify(derived,null,2))

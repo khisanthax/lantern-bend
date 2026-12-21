@@ -115,6 +115,7 @@ export class RoomClient {
     },200)
   }
   action(action:Action){
+    if(action.type==="lesson"&&this.pending.some(({action:a})=>a.type==="lesson"&&a.key===action.key))return true
     if(!this.connected||!this.state||this.socket?.readyState!==WebSocket.OPEN||this.pending.length>=32)return false
     const message:Command={type:"action",seq:++this.seq,action}
     this.pending.push(message)

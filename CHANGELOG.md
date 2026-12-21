@@ -154,3 +154,5 @@ No game version has been released.
 ### Milestone A free furnishings and barricading · live on development
 
 Add 88 illustrated free furnishing choices and Room management, natural opening alignment, collision and damage for ordinary furnishings, free placement without crafting rewards, and permission-aware shared furniture actions. Existing station state and save identity remain compatible. PR #18 merged and matching private development version verified live; previous enabled rollback retained. [Acceptance and evidence](docs/playtesting/furniture-expansion.md).
+
+Unreleased opening v2 adds a protected post-login intro, personal radio and stairs warning, 50 journal objectives, illustrated drawer navigation and menu logout.
