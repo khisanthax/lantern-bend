@@ -42,3 +42,7 @@ Approved 2026-12-20. Owner authorizes a two-choice startup, a unified multiplaye
 Approved 2026-12-20. Owner authorizes ten real minutes of night, unchanged thirty-minute daylight and wave timing, 5% analog joystick dead zone with continuous pointer capture, and compact translucent radial phone HUD with adjustable opacity and a standard accessible alternative. Retain existing equipment, input, furniture and account systems. Keep the saved night coordinate range for relative-time compatibility. Verified merge and existing development deployment authorized.
 
 Approved 2026-12-21 · [Independent accounts and My Worlds](../architecture/accounts-and-worlds.md). A reusable code belongs to one world. Membership grants no account administration. Add and Play are separate actions. Keep outstanding managed enrollments distinct. Preserve identity, progress and the owner's gameplay intent without adding restrictions.
+
+## Milestone A · Radio and yard
+
+Owner-approved radio-first guidance with five-second stationary activation, repeated calls, contextual private broadcasts and shared renewable starter resources. Preserve quest keys, early credits and later exploration. [Availability and QA](../playtesting/radio-yard.md). Deployment tracked separately in the progress log.

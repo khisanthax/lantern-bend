@@ -1,14 +1,14 @@
 # Lantern Bend current state
 
-Updated 2026-12-21. PR #41 deployed and verified on development. See [20 illustrated screens](docs/playtesting/illustrated-interface.md) and [accounts and recovery](docs/playtesting/independent-access.md). Preserve newer worlds and use only the compatible recovery bridge.
+Updated 2026-12-21. PR #44 deployed and verified on development. See [20 illustrated screens](docs/playtesting/illustrated-interface.md) and [accounts and recovery](docs/playtesting/independent-access.md). Preserve newer worlds and use only the compatible recovery bridge.
 
 PR #39 visual creator verified live. Prior PR #37 practice combat verified live. See LOGBOOK C1–C5. Physical listening pending.
 
 | Item | Current state |
 | --- | --- |
 | Approved scope | Milestone A, including shared worlds, account/movement/camera, Moonlight House, crafting, furniture, world streaming and multiplayer simplification/iPad installation. Owner-approved one-time world reset completed; preserve all newer worlds. |
-| Latest verified main runtime | `42c382bb75f1ab5a467fe4dee7c16bdde77b551d` (PR #41) |
-| Active development | [Lantern Bend](https://lantern-bend-development.lantern-bend.workers.dev/), Cloudflare version `e10132d7-2a46-42c2-8d10-bffa775b362e`, verified enabled rollback `59bcbfdd-6541-4d3e-82f6-6568348fa5de`. Epoch `2026-12-20-fresh-worlds`, browser storage generation 3. Do not restore the old singular-membership release or rerun the reset. |
+| Latest verified main runtime | `dcf62e298149be5f6f1db0541384de6dba8e82d1` (PR #44) |
+| Active development | [Lantern Bend](https://lantern-bend-development.lantern-bend.workers.dev/), Cloudflare version `1a27a41d-413d-4656-bf82-fa2d5ce53975`, verified enabled rollback `e10132d7-2a46-42c2-8d10-bffa775b362e`. Epoch `2026-12-20-fresh-worlds`, browser storage generation 3. Do not restore the old singular-membership release or rerun the reset. |
 | Previous release | [Merged PR #29](https://github.com/khisanthax/lantern-bend/pull/29), 10-minute night, 5% joystick and compact radial mobile HUD, deployed and verified. [Acceptance matrix](docs/playtesting/mobile-radials-night.md). |
 | Prior assignment | [Visual avatar creator](docs/playtesting/avatar-creator.md) deployed and verified on development. See game/src/creator.ts, game/src/avatar-continuity.ts and game/qa/avatar.mjs. |
 | Remaining | Physical iPad touch and native Home Screen/storage/performance acceptance and interactive external Google provider check. Await owner device feedback. |
@@ -20,4 +20,4 @@ PR #39 visual creator verified live. Prior PR #37 practice combat verified live.
 
 [Continuous checkpoints](https://github.com/khisanthax/lantern-bend/blob/codex/progress-record/LOGBOOK.md). Private QA evidence, raw saves, inputs, icon artwork and operator material remain outside Git. Refresh after significant checkpoints, integration and verified deployment.
 
-Opening v2 in local QA on codex/opening-v2, including the pending logout work. See docs/playtesting/opening-v2.md. Development remains on e10132d7 pending final review and verification.
+[Radio and yard](docs/playtesting/radio-yard.md) on codex/radio-02-08. See progress-record for current review, activation and rollback status.

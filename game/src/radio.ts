@@ -1,3 +1,7 @@
+import {broadcasts} from "./broadcasts.private"
+import {behind} from "./defense"
+import {get} from "./sim"
+import {readySite} from "./yard"
 import {landingOn} from "./house"
 import {day,T,B} from "./content"
 import {radioPosition,type State} from "./sim"
@@ -19,6 +23,25 @@ const help=["","","Wait… there’s something upstairs. Make sure you’re read
 "Try the abandoned cars or the salvage piles near the other houses.",
 "Make nails at the workbench. One piece of scrap is enough.",
 "They’re coming. Get inside. Keep one way out."]
+const receipt=(n:number)=>"radio_"+"abcdefgh"[n-1]
+function available(s:State,id:string){
+ const item=get(s,id)
+ return !!item&&item.on&&item.gone<0&&(s.work?.depleted[id]||0)<=s.day
+}
+export function relevant(s:State,n:number,helper=false){
+ const p=s.p,x=p.xp,b=p.bag
+ if(!x.quest_radio||s.slot!=="normal"||p.dead)return false
+ switch(n){
+  case 2:return !x.done_stairs&&upstairsResidents(s).length>0
+  case 3:return !helper&&!x.done_window&&!p.f&&get(s,s.carry)?.kind==="bookcase"&&!behind(s,get(s,"window"))
+  case 4:return !x.done_gather&&!p.f&&s.items.some(i=>i.kind==="supply_wood"&&/^supply_(starter_yard|home)_/.test(i.id)&&readySite(s,i)&&Math.hypot(i.x-p.x,i.z-p.z)<16)
+  case 5:return !x.done_cook&&!b.clean_water
+  case 6:return !x.done_scrap&&!b.scrap&&available(s,"supply_abandoned_cars_scrap")&&available(s,"supply_residential_salvage_scrap")
+  case 7:return !helper&&!x.done_upgrade&&!b.nails
+  case 8:return s.day%3===0&&s.time>=day-T*Math.max(...B.clock.waveWarningsBeforeDusk)&&s.time<day&&!s.wave
+  default:return false
+ }
+}
 export class Radio {
  private marker=document.createElement("button")
  private caption=document.createElement("div")
@@ -31,24 +54,33 @@ export class Radio {
  private until=0
  private text=""
  private seen=new Set<number>()
+ private carried=0
+ private request=0
+ private requestedAt=0
+ private searching=0
+ private struggle=0
+ private checkAt=0
  private world=""
- private contact=false
+ private callAt=Infinity
+ private quietUntil=0
  private warned=false
  private owned=false
  private returning=false
  private wave=false
+ private warning=0
  private emergency=0
  private last=0
  private lastCue=0
- replay(s:State){if(this.owned&&this.lastCue)this.say(this.lastCue,s,true)}
+ replay(s:State){if(this.owned&&this.lastCue)this.broadcast(this.lastCue,s,true,this.helper)}
  get replayable(){return this.owned&&!!this.lastCue}
  private epoch=0
  private paused=0
  private arrow=document.createElement("span")
- constructor(private sound:Soundtrack,pick:()=>void){
+ private helper=false
+ constructor(private sound:Soundtrack,pick:()=>void,private remember:(cue:number)=>void){
    this.marker.className="table-radio"
    this.marker.setAttribute("aria-label","Pick up radio")
-   this.marker.innerHTML='<span aria-hidden="true">)))</span><i></i>'
+   this.marker.innerHTML='<span aria-hidden="true"><b>)</b><b>)</b><b>)</b></span><i></i>'
    this.marker.onclick=pick
    this.caption.className="radio-line"
    this.caption.role="status"
@@ -59,7 +91,7 @@ export class Radio {
      if(document.hidden){this.paused=performance.now();this.audio.pause()}
      else if(this.paused){
        const dt=performance.now()-this.paused
-       this.paused=0;this.began+=dt;this.next+=dt;this.until+=dt
+       this.paused=0;this.began+=dt;this.next+=dt;this.callAt+=dt;this.until+=dt
        if(this.clip)void this.audio.play().catch(()=>{})
      }
    })
@@ -70,17 +102,19 @@ export class Radio {
    this.audio.onended=null
    this.returning=false
    this.audio.pause()
+   if(this.carried)this.quietUntil=performance.now()+3500
    if(this.clip)this.sound.duck(false)
+   this.carried=0
    this.clip=undefined
    this.next=Infinity
    this.until=0
    this.caption.hidden=true
    this.marker.classList.remove("calling")
  }
- private play(clip:Clip){
+ private play(clip:Clip,cue=0){
    this.stop()
    const id=this.epoch
-   this.clip=clip;this.began=performance.now()
+   this.carried=cue;this.clip=clip;this.began=performance.now()
    const ctx=this.sound.context
    if(ctx&&!this.volume){
      this.volume=ctx.createGain()
@@ -88,7 +122,9 @@ export class Radio {
      ctx.createMediaElementSource(this.audio).connect(this.volume).connect(this.pan).connect(ctx.destination)
    }
    this.audio.muted=this.sound.silent
-   this.audio.src="/opening/"+clip+(clip==="stairs"?".mp3":".wav")
+   if(cue&&this.volume&&this.pan){this.volume.gain.value=1;this.pan.pan.value=0}
+   this.audio.volume=1
+   this.audio.src=cue?"/opening/cue"+cue+".wav":"/opening/"+clip+(clip==="stairs"?".mp3":".wav")
    this.audio.onended=()=>{if(this.epoch===id)this.finish()}
    if(!this.sound.silent)this.sound.duck(clip!=="static")
    void this.audio.play().catch(()=>{})
@@ -98,71 +134,99 @@ export class Radio {
    this.stop()
    this.returning=false
    if(intro)this.play("contact")
-   else if(this.contact)this.next=performance.now()+4000+4000*Math.random()
+   else if(!this.owned)this.next=performance.now()+4000+4000*Math.random()
  }
  private start(){
+   this.callAt=performance.now()+30000
    this.play("static")
    this.returning=true
  }
- say(n:number,s:State,replay=false){
-   if((!this.owned&&n!==8)||(!replay&&this.seen.has(n))||n!==8&&(this.clip||performance.now()<this.until))return
-   this.seen.add(n)
+ private broadcast(n:number,s:State,replay=false,helper=false){
+   if(!this.owned||!relevant(s,n,helper)||(!replay&&(this.seen.has(n)||s.p.xp[receipt(n)])))return
+   if(!replay&&n!==8&&performance.now()<this.quietUntil)return
+   if(n!==8&&(this.clip||performance.now()<this.emergency||this.wave))return
    this.lastCue=n
-   this.text=n===5&&s.p.bag.clean_water?help[n].split(".")[0]+".":help[n]
-   this.until=performance.now()+5500
+   this.seen.add(n)
+   this.play("contact",n)
+   if(!replay)this.remember(n)
  }
- requirements(s:State,inputs:Record<string,number>){
+ private ask(n:number){
+   if(!this.owned||this.clip||this.wave||this.seen.has(n))return
+   this.request=n;this.requestedAt=performance.now()
+ }
+ requirements(s:State,inputs:Record<string,number>,output=""){
    const {xp,bag}=s.p
    if(!xp.quest_radio||performance.now()<this.emergency||s.wave)return ""
    const short=(key:string)=>(inputs[key]||0)>(bag[key]||0)
    const n=!xp.done_cook&&(short("berry")||short("clean_water"))?5:
      !xp.done_scrap&&short("scrap")?6:!xp.done_upgrade&&short("nails")?7:0
    if(!n)return ""
-   this.lastCue=n
+   if(output==="meal"&&short("clean_water"))this.ask(5)
+   else if(output==="tool_rack"&&short("nails"))this.ask(7)
+   else if(short("scrap"))this.ask(6)
    return '<p class="radio-tip"><span aria-hidden="true">📻</span> '+(n===5&&bag.clean_water?help[n].split(".")[0]+".":help[n])+'</p>'
  }
- hint(msg:string,s:State){
-   const xp=s.p.xp
-   if(s.carry&&!xp.done_window&&/fit|blocked|closer|space/i.test(msg))this.say(3,s)
-   else if(!xp.done_gather&&/chop|axe/i.test(msg))this.say(4,s)
-   else if(!xp.done_cook&&/(?:need|missing).*(berr|water)/i.test(msg))this.say(5,s)
-   else if(!xp.done_scrap&&/(?:need|missing).*scrap/i.test(msg))this.say(6,s)
-   else if(!xp.done_upgrade&&/(?:need|missing).*nail/i.test(msg))this.say(7,s)
+ hint(msg:string,s:State,helper=false){
+   if(!helper&&s.carry&&/clear space beside|blocked|move closer|no clear path|not enough room|choose a spot closer|too far|open space/i.test(msg))this.ask(3)
+   else if(/chop!|need.*axe/i.test(msg))this.ask(4)
+   else if(/(?:need|missing).*scrap/i.test(msg))this.ask(6)
  }
- update(s:State,v:View,key:string,hidden:boolean){
+ update(s:State,v:View,key:string,hidden:boolean,helper=false){
+   this.helper=helper
    const t=performance.now(),p=s.p,x=p.xp,owned=!!x.quest_radio
    if(this.world!==key){
-     this.stop();this.marker.hidden=true;this.world=key;this.seen.clear();this.lastCue=0;this.emergency=0
-     this.contact=!!x.radio_contact;this.warned=!!x.radio_warned
-     this.owned=owned;this.returning=false;this.wave=false
-     if(this.contact&&!owned)this.next=t+4000+4000*Math.random()
+     this.stop();this.marker.hidden=true;this.world=key;this.seen.clear();this.request=this.struggle=this.searching=this.checkAt=0;this.lastCue=x.radio_last||0;this.emergency=0
+     this.callAt=t+5000;this.quietUntil=0;this.warned=!!x.radio_warned
+     this.owned=owned;this.returning=false;this.wave=false;this.warning=0
    }
    if(!key)return
    const alert=!!s.wave||(s.day%3===0&&s.time>=day-T*Math.max(...B.clock.waveWarningsBeforeDusk)&&s.time<day)
-   if(alert&&!this.wave){
+   const warning=alert&&!s.wave?B.clock.waveWarningsBeforeDusk.filter(seconds=>s.time>=day-T*seconds).length:0
+   if(alert&&(!this.wave||warning>this.warning&&!x.radio_h&&!this.seen.has(8))){
      if(this.clip)this.stop()
-     this.say(8,s,true);this.emergency=t+5500
-     if(!owned&&this.contact)this.next=t+8000
+     this.request=0
+     if(owned&&this.owned&&warning&&B.clock.waveWarningsBeforeDusk.some(seconds=>Math.abs(day-T*seconds-s.time)<2*T))this.broadcast(8,s)
+     this.text=help[8];this.until=this.emergency=t+5500
+     if(!owned)this.next=t+8000
    }
-   this.wave=alert
-   if(!owned&&x.radio_warned&&x.radio_contact&&!this.warned)this.contact=true
+   this.wave=alert;this.warning=warning
    if(owned!==this.owned){this.stop();this.owned=owned;this.marker.hidden=true;if(t<this.emergency){this.text=help[8];this.until=this.emergency}}
    if(!owned&&!this.warned&&x.radio_warned){
-     this.warned=true;this.returning=false;this.stop()
-     if(t<this.emergency){this.text=help[8];this.until=this.emergency;if(this.contact)this.next=t+8000}
+     this.callAt=t+30000;this.warned=true;this.returning=false;this.stop()
+     if(t<this.emergency){this.text=help[8];this.until=this.emergency;this.next=t+8000}
      else if(upstairsResidents(s).length)this.play("stairs")
-     else {this.text="Pick up the radio downstairs.";this.until=t+5000;if(this.contact)this.next=t+6000}
+     else {this.text="Pick up the radio downstairs.";this.until=t+5000;this.next=t+6000}
    }
-   if(!owned&&!this.contact&&x.radio_contact&&!this.clip&&!p.f&&!p.stair&&t>=this.emergency&&!s.wave){this.contact=true;this.start()}
-   if(owned&&t>=this.emergency&&!this.seen.has(2)&&!p.f&&Math.hypot(p.x-landingOn(s,0).x,p.z-landingOn(s,0).z)<1.7&&upstairsResidents(s).length)this.say(2,s)
+   if(!owned&&!this.clip&&!document.hidden&&!alert&&t>=this.emergency&&t>=this.callAt)this.start()
+   if(this.carried&&!relevant(s,this.carried,helper))this.stop()
+   if(this.lastCue&&!relevant(s,this.lastCue,helper))this.lastCue=0
+   if(owned&&!alert&&t>=this.emergency&&!document.hidden){
+     if(this.request){
+       const n=this.request;this.request=0
+       if(t-this.requestedAt<900)this.broadcast(n,s,false,helper)
+     }
+     if(!this.clip&&!hidden&&!p.f&&!p.stair&&!x.done_stairs&&!x.radio_b&&Math.hypot(p.x-landingOn(s,0).x,p.z-landingOn(s,0).z)<1.7)this.broadcast(2,s)
+     if(t>=this.checkAt){
+       this.checkAt=t+500
+       if(!hidden&&s.carry&&!x.radio_c&&relevant(s,3,helper)){
+         if(!this.struggle)this.struggle=t
+         else if(t-this.struggle>=12000)this.broadcast(3,s,false,helper)
+       }else this.struggle=0
+       const n=!hidden&&!p.f&&!p.stair&&!s.carry?(x.done_exit&&!x.done_gather&&!x.radio_d?4:x.done_garden&&!x.done_scrap&&!x.radio_f?6:0):0
+       if(!n||!relevant(s,n,helper))this.searching=0
+       else if(!this.searching)this.searching=t
+       else if(t-this.searching>=12000)this.broadcast(n,s)
+     }
+   }
 
-   if(!owned&&t>=this.emergency&&t>=this.next)this.play("static")
+   if(!owned&&!alert&&!document.hidden&&t>=this.emergency&&t>=this.next)this.play("static")
+   const track=broadcasts[this.carried]
    if(this.clip){
      this.audio.muted=this.sound.silent
-     if(t-this.began>duration[this.clip]*1000+350&&(this.audio.paused||this.audio.readyState<2||t-this.began>duration[this.clip]*1000+2000))this.finish()
+     if(t-this.began>(track?.seconds??duration[this.clip])*1000+350&&(this.audio.paused||this.audio.readyState<2||t-this.began>(track?.seconds??duration[this.clip])*1000+2000))this.finish()
    }
    if(t-this.last<33)return
-   if(owned&&this.caption.hidden&&t>=this.until)return
+   if(owned&&!this.clip&&this.caption.hidden&&t>=this.until)return
    this.last=t
    const pos=radioPosition(s),pt=v.screen(pos,.8-v.height),clip=this.clip
    const distant=!!p.stair||p.f!==0
@@ -175,15 +239,15 @@ export class Radio {
    if(clip){
      // A new clip can begin after this frame sampled t.
      const seconds=this.audio.currentTime||Math.max(0,t-this.began)/1000
-     this.text=lines[clip].findLast(a=>a[0]<=seconds)?.[1]??lines[clip][0][1]
+     this.text=(track?.lines??lines[clip]).findLast(a=>a[0]<=seconds)?.[1]??lines[clip][0][1]
      const d=Math.hypot(pos.x-p.x,pos.z-p.z)
-     const level=Math.max(clip==="stairs"?.6:.08,Math.min(1,4/(1+d)))
+     const level=track?1:Math.max(clip==="stairs"?.6:.08,Math.min(1,4/(1+d)))
      if(this.volume&&this.pan){
        this.volume.gain.value=level
-       this.pan.pan.value=Math.max(-.85,Math.min(.85,pt.x/innerWidth*2-1))
+       this.pan.pan.value=track?0:Math.max(-.85,Math.min(.85,pt.x/innerWidth*2-1))
      }else this.audio.volume=level
    }
-   this.caption.hidden=hidden||(!clip&&t>=this.until)
+   this.caption.hidden=(hidden&&clip==="static")||(!clip&&t>=this.until)
    if(!this.caption.hidden){
      this.arrow.classList.toggle("pulse",owned&&!v.reduced)
      this.arrow.textContent=owned?"📻 ":this.warned?"➤ ":""

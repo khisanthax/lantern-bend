@@ -58,7 +58,7 @@ for(const [i,name] of filesIn.entries()){
 }
 
 import {writeFileSync} from "node:fs"
-const derived=readdirSync(dest).sort().map(name=>{
+const derived=readdirSync(dest).filter(name=>!/^cue[2-8]\.wav$/.test(name)).sort().map(name=>{
  if(!/^(?:(?:action(?:[2349]|1[0-6])-[0-3]|label[678]-[0-3]|title(?:[1-9]|1[0-6])|main[0-3]|settings[0-3]|paper|gramophone|night)\.webp|intro\.mp4|stairs\.mp3|contact\.wav|static\.wav)$/.test(name))throw Error("Unexpected opening asset")
  const data=readFileSync(join(dest,name))
  return {name,hash:createHash("sha256").update(data).digest("hex"),bytes:data.length}

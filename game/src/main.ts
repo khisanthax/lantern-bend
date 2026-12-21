@@ -16,6 +16,7 @@ import "./furniture.css"
 import { Soundtrack } from "./audio"
 import { dispatch, localSession } from "./session"
 import {strengthen,maximum,repairInfo,repairable,heavyKinds,alignment,openings,exteriorKinds,exteriorAlignment} from "./defense"
+import {nearestSupply,supplyGoal,readySite,stock,yardSite} from "./yard"
 import {quests as routeQuests,legacy,canDefer,recommended,progress,completed,unlocked,toggleTrack,journalRevision} from "./journal"
 import "./journal.css"
 import {combatRules} from "./combat"
@@ -387,7 +388,7 @@ sharedStatus.hidden=true
 sharedStatus.setAttribute("role","status")
 document.body.append(sharedStatus)
 const sound = new Soundtrack(() => s.wave > 0, prefix)
-const radio=new Radio(sound,()=>cmd({type:"lesson",key:"radio"}))
+const radio=new Radio(sound,()=>cmd({type:"lesson",key:"radio"}),cue=>cmd({type:"broadcast",cue}))
 document.addEventListener("pointerdown", () => sound.unlock())
 document.addEventListener("pointerup", () => sound.unlock())
 document.addEventListener("touchend", () => sound.unlock(), { passive: true })
@@ -439,7 +440,7 @@ function events() {
       if (streaming && ev.text.includes("discovered") && ev.text.startsWith(stops[track]?.name ?? "—"))
         track = -1
       if(!earned)say(ev.text)
-      radio.hint(ev.text,s)
+      radio.hint(ev.text,s,!!sharedClient&&sharedRole==="helper")
       sound.effect(ev.text)
       if (
         ev.text.startsWith("Upstairs") ||
@@ -686,10 +687,11 @@ function close(resume = true) {
 }
 let pick = 1,
   track = -1
+let nextSupplyCheck=0
 function questRequirements(id:string){
  const recipeId=({hand:"pick",weapon:"bat",trade:"nails",sewing:"sewing_table",boil:"clean_water",cook:"meal",trap:"slow_mat"} as Record<string,string>)[id]
  const material=({gather:"wood",stone:"stone",fiber:"fiber",berries:"berry",garden:"berry",water:"raw_water",scrap:"scrap",mine:"iron"} as Record<string,string>)[id]
- const source=material?s.items.filter(i=>i.kind==="supply_"+material&&i.on&&(kit(s).depleted[i.id]||0)<=s.day&&(id!=="garden"||i.id.includes("residential_gardens"))&&(id!=="mine"||i.id.includes("rocky_forest"))).sort((a,b)=>dist(a,s.p)-dist(b,s.p))[0]:undefined
+ const source=nearestSupply(s,id)
  const available=source?"<p>Available near ("+Math.round(source.x)+", "+Math.round(source.z)+") · "+Math.round(dist(source,s.p))+" m</p>":material?"<p>Check another area or choose another task while supplies return.</p>":""
  const r=recipeId?recipeFor(recipeId):undefined
  const requiredTool=({bat:"Wooden bat",aim:"Slingshot · ∞ ammunition",timber:"Axe",water:"Cup or bucket",cover:"Slingshot or crossbow",kill:"Weapon",window:"Heavy furniture",door:"Heavy furniture",repair:"Wood or scrap"} as Record<string,string>)[id]
@@ -1075,8 +1077,8 @@ function renderPanel() {
  (site?'<section class="improve">'+(sharedClient&&sharedRole==="helper"?"<p>Ask the owner for construction permission to move or upgrade this station.</p>":btn("shiftstation","Move","Armchair"))+(up?
  '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+(p.bag[k]||0)+'/'+n+((p.bag[k]||0)>=n?" ✓":"")+'</span>').join("")+'</div>'+
  btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft||!!sharedClient&&sharedRole==="helper"?"<button disabled":"<button")+
- '<b>'+missing(up)+'</b>'+(sharedClient&&sharedRole==="helper"?"":radio.requirements(s,up.inputs))+'<details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
- '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+radio.requirements(s,active.inputs)+
+ '<b>'+missing(up)+'</b>'+(sharedClient&&sharedRole==="helper"?"":radio.requirements(s,up.inputs,up.output))+'<details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
+ '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+radio.requirements(s,active.inputs,active.output)+
       '<div class="plans">' +
       list
         .map(
@@ -1135,6 +1137,10 @@ function renderPanel() {
         : btn("window", "Kitchen window", "Star") +
           btn("back", "Back yard", "Sun") +
           btn("front", "Front door") +
+          (Math.hypot(s.p.x,s.p.z)<24&&s.items.some(yardSite)?["wood","fiber","stone","scrap","berry","resin"].map(k=>{
+            const pile=nearestSupply(s,({wood:"gather",berry:"berries"} as Record<string,string>)[k]||k,true)
+            return pile&&yardSite(pile)?btn("patch-"+k,friendly(k)+" · "+stock(s,pile)+" left",supplyIcon(k)):""
+          }).join(""):"")+
           btn("tree", "Chop a tree", "Axe") +
           btn("fiber", "Find fiber") +
           btn("stone", "Gather stone", "Mountain") +
@@ -1178,6 +1184,7 @@ function nearest(kind?: string) {
   let nearest2 = Infinity
   for (const item of s.items) {
     if (item.f !== s.p.f || !item.on || item.id === s.carry || item.gone >= 0) continue
+    if(yardSite(item)&&!readySite(s,item))continue
     if (kind ? item.kind !== kind : ["rug", "moon", "stars", "locked"].includes(item.kind)) continue
     const d = (item.x - s.p.x) ** 2 + (item.z - s.p.z) ** 2
     if (d < nearest2) {
@@ -1263,6 +1270,14 @@ function doAction(key: string) {
   if(parts[0]==="jtab"){journalTab=parts[1];journalSelected="";if(sharedClient)cmd({type:"journal-settings",tab:Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab)),selected:0});else{s.p.xp.journal_tab=Math.max(0,["Active","Upcoming","Completed"].indexOf(journalTab));s.p.xp.journal_selected=0;g.changed=true}renderPanel();return}
   if(parts[0]==="jdetail"){const q=quests.find(q=>q.id===parts[1]);if(q){journalSelected=q.id;journalTab=completed(s,q)?"Completed":unlocked(s,q)?"Active":"Upcoming";if(sharedClient)cmd({type:"journal-settings",selected:q.order+1,tab:["Active","Upcoming","Completed"].indexOf(journalTab)});else{s.p.xp.journal_selected=q.order+1;s.p.xp.journal_tab=["Active","Upcoming","Completed"].indexOf(journalTab);g.changed=true}open("journal")}return}
   if(parts[0]==="later"){cmd({type:"journal-later",id:parts[1]});close();return}
+  if(parts[0]==="patch"){
+    const goal=({wood:"gather",berry:"berries"} as Record<string,string>)[parts[1]]||parts[1]
+    const i=nearestSupply(s,goal,true)
+    close()
+    if(i&&yardSite(i))use(i.id)
+    else say("Check another patch while supplies renew.")
+    return
+  }
   if(parts[0]==="jtrack"){const q=quests.find(q=>q.id===parts[1]);if(q){if(sharedClient)cmd({type:"journal-track",id:q.id});else {toggleTrack(s,q);g.changed=true}renderPanel()}return}
   if(parts[0]==="jlocate"){const q=quests.find(q=>q.id===parts[1]);if(q){if(q.location==="Forest"||q.location==="Yard"||q.location==="Outdoors"){pick=q.location==="Forest"?1:0;open("map")}else open("nearby")}return}
   if (parts[0] === "item") {
@@ -2396,8 +2411,15 @@ function frame(t: number) {
   view.ghost = ghost
   view.rot = rot
   view.showShot(s,g.shot)
+  if(t>=nextSupplyCheck){
+    nextSupplyCheck=t+400
+    const tracked=s.slot==="normal"&&!s.p.f&&!s.p.stair&&routeQuests.find(q=>s.p.xp["track_"+q.id]&&!completed(s,q)&&supplyGoal(q.id))
+    const site=tracked&&nearestSupply(s,tracked.id)
+    view.supplyRing.visible=!!site&&!houseRender
+    if(site){view.supplyRing.position.set(site.x,.1,site.z);view.supplyRing.scale.setScalar(1.8)}
+  }
   view.draw(houseRender??s, dt, t,!!houseRender)
-  radio.update(s,view,(!startPending&&!worldLoading&&!recovery&&s.slot==="normal"&&(localStarted||sharedClient?.state))?(sharedClient?.id||"personal"):"",!!panel)
+  radio.update(s,view,(!startPending&&!worldLoading&&!recovery&&s.slot==="normal"&&(localStarted||sharedClient?.state))?(sharedClient?.id||"personal"):"",!!panel,!!sharedClient&&sharedRole==="helper")
   placeName(view, !!s.p.dead)
   if (!readout.hidden) {
     const text = meter.sample(t)

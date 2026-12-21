@@ -23,3 +23,7 @@ After npm ci and before building, verify all 26 SHA256SUMS entries and run `node
 ## Opening v2
 
 Extract the authorized v2 bundle and both nested artwork packages in private staging. Keep the source files intact. After restoring earlier dependencies, run `node tools/prepare-opening.mjs .work/op2` with the private staging directory as argument before building. Check the 71 generated entries against the private manifest. Never publish that manifest, the archive or generated images and recordings. Keep opening media behind the authenticated Worker.
+
+## Broadcast supplement
+
+After preparing opening v2, run `node tools/prepare-radio.mjs <private-supplement-directory>`. It verifies the ten inputs against the pinned manifest, derives private timed captions and adds seven unchanged WAVs to the verified opening set. Expect 78 files. Keep both packages, generated captions, runtime audio, receipts and captures private.

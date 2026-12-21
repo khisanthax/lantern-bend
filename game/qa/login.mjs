@@ -181,6 +181,13 @@ async function newPlayer(identity = "fixture",standalone=false) {
   })
   if(!process.argv.includes("opening"))await c.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
   if(standalone)await c.addInitScript(()=>Object.defineProperty(navigator,"standalone",{get:()=>true,configurable:true}))
+  if(process.argv.includes("radio-test"))await c.addInitScript(()=>{
+    window.Audio=class extends Audio{
+      constructor(){super();this.addEventListener("playing",()=>{
+        if(this.src.endsWith("/stairs.mp3"))console.info("Landing warning playing")
+      })}
+    }
+  })
   if(endurance)await c.addInitScript(instrumentRoom)
   if(process.argv.includes("moans"))await c.addInitScript(()=>{
     if(typeof AudioContext==="undefined")return
@@ -892,7 +899,39 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
-    if(process.argv.includes("moans")&&combat){
+    if(process.argv.includes("yard-test")){
+      const all=task=>Promise.all(clients.map(task))
+      const visit=async key=>all(async p=>{
+        await button(p,"map").click()
+        await button(p,"nearby").click()
+        await button(p,key).click()
+      })
+      const gathered=(key,n)=>until(()=>clients.every(p=>actions.get(p).state.p.bag[key]>=n),"all four gathered "+key,35000)
+      await visit("fiber")
+      await until(()=>clients.every(p=>actions.get(p).state.items.some(i=>i.id==="supply_home_west_scrap")),"yard loaded",30000)
+      for(const [key,n] of [["wood",10],["stone",6],["scrap",5]]){
+        await visit("patch-"+key)
+        await gathered(key,n)
+      }
+      await all(async p=>{
+        await button(p,"craftMenu").click()
+        await button(p,"plan-pick").click()
+        await button(p,"make-pick").click()
+      })
+      await gathered("pick",1)
+      await all(async(p,i)=>{
+        if(await button(p,"close").isVisible())await button(p,"close").click()
+        await p.screenshot({path:".work/yard-client-"+i+".png"})
+      })
+      await visit("cupboard")
+      await all(async p=>{
+        await button(p,"store-pick").click()
+        await button(p,"close").click()
+      })
+      console.log("Four signed players gathered at renewable sites and crafted picks via UI")
+    }
+    if(process.argv.includes("yard-test"))assert.deepEqual(errors,[])
+    else if(process.argv.includes("moans")&&combat){
       // Invitation navigation creates a new document. Unlock each listener by playing.
       await Promise.all(clients.map(p=>button(p,"jump").click()))
       await until(()=>clients.every(p=>actions.get(p).state.wave>0),"shared wave",110000)
@@ -907,6 +946,18 @@ try {
       await Promise.all(clients.slice(0,2).map(p=>p.locator(".table-radio").click()))
       await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.quest_radio===1),"two pickups",15000)
       for(const p of clients.slice(2))assert(!actions.get(p).state.p.xp.quest_radio)
+      const starts=new Map()
+      const heard=clients.map(p=>{
+        p.on("console",m=>{
+          if(m.text()==="Landing warning playing"){
+            const actor=actions.get(p).state.p
+            starts.set(p,[actor.f,!!actor.stair])
+          }
+        })
+        const clips=new Set()
+        p.on("response",r=>{const name=new URL(r.url()).pathname.split("/").at(-1);if(r.ok()&&["cue2.wav","stairs.mp3"].includes(name))clips.add(name)})
+        return clips
+      })
       // Observe the transient cue during ascent, before waiting for the slowest arrival.
       await Promise.all([
         ...clients.slice(2).map(async(p,i)=>{
@@ -918,6 +969,9 @@ try {
       await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"four upstairs",45000)
       for(const [i,p] of clients.entries()){
         assert.equal(!!actions.get(p).state.p.xp.radio_warned,i>=2)
+        assert.deepEqual(starts.get(p),i>=2?[0,false]:undefined)
+        assert.deepEqual([...heard[i]],[i>=2?"stairs.mp3":"cue2.wav"])
+        assert.equal(!!actions.get(p).state.p.xp.radio_b,i<2)
         await p.screenshot({path:".work/four-radio-"+i+".png"})
       }
       console.log(mode,"four signed radio listeners, two collected, two warned")
@@ -955,7 +1009,7 @@ try {
       await Promise.all(climbing.map(p=>button(p,"stairs").click()))
       await until(()=>climbing.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"upstairs from first floor",45000)
     }
-    if(process.argv.includes("moans"))assert.equal(clients.length,4)
+    if(process.argv.includes("moans")||process.argv.includes("yard-test"))assert.equal(clients.length,4)
     else if(accountExpansion){
       const state=p=>actions.get(p).state
       for(const jumper of clients){

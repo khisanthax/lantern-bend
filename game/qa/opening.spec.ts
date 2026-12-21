@@ -70,3 +70,20 @@ for(const [key,message,goal] of [["berry","Three berries","cook"],["scrap","aban
   assert.equal(read(),"")
  })
 }
+
+test("missed radio is heard while still downstairs even when turning back without climbing",()=>{
+ const s=fresh("normal"),g=new Game(s),p=s.p
+ g.command({type:"use",id:"stairs-down"})
+ for(let j=0;j<150&&!p.xp.radio_warned;j++)g.tick()
+ assert.equal(p.xp.radio_warned,1)
+ assert.equal(p.f,0)
+ assert.ok(!p.stair&&!p.xp.done_stairs)
+ const distance=Math.hypot(p.x-1,p.z+.55)
+ assert.ok(distance>1.3&&distance<=1.6)
+ g.command({type:"walk",to:{x:p.x,z:p.z}})
+ for(let j=0;j<30;j++)g.tick()
+ assert.ok(!p.stair)
+ g.command({type:"walk",to:{x:-3,z:1}})
+ for(let j=0;j<80;j++)g.tick()
+ assert.ok(p.x<0&&!p.stair&&p.xp.radio_warned===1)
+})

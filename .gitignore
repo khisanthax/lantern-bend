@@ -102,3 +102,6 @@ Lantern-Bend-*.json
 /game/src/workshop.private.json
 
 /game/public/illustrated/
+
+/game/public/opening/
+/game/src/broadcasts.private.ts
