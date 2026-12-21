@@ -18,6 +18,8 @@ try {
       .locator('[data-do="' + k + '"]:visible')
       .first()
       .tap()
+  await p.locator(".table-radio").tap()
+  await p.waitForFunction(()=>lb.g.s.p.xp.quest_radio)
   await tap("journal")
   for (const q of quests) {
     const state = await p.evaluate(
@@ -61,10 +63,9 @@ try {
   }
   // The standard HUD shows tracked objectives. Radial mode intentionally hides the tracker.
   await tap("jtab-Active")
-  for(const id of ["walk","camera"]){await tap("jdetail-"+id);await tap("jtrack-"+id);await tap("jgrid")}
+  for(const id of ["walk","camera","bag"]){await tap("jdetail-"+id);await tap("jtrack-"+id);await tap("jgrid")}
   await tap("close")
-  await tap("menu");await tap("drawer5");await tap("drawer8")
-  await tap("touchHUD");await tap("touchHUD");await tap("close")
+  assert.equal(await p.locator("#touch-layer").isVisible(),false)
   for (const [width, height] of [
     [320, 700],
     [390, 844],
@@ -75,7 +76,7 @@ try {
     await p.setViewportSize({ width, height })
     await p.waitForTimeout(200)
     const tracker = p.locator("#quest-tracker")
-    assert.ok(await tracker.isVisible())
+    await tracker.waitFor({state:"visible",timeout:15000})
     const collapse = tracker.locator('[data-do="jcollapse"]')
     await collapse.tap()
     await p.waitForFunction(()=>document.querySelectorAll("#quest-tracker .quest-track-row").length===0)

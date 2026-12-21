@@ -4,7 +4,7 @@ import data from "./workshop.private.json"
 import { initial, prop, dist, label, type Item, T } from "./content"
 import { stops } from "./district"
 import { obstacles, valid } from "./nav"
-import { fits, capacity, kit, friendly } from "./workshop"
+import { kit, friendly } from "./workshop"
 import type { State } from "./sim"
 import { tier } from "./gear"
 
@@ -75,7 +75,6 @@ export function gather(s: State, i: Item) {
         : 1
       : 2
   if(!amount)return "Picked clean · More grows every 10 minutes"
-  if (!fits(b, k, amount, capacity(s))) return "Store items to free bag space"
   if(patch&&!withdraw(s,i,amount))return "Wait until ready"
   b[k] = (b[k] || 0) + amount
   if(!tool && (k==="wood"||k==="fiber"))record(s,k+"_hand",amount)

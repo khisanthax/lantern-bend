@@ -114,6 +114,10 @@ Optimize for verified completion per unit of AI usage. These practices apply alo
 9. Use proportionate reasoning and the simplest reliable implementation. Prefer lower-cost models or lower reasoning effort for routine work where available. Escalate for complexity, repeated failures or material risk.
 10. Continue autonomously. Never restart completed work, invalidate valid evidence, weaken authentication or save integrity, omit required acceptance tests, or bypass independent approval and deployment safeguards to reduce usage.
 
+## Permanent quest clarity
+
+Every quest must clearly identify its successful gameplay action, location, requirements and independent completion steps. Give platform-specific control guidance and preserve existing out-of-order and previous-save credit.
+
 ## Permanent interpretation of owner intent
 
 Implement the owner's stated gameplay intent faithfully. Non-aggressive does not mean invulnerable. Optional does not mean disabled. Safe does not mean non-interactive.

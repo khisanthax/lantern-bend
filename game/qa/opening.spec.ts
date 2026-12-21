@@ -61,6 +61,7 @@ for(const [key,message,goal] of [["berry","Three berries","cook"],["scrap","aban
   const s=fresh("normal"),radio=Object.create(Radio.prototype) as Radio
   const read=()=>radio.requirements(s,{[key]:3})
   s.p.bag[key]=0
+  s.storage[key]=0
   assert.equal(read(),"")
   s.p.xp.quest_radio=1
   assert.ok(read().includes(message))

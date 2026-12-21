@@ -1,3 +1,5 @@
+import {ingredientCount} from "./workshop"
+import type {Item} from "./content"
 import {broadcasts} from "./broadcasts.private"
 import {behind} from "./defense"
 import {get} from "./sim"
@@ -80,6 +82,7 @@ export class Radio {
  constructor(private sound:Soundtrack,pick:()=>void,private remember:(cue:number)=>void){
    this.marker.className="table-radio"
    this.marker.setAttribute("aria-label","Pick up radio")
+   this.marker.title="Radio"
    this.marker.innerHTML='<span aria-hidden="true"><b>)</b><b>)</b><b>)</b></span><i></i>'
    this.marker.onclick=pick
    this.caption.className="radio-line"
@@ -154,10 +157,10 @@ export class Radio {
    if(!this.owned||this.clip||this.wave||this.seen.has(n))return
    this.request=n;this.requestedAt=performance.now()
  }
- requirements(s:State,inputs:Record<string,number>,output=""){
+ requirements(s:State,inputs:Record<string,number>,output="",station?:Item){
    const {xp,bag}=s.p
    if(!xp.quest_radio||performance.now()<this.emergency||s.wave)return ""
-   const short=(key:string)=>(inputs[key]||0)>(bag[key]||0)
+   const short=(key:string)=>(inputs[key]||0)>ingredientCount(s,key,station)
    const n=!xp.done_cook&&(short("berry")||short("clean_water"))?5:
      !xp.done_scrap&&short("scrap")?6:!xp.done_upgrade&&short("nails")?7:0
    if(!n)return ""

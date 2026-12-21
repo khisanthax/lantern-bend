@@ -114,3 +114,6 @@ aside.compact .panel-actions button[data-do^=gearinfo]{text-transform:capitalize
  aside.compact header{height:48px}
  aside.compact .phonograph{width:72%}
 }
+
+.bag-pages{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0}
+.bag-pages button{min-width:48px;min-height:48px}

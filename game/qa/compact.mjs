@@ -6,7 +6,8 @@ mkdirSync(root,{recursive:true})
 const b=await (wk?webkit:chromium).launch(wk?{}:{channel:"chrome"})
 try{
 for(const [width,height] of (wk?[[1024,768],[390,844],[844,390]]:[[1888,786],[320,568],[412,915],[1366,768],[768,1024]])){
- const p=await b.newPage({viewport:{width,height},hasTouch:true})
+ const agent=Math.min(width,height)<600?"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1":undefined
+ const p=await b.newPage({viewport:{width,height},hasTouch:true,...(agent?{userAgent:agent}:{})})
  p.setDefaultTimeout(5500)
  const errors=[]
  p.on("pageerror",e=>errors.push(e.message))
@@ -56,6 +57,7 @@ for(const [width,height] of (wk?[[1024,768],[390,844],[844,390]]:[[1888,786],[32
   if(await launcher.isVisible()){await launcher.tap();await p.locator('[data-radial-action="'+key+'"]').tap()}
   else await tap(key)
  }
+ await p.locator(".table-radio").tap();await p.waitForFunction(()=>lb.g.s.p.xp.quest_radio)
  await quick("journal");await snap("Journal")
  await tap("jdetail-bag");await tap("jtrack-bag");await tap("jgrid");await tap("nextpage");await tap("prevpage");await tap("close")
  await quick("bag");await tap("equipmentGrid");await snap("Equipment")

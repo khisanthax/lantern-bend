@@ -4,7 +4,7 @@ import { freshLegacy as fresh, Game, known, travelReason, validate, get } from "
 import { stops } from "../src/district"
 import { laneView, packWorld, readWorld } from "../src/townSave"
 
-test("grove depletion, missing tools, pack limit and 2/5/10 day regrowth", () => {
+test("grove depletion, missing tools, unlimited bag and 2/5/10 day regrowth", () => {
   const g = new Game(fresh("normal")),
     s = g.s
   const nodes = s.items.filter((i) => i.id.startsWith("grove_"))
@@ -32,9 +32,8 @@ test("grove depletion, missing tools, pack limit and 2/5/10 day regrowth", () =>
     const start = s.p.bag.wood
     s.p.bag.wood = 5000
     harvest(i.id)
-    assert.equal(i.gone, -1)
-    s.p.bag.wood = start
-    harvest(i.id)
+    assert.equal(s.p.bag.wood,kind==="tree"?5004:5000)
+    s.p.bag.wood = start+(kind==="tree"?4:0)
     assert.equal(i.gone, 1)
     harvest(i.id)
     assert.equal(i.gone, 1)

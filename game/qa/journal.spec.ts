@@ -36,13 +36,15 @@ test("all rewards once, out of order and distinct stations",()=>{
 })
 test("tracking stays within three and prioritizes defense during waves",()=>{
  const s=fresh("normal")
- for(const q of quests.slice(0,4))toggleTrack(s,q)
+ assert.deepEqual(recommended(s).map(q=>q.id),["radio"])
+ record(s,"radio");award(s)
+ for(const q of quests.slice(1,5))toggleTrack(s,q)
  assert.equal(quests.filter(q=>s.p.xp["track_"+q.id]).length,3)
- assert.deepEqual(recommended(s).map(q=>q.id),quests.slice(0,3).map(q=>q.id))
+ assert.deepEqual(recommended(s).map(q=>q.id),quests.slice(1,4).map(q=>q.id))
  s.wave=1
  assert.ok(recommended(s).every(q=>q.chapter>=5))
  s.wave=0
- assert.deepEqual(recommended(s).map(q=>q.id),quests.slice(0,3).map(q=>q.id))
+ assert.deepEqual(recommended(s).map(q=>q.id),quests.slice(1,4).map(q=>q.id))
 })
 test("all approved initial durability and layered defense state; repair exact once",()=>{
  const s=fresh("practice"),g=new Game(s)

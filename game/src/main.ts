@@ -1,4 +1,5 @@
 import {illustrate} from "./illustrations"
+import {InteractionMarkers} from "./interactions"
 import {restoreAppearance,setAppearance} from "./avatar-continuity"
 import { creator } from "./creator"
 import town from "./town.json"
@@ -21,9 +22,9 @@ import {quests as routeQuests,legacy,canDefer,recommended,progress,completed,unl
 import "./journal.css"
 import {combatRules} from "./combat"
 import {extraHealth,deployable,weapon,gearSlot} from "./gear"
-import {kit,capacity,stations,level,upgrades,reason,stationFor,packs} from "./workshop"
+import {kit,stations,level,upgrades,reason,stationFor,packs,ingredientCount,houseStock} from "./workshop"
 import materialGuide from "./workshop.private.json"
-import { available, friendly, slots, recipeFor } from "./kitchen"
+import { available, friendly, recipeFor } from "./kitchen"
 import {
   createElement,
   Apple,
@@ -70,7 +71,7 @@ import {
   Footprints,
   Star,
   Undo2,
-  UsersRound,
+  UsersRound, Anvil, Scissors, Settings, FlaskConical,
 } from "lucide"
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
 import { day, ticksUntilDawn, T, dist, label, look as appearanceSchema, pos, type Point, type Look } from "./content"
@@ -136,7 +137,7 @@ const icons = {
   Footprints,
   Star,
   Undo2,
-  UsersRound,
+  UsersRound, Anvil, Scissors, Settings, FlaskConical,
 }
 type Icon = keyof typeof icons
 const objectiveIcons:Record<string,Icon>={radio:"Volume2",camera:"RotateCw",journal:"BookOpen",cupboard:"Archive",store:"Package",stove:"CookingPot",inspect:"Square",workshop:"Hammer",bat:"Swords",swing:"Swords",target:"Shield",rest:"BedDouble",sleep:"Moon",look:"Shirt",move:"Armchair",window:"Square",map:"Map",exit:"DoorClosed",fiber:"Flower2",hand:"Hammer",pine:"TreePine",berries:"Cherry",water:"GlassWater",care:"Heart",trap:"Shield",weapon:"Swords",door:"DoorClosed",neighbor:"House",garden:"Flower2",scrap:"Box",landmark:"Map",trade:"Hammer",upgrade:"Hammer",sewing:"Shirt",forest:"TreePine",timber:"Axe",mine:"Mountain",cover:"Shield",wave:"Moon",repair:"Hammer"}
@@ -217,7 +218,6 @@ const clock = (ticks: number) => {
 }
 const shortAlerts: [string, string][] = [
   ["Chopping requires", "Axe · Missing"],
-  ["Your bag is full", "Bag · Full"],
   ["Move away from zombies", "⚠ Danger"],
   ["Fast travel is locked", "⚠ Wave"],
   ["Stand up, finish", "Busy"],
@@ -432,6 +432,7 @@ function use(id?: string) {
   view.focus = null
   cmd({ type: "use", id })
 }
+const furnitureMarkers=new InteractionMarkers(name=>ico(name as Icon),id=>{if(!panel&&!s.carry)use(id)})
 function events() {
   if(questRewardWorld!==s){questRewardWorld=s;questRewards.length=0;questRewardUntil=0;questReward.hidden=true}
   for (const ev of g.events.splice(0)) {
@@ -607,7 +608,7 @@ async function enterShared(id:string){
     if(panel==="storage")data=[s.storage,s.p.bag]
     else if(panel==="bag")data=[s.p.bag,kit(s).quick,kit(s).weapon,kit(s).wear,kit(s).pack]
     else if(panel==="journal")data=s.p.xp
-    else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.p.xp,!!s.craft,g.station,get(s,g.station)?.charges,get(s,g.station)?.f,get(s,g.station)?.on]
+    else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.storage,s.p.xp,!!s.craft,g.station,get(s,g.station)?.charges,get(s,g.station)?.f,get(s,g.station)?.on]
     else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
     else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f||i.gone===storedFurniture).map(i=>[i.id,i.x,i.z,i.hp,i.on,i.gone])]
     const key=panel+JSON.stringify(data)
@@ -656,7 +657,7 @@ async function loadPersonalAfterConnectionFailure(message:string){
 }
 let backupRevision:State|undefined,canHost=false
 let inviteFromDrawer=false,createFromDrawer=false
-let gridPage=0,gearOpen=false,detailOpen=false
+let gridPage=0,bagPage=0,gearOpen=false,detailOpen=false
 let drawer=1,helpPage=-1,backupAvailable=false
 const parentPage:Record<number,number>={2:1,3:2,4:2,5:1,6:5,7:5,8:5,9:2,10:9,11:9,12:1,14:1,15:2,16:5}
 function navigateDrawer(page:number){
@@ -693,16 +694,23 @@ let pick = 1,
   track = -1
 let nextSupplyCheck=0
 function questRequirements(id:string){
+ if(id==="camera"&&s.slot==="normal"){
+  const touch=navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches
+  return `<div class="quest-steps"><p>${s.p.xp.quest_rotate?"✓":"○"} Rotate — ${touch?"Drag the view with one finger.":"Drag with the mouse to orbit."}</p><p>${s.p.xp.quest_zoom?"✓":"○"} Zoom — ${touch?"Pinch with two fingers or tap + / −.":"Scroll the wheel or use + / −."}</p></div>`
+ }
  const recipeId=({hand:"pick",weapon:"bat",trade:"nails",sewing:"sewing_table",boil:"clean_water",cook:"meal",trap:"slow_mat"} as Record<string,string>)[id]
  const material=({gather:"wood",stone:"stone",fiber:"fiber",berries:"berry",garden:"berry",water:"raw_water",scrap:"scrap",mine:"iron"} as Record<string,string>)[id]
  const source=nearestSupply(s,id)
  const available=source?"<p>Available near ("+Math.round(source.x)+", "+Math.round(source.z)+") · "+Math.round(dist(source,s.p))+" m</p>":material?"<p>Check another area or choose another task while supplies return.</p>":""
- const r=recipeId?recipeFor(recipeId):undefined
+ const r=id==="upgrade"?upgrades.find(r=>r.station==="workbench"&&r.level===1):recipeId?recipeFor(recipeId):undefined
  const requiredTool=({bat:"Wooden bat",aim:"Slingshot · ∞ ammunition",timber:"Axe",water:"Cup or bucket",cover:"Slingshot or crossbow",kill:"Weapon",window:"Heavy furniture",door:"Heavy furniture",repair:"Wood or scrap"} as Record<string,string>)[id]
+ const radioFirst=s.slot==="normal"&&id!=="radio"&&!s.p.xp.quest_radio?"<p>First: Take your radio downstairs.</p>":""
  const alternative=sharedClient&&sharedRole==="helper"&&["move","door","trap","window","upgrade","sewing"].includes(id)?"<p>Helper · Inspect the nearby build or let a teammate finish it.</p>":""
- return available+alternative+(requiredTool?`<p>Bring ${requiredTool}</p>`:"")+(r?`<p>${friendly(r.station)} · ${Object.entries(r.inputs).map(([key,n])=>itemSourceCount(key,n)).join(" · ")}</p>`:"")
+ const steps=({bag:{bag:"Open Bag",inspect:"Select an item"},welcome:{west:"West bedroom",east:"East bedroom",office:"Office"},care:{eat:"Eat",drink:"Drink"},trap:{mat:"Craft slow mat",trap_place:"Place slow mat"}} as Record<string,Record<string,string>>)[id]
+ const checklist=steps?`<div class="quest-steps">${Object.entries(steps).map(([key,name])=>`<p>${s.p.xp["quest_"+key]?"✓":"○"} ${name}</p>`).join("")}</div>`:""
+ return radioFirst+checklist+available+alternative+(requiredTool?`<p>Bring ${requiredTool}</p>`:"")+(r?`<p>${friendly(r.station)} · ${Object.entries(r.inputs).map(([key,n])=>itemSourceCount(key,n)).join(" · ")}</p>`:"")
 }
-function itemSourceCount(key:string,n:number){return `${friendly(key)} ${s.p.bag[key]||0}/${n}`}
+function itemSourceCount(key:string,n:number){return `${friendly(key)} ${ingredientCount(s,key)}/${n}`}
 let journalSelected=""
 let journalTab="Active"
 function open(name: string) {
@@ -736,7 +744,7 @@ function open(name: string) {
     recipe = ""
   }
   pad.reset()
-  if(panel!==name){gearOpen=false;gridPage=0}
+  if(panel!==name){gearOpen=false;gridPage=0;bagPage=0}
   panel = name
   journalTracker.hidden=true
   if(s.slot==="normal"&&(name==="journal"||name==="town"||name==="map"))cmd({type:"lesson",key:name==="journal"?"journal":"map"})
@@ -968,6 +976,8 @@ function renderPanel() {
     const id = chosen,
       equipped = kit(s).weapon||p.held||"bat"
     const items = Object.entries(p.bag).filter(([, n]) => n > 0)
+    const pageCount=Math.max(1,Math.ceil(items.length/24))
+    bagPage=Math.min(bagPage,pageCount-1)
     const facts: Record<string, string> = {
       bat: "Attack",
       axe: "Attack · Chop",
@@ -985,9 +995,6 @@ function renderPanel() {
     html =
       heading("Backpack") + btn("equipmentGrid","Equipment","Swords") +
       '<div class="counts">' +
-      ico("Backpack") +
-      slots(p.bag) +
-      "/"+capacity(s)+" " +
       ico("Apple") +
       Math.ceil(p.food) +
       " " +
@@ -996,7 +1003,7 @@ function renderPanel() {
       "</div>" +
       '<div class="radial-money">'+ico("Coins")+" My Gold "+p.gold+" "+ico("House")+" House Gold "+s.house+"</div>" +
       '<div class="tiles">' +
-      items
+      items.slice(bagPage*24,(bagPage+1)*24)
         .map(
           ([k, n]) =>
             '<div class="tile" data-active="' +
@@ -1019,7 +1026,7 @@ function renderPanel() {
             "</div>",
         )
         .join("") +
-      "</div>" +
+      "</div>" + (pageCount>1?'<div class="bag-pages">'+btn("bagprev","Previous items",undefined,"","‹")+`<span>${bagPage+1} / ${pageCount}</span>`+btn("bagnext","Next items",undefined,"","›")+'</div>':"") +
       (id && p.bag[id]
         ? '<div class="focus-card">' +
           itemIcon(id) +
@@ -1085,12 +1092,12 @@ function renderPanel() {
     const missing=(r:typeof active)=>reason(s,r,site?.id)
     const enough = (r: typeof active) => !missing(r)
     html =
-      heading(station==="hands"?"Craft":friendly(station)+" · "+rank)+
+      heading(station==="hands"?"Craft":friendly(station)+" · "+rank)+(houseStock(s,site)?"<p>Supplies in your bag and house storage</p>":"<p>Supplies in your bag</p>")+
  (site?'<section class="improve">'+(sharedClient&&sharedRole==="helper"?"<p>Ask the owner for construction permission to move or upgrade this station.</p>":btn("shiftstation","Move","Armchair"))+(up?
- '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+(p.bag[k]||0)+'/'+n+((p.bag[k]||0)>=n?" ✓":"")+'</span>').join("")+'</div>'+
+ '<strong>'+up.name+" · "+rank+" → "+(rank+1)+'</strong><div class="ingredients">'+Object.entries(up.inputs).map(([k,n])=>'<span>'+itemIcon(k)+friendly(k)+' '+ingredientCount(s,k,site)+'/'+n+(ingredientCount(s,k,site)>=n?" ✓":"")+'</span>').join("")+'</div>'+
  btn("upgrade-"+up.output,"Upgrade","Hammer","primary").replace("<button",missing(up)||s.craft||!!sharedClient&&sharedRole==="helper"?"<button disabled":"<button")+
- '<b>'+missing(up)+'</b>'+(sharedClient&&sharedRole==="helper"?"":radio.requirements(s,up.inputs,up.output))+'<details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
- '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+radio.requirements(s,active.inputs,active.output)+
+ '<b>'+missing(up)+'</b>'+(sharedClient&&sharedRole==="helper"?"":radio.requirements(s,up.inputs,up.output,site))+'<details><summary>Unlocks</summary>'+list.filter(r=>r.level===rank+1).map(r=>r.name+" · "+r.effect).join("<br>")+'</details>':"Fully Upgraded")+'</section>':"")+
+ '<p>'+active.name+' × '+active.quantity+' · '+active.effect+'<br><strong>'+missing(active)+'</strong></p>'+radio.requirements(s,active.inputs,active.output,site)+
       '<div class="plans">' +
       list
         .map(
@@ -1115,13 +1122,13 @@ function renderPanel() {
       Object.entries(active.inputs)
         .map(
           ([k, n]) =>
-            "<span>" + itemIcon(k) + friendly(k) + " <b>" + (p.bag[k] || 0) + "/" + n + "</b></span>",
+            "<span>" + itemIcon(k) + friendly(k) + " <b>" + ingredientCount(s,k,site) + "/" + n + "</b></span>",
         )
         .join("") +
       "</div>" +
       (!enough(active)
         ? '<small class="source">' +
-          Object.entries(active.inputs).filter(([k,n])=>(p.bag[k]||0)<n).map(([k])=>sourceHint(k)).join("<br>") +
+          Object.entries(active.inputs).filter(([k,n])=>ingredientCount(s,k,site)<n).map(([k])=>sourceHint(k)).join("<br>") +
           "</small>"
         : "") +
       btn(
@@ -1304,6 +1311,7 @@ function doAction(key: string) {
   if(key==="replaycue"){close();radio.replay(s);return}
   if(key==="skipcamera"){cmd({type:"lesson",key:"skip"});close();return}
   if(key==="equipmentGrid"||key==="backpackGrid"){gearOpen=key==="equipmentGrid";gridPage=0;renderPanel();aside.scrollTop=0;return}
+  if(key==="bagprev"||key==="bagnext"){bagPage=Math.max(0,bagPage+(key==="bagnext"?1:-1));renderPanel();return}
   if(key==="prevpage"||key==="nextpage"){gridPage=Math.max(0,gridPage+(key==="nextpage"?1:-1));renderPanel();return}
   if(parts[0]==="selectgear"){chosen=parts[1];renderPanel();return}
   if(parts[0]==="gearinfo"){gearOpen=false;doAction("item-"+parts[1]);return}
@@ -2209,7 +2217,7 @@ function update() {
               ? ""
               : task || hint) +
     '</div><div class="bar pane">' +
-    quick.map(([id, name, i]) => btn(id, id==="bag"?name+" "+slots(bag)+"/"+capacity(s):name, i, "",id==="bag"?'Bag<b data-count="'+slots(bag)+'/'+capacity(s)+'"></b>':undefined)).join("") +
+    quick.map(([id, name, i]) => btn(id, name, i)).join("") +
     "</div></div>" +
     '<div class="travel">' +
     (p.stair
@@ -2466,6 +2474,7 @@ function frame(t: number) {
     if(site){view.supplyRing.position.set(site.x,.1,site.z);view.supplyRing.scale.setScalar(1.8)}
   }
   view.draw(houseRender??s, dt, t,!!houseRender)
+  furnitureMarkers.update(s,view,!!panel||startPending||worldLoading||!!recovery||!!houseRender||accountPaused,t)
   radio.update(s,view,(!startPending&&!worldLoading&&!recovery&&s.slot==="normal"&&(localStarted||sharedClient?.state))?(sharedClient?.id||"personal"):"",!!panel,!!sharedClient&&sharedRole==="helper")
   placeName(view, !!s.p.dead)
   if (!readout.hidden) {
@@ -2554,4 +2563,4 @@ if (import.meta.env.DEV) Object.assign(window, { lb: { g, view, cmd, save, store
 requestAnimationFrame(frame)
 }
 import {opening} from "./intro"
-void opening().finally(startGameplay)
+void opening(startGameplay)

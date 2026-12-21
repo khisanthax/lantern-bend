@@ -37,6 +37,7 @@ for (const [index, r] of catalog.entries())
       p = s.p,
       site = prop("fixture", r.station, 1, p.x + 1, p.z);
     const spec = source.Recipes[index];
+    s.storage={};
     if (r.level) s.items.push(site);
     const start = () => startOrder(s, r.output, site.id, !!r.opens);
     for (const k in p.bag) p.bag[k] = 0;
@@ -92,7 +93,7 @@ for (const [index, r] of catalog.entries())
       assert.ok(!saved.p.bag[r.output]);
     } else assert.equal(saved.p.bag[r.output], spec.quantity);
   });
-test("ten bag links, swap, remove and safe downsizing", () => {
+test("ten bag links, swap, remove and unlimited carrying", () => {
   const s = fresh("normal");
   assert.equal(capacity(s), 10);
   const b = s.p.bag;
@@ -111,7 +112,10 @@ test("ten bag links, swap, remove and safe downsizing", () => {
     assert.equal(capacity(s), [16, 24, 32][i]);
   }
   changePack(s, "large_pack");
-  assert.equal(capacity(s), 32);
+  assert.equal(kit(s).pack, "");
+  assert.equal(b.cloth, 1);
+  assert.equal(b.large_pack, 1);
+  assert.equal(capacity(s), 10);
   delete s.work;
   assert.equal(capacity(s), 16);
 });

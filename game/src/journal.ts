@@ -420,34 +420,86 @@ export const legacy: Quest[] = rows.map(
 const tips:Record<string,string>={
  camera:"Rotate and zoom, or choose Skip camera.",radio:"Tap the radio on the table beside the green chair.",bag:"Open Bag and tap an item.",cupboard:"Near the stove on the west side.",store:"Store one spare meal.",inspect:"Check the west kitchen window.",workshop:"Look in the southeast workshop.",aim:"Equip the sling. Fire into open space downstairs.",target:"Hit one upstairs target. If clear, practice downstairs.",welcome:"Visit both bedrooms and the office.",move:"Take a heavy piece downstairs.",window:"Carry it close to the kitchen window and choose Barricade.",exit:"Go to the south exit or use another clear door.",gather:"Follow the gold ring to loose branches beside the back door.",hand:"Craft by hand with 2 wood and 3 stone.",pine:"Chop the backyard pine three times or follow the ring to another tree.",berries:"Pick three berries in the backyard. More grow in gardens and the forest.",water:"Use your cup at the yard well.",cook:"Use three berries and one clean water.",trap:"Use two wood and one fiber. Place near an entrance.",door:"Leave another way out.",scrap:"Search the scrap piles beside the backyard. Try cars or salvage piles farther out.",trade:"Make three nails from one scrap.",upgrade:"Use three wood and one nail at the bench.",sewing:"Use six wood and two scrap at the bench.",mine:"Bring a pick to the rocky forest.",cover:"Shoot outward through an open or barred gap.",wave:"Every third night. Keep exploring until then."
 }
+const exactGuidance:Record<string,string>={
+ radio:"Tap the downstairs radio on the table beside the green chair. Walk to it to collect it.",
+ walk:"Move your character any distance inside the downstairs rooms.",
+ camera:"Rotate the view and change the zoom. Both checkmarks are needed, or use Skip camera.",
+ bag:"Open Bag, then select an item you own.",
+ journal:"Open Journal.",
+ cupboard:"Tap the kitchen cupboard near the stove and walk to it.",
+ store:"Open a storage container and store one spare item.",
+ stove:"Tap the stove and walk close enough to open its crafting panel.",
+ inspect:"Tap the kitchen window on the west side to check its glass.",
+ workshop:"Tap the workbench in the southeast workshop and open its crafting panel.",
+ bat:"Select the bat from your hotbar or Bag.",
+ swing:"With a melee weapon equipped, press Attack once.",
+ aim:"Equip the slingshot and fire at least 1.5 meters into open space downstairs, inside the house.",
+ stairs:"Walk all the way up the stairs to the upper floor.",
+ target:"Hit one upstairs practice zombie. If teammates defeated them all, fire a practice slingshot shot downstairs.",
+ welcome:"Walk into the west bedroom, east bedroom and upstairs office.",
+ rest:"Tap a bed and walk to it.",
+ sleep:"Tap a bed. The game will tell you when sleep is available.",
+ look:"Open Dress, choose an appearance and press Wear.",
+ move:"Carry the bookcase or another heavy furnishing down the stairs and finish the descent.",
+ window:"Carry heavy furniture, tap the kitchen window, choose Barricade and confirm its placement.",
+ map:"Open the town map.",
+ exit:"Walk within two meters of the back doorway.",
+ gather:"Pick up four loose pieces of wood at the gold-ring supply near the house.",
+ fiber:"Gather loose fiber near the house.",
+ stone:"Pick up at least three stones near the house.",
+ hand:"Open Craft, select Stone pick and make it with two wood and three stone.",
+ axe:"Select the axe from your hotbar or Bag.",
+ pine:"Chop one tree until it falls. Bring your axe.",
+ berries:"Collect at least three berries from the yard or another berry source.",
+ water:"Take your cup or bucket to the well and fill it.",
+ boil:"Use the stove to craft clean water from raw water.",
+ cook:"Use the stove to make a meal using three berries and one clean water.",
+ care:"Use a meal and clean water from Bag or your hotbar.",
+ trap:"Craft a slow mat, then place it near an entrance.",
+ weapon:"Craft another bat by hand.",
+ door:"Carry heavy furniture to a doorway, choose Barricade and confirm.",
+ neighbor:"Walk near a locked neighboring house on the street.",
+ garden:"Collect any resource from a residential garden supply.",
+ scrap:"Gather scrap from a pile in the starter yard, or salvage cars and scrap piles farther out.",
+ landmark:"Walk close enough to discover the school or library on the town map.",
+ trade:"Use the workbench to make nails from scrap.",
+ upgrade:"Use the level-one workbench Upgrade button to install the tool rack.",
+ sewing:"Use the workbench to craft the sewing table.",
+ forest:"Walk into the forest area.",
+ timber:"Chop three trees until they fall. Earlier trees count.",
+ mine:"Bring a pick and gather at a rocky forest deposit.",
+ cover:"Equip a slingshot or crossbow and fire from inside the house through an open or barred gap.",
+ wave:"Stay alive through the end of a scheduled zombie wave, every third night.",
+ repair:"After surviving a wave, repair a damaged defense. If the house stayed undamaged or your teammates already repaired it, tap a door or window to inspect it."
+}
 const route: [string,string,Record<string,number>][] = [
   ["radio","Take your radio",{"radio":1}],
-  ["walk","Walk across the lounge",{"walk":1}],
-  ["camera","Look around",{"rotate":1,"zoom":1}],
-  ["bag","Check your bag",{"bag":1,"inspect":1}],
+  ["walk","Walk inside the house",{"walk":1}],
+  ["camera","Rotate and zoom the camera",{"rotate":1,"zoom":1}],
+  ["bag","Open Bag and select an item",{"bag":1,"inspect":1}],
   ["journal","Open Journal",{"journal":1}],
   ["cupboard","Open the cupboard",{"cupboard":1}],
   ["store","Store one spare item",{"stored":1}],
-  ["stove","Look at the stove",{"stove":1}],
+  ["stove","Use the stove",{"stove":1}],
   ["inspect","Check the kitchen window",{"glass":1}],
-  ["workshop","Look at the workbench",{"bench":1}],
+  ["workshop","Use the workbench",{"bench":1}],
   ["bat","Equip your bat",{"bat":1}],
   ["swing","Swing once",{"swing":1}],
-  ["aim","Try the slingshot",{"practice_shot":1}],
+  ["aim","Fire the slingshot downstairs",{"practice_shot":1}],
   ["stairs","Walk upstairs",{"upstairs":1}],
-  ["target","Try a practice target",{"target":1}],
-  ["welcome","Check the other rooms",{"west":1,"east":1,"office":1}],
-  ["rest","Find a bed",{"bed":1}],
-  ["sleep","Learn when to sleep",{"bed":1}],
-  ["look","Check your outfit",{"dress":1}],
-  ["move","Carry the bookcase downstairs",{"carried_down":1}],
-  ["window","Move furniture to the window",{"window":1}],
-  ["map","Find Home on the map",{"map":1}],
-  ["exit","Find the back door",{"exit":1}],
+  ["target","Hit an upstairs practice zombie",{"target":1}],
+  ["welcome","Visit both bedrooms and the office",{"west":1,"east":1,"office":1}],
+  ["rest","Tap a bed",{"bed":1}],
+  ["sleep","Tap a bed to check sleep",{"bed":1}],
+  ["look","Choose and wear an outfit",{"dress":1}],
+  ["move","Carry heavy furniture downstairs",{"carried_down":1}],
+  ["window","Barricade the kitchen window",{"window":1}],
+  ["map","Open the town map",{"map":1}],
+  ["exit","Walk through the back exit",{"exit":1}],
   ["gather","Pick up loose wood",{"wood_hand":4}],
-  ["fiber","Gather fiber",{"fiber_hand":1}],
+  ["fiber","Pick up loose fiber",{"fiber_hand":1}],
   ["stone","Gather 3 stone",{"stone":3}],
-  ["hand","Make a stone pick",{"pick":1}],
+  ["hand","Craft a stone pick by hand",{"pick":1}],
   ["axe","Select your axe",{"axe":1}],
   ["pine","Chop one pine",{"tree":1}],
   ["berries","Pick berries",{"berries":3}],
@@ -457,27 +509,27 @@ const route: [string,string,Record<string,number>][] = [
   ["care","Eat and drink",{"eat":1,"drink":1}],
   ["trap","Make and place a slow mat",{"mat":1,"trap_place":1}],
   ["weapon","Make a spare bat",{"spare_bat":1}],
-  ["door","Secure one doorway",{"door":1}],
-  ["neighbor","Find a neighboring house",{"neighbor":1}],
-  ["garden","Search a residential garden",{"garden":1}],
+  ["door","Barricade one doorway",{"door":1}],
+  ["neighbor","Walk near a neighboring house",{"neighbor":1}],
+  ["garden","Gather in a residential garden",{"garden":1}],
   ["scrap","Collect scrap",{"scrap":1}],
-  ["landmark","Discover a landmark",{"landmark":1}],
+  ["landmark","Discover the library or school",{"landmark":1}],
   ["trade","Make nails at home",{"nails":1}],
   ["upgrade","Upgrade the workbench",{"rack":1}],
-  ["sewing","Build a sewing table",{"sewing":1}],
+  ["sewing","Craft a sewing table",{"sewing":1}],
   ["forest","Reach the forest",{"forest":1}],
   ["timber","Fell 3 trees in total",{"tree":3}],
   ["mine","Mine a rocky deposit",{"mine":1}],
   ["cover","Fire from cover",{"cover":1}],
   ["wave","Survive a wave",{"wave":1}],
-  ["repair","Check the house afterward",{"repair":1}]
+  ["repair","Repair or inspect a defense after a wave",{"repair":1}]
 ]
 export const quests:Quest[]=route.map(([id,title,requirements],order)=>{
   const prior=legacy.find(q=>q.id===id)
   const location:QuestLocation=order<13?"Downstairs":order<20?"Upstairs":order<23?"House":order<31?"Yard":order<37?"House":order<41?"Outdoors":order<44?"Downstairs":order<47?"Forest":"House"
   return {id,title,short:title,objective:title,location,order,requirements,chapter:1+[13,21,30,37,44].filter(n=>order>=n).length,
     icon:prior?.icon||"Star",reward:prior?.reward??0,prerequisites:({boil:["water"],cook:["boil"],upgrade:["trade"],repair:["wave"]} as Record<string,string[]>)[id]||[],
-    guidance:tips[id]||title}
+    guidance:exactGuidance[id]||tips[id]||title}
 })
 const routeQuests=quests
 const sourceFor:Record<string,string>={gather:"wood",fiber:"fiber",stone:"stone",berries:"berry",scrap:"scrap",water:"raw_water"}
@@ -509,7 +561,7 @@ export function progress(s: State, q: Quest) {
   const total = entries.reduce((sum, [, n]) => sum + n, 0)
   return { done: entries.reduce((sum, [key, n]) => sum + Math.min(n, value(s, key)), 0), total }
 }
-export const unlocked = (s: State, q: Quest) => q.prerequisites.every((id) => !!s.p.xp["done_" + id])
+export const unlocked = (s: State, q: Quest) => (s.slot==="practice"||q.id==="radio"||!!s.p.xp.quest_radio||!!s.wave&&q.chapter>=5) && q.prerequisites.every((id) => !!s.p.xp["done_" + id])
 export function award(s: State, notify: (message: string) => void = () => {}) {
   const revision = journalRevision(s)
   if (awarded.get(s.p.xp) === revision) return
@@ -571,6 +623,7 @@ export function recommended(s: State) {
     }
     return true
   }
+  if(s.slot==="normal"&&!s.p.xp.quest_radio&&!s.wave)return quests.filter(q=>q.id==="radio")
   const tracked = quests.filter((q) => s.p.xp["track_" + q.id] && !completed(s, q) && unlocked(s, q)&&eligible(q))
   const available = quests
     .filter((q) => !completed(s, q) && unlocked(s, q) && !tracked.includes(q)&&eligible(q))
