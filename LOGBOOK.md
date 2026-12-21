@@ -1302,3 +1302,7 @@ PR #39 f6867b0 passed local four-player invitation and remote appearance, shared
 ## 2026-12-21 07:44:39 -05:00 · Avatar integration approved and merged
 
 PR #39 merged as a1ba3c4 from bb73257 after independent APPROVED, clean audit and 1,612 passing tests. A1–A5 local checks include signed fixtures, shared wardrobe, four clients and interrupted account update. Legacy replay initially diverged after extra metadata. Historical commands now retain original hashes, test unchanged. Second review identified stale profile overwriting accepted shared changes, corrected with the server-authorized prior appearance. Browser 503, reconnect and retry passed. Development 7a9529fe remains active with matching assets for rollback. A6 fresh main, deployment approval, activation and live checks pending.
+
+## 2026-12-21 07:46:40 -05:00 · Fresh main avatar release approved
+
+A6 · main a1ba3c4, PR #39. Clean install, audit 0 vulnerabilities, build and 1,612/1,612 tests passed again. Pointer drag and cancel verified at four Chrome widths. Independent reviewer reproduced both 292-asset plus Worker fingerprints and APPROVED the exact main deployment. Existing enabled version 7a9529fe retained for rollback. Guarded rollout started, no hosted result claimed. Physical checks pending.
