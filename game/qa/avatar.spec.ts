@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {firstLook,look} from "../src/content"
-import {restoreAppearance,setAppearance} from "../src/avatar-continuity"
+import {restoreAppearance,setAppearance,pendingAppearance} from "../src/avatar-continuity"
 import {fresh} from "../src/sim"
 import {createArchive,readArchive} from "../src/room"
 import {packWorld,readWorld} from "../src/townSave"
@@ -42,4 +42,21 @@ test("disconnected wardrobe actions never authorize account writes",async()=>{
  assert.equal(await client.equip(styled),false)
  client.suspend()
  assert.equal(await result,false)
+})
+
+test("a failed account write after durable shared equip cannot undo the receipt on reconnect",async()=>{
+ const {SharedGame}=await import("../src/room")
+ const g=new SharedGame(createArchive(world,id,fresh("normal",world,id)))
+ g.connect(id,"Fixture","owner")
+ const prior={...styled,iris:2}
+ restoreAppearance(g.archive.people[id].p,prior)
+ assert.equal(g.receive(id,{type:"action",seq:1,action:{type:"pause"}}).accepted,true)
+ assert.equal(g.receive(id,{type:"action",seq:2,action:{type:"equip",look:styled}}).accepted,true)
+ pendingAppearance(g.archive.people[id].p,prior)
+ const saved=g.snapshot()
+ const member=readArchive(JSON.parse(JSON.stringify(saved))).people[id]
+ restoreAppearance(member.p,prior)
+ assert.deepEqual(member.p.look,styled)
+ restoreAppearance(member.p,{...prior,cut:1})
+ assert.equal(member.p.look.cut,1)
 })

@@ -389,6 +389,21 @@ try {
     await join(b,firstCode)
     await a.locator('.remote-player-tag').first().waitFor({state:"attached"})
     console.log(mode,"first world created from startup, existing account joined by three-word code")
+    if(process.argv.includes("avatar-outage")){
+      const joined=await activeWorld(b)
+      await button(b,"look").click()
+      await button(b,"cycle-top").click()
+      await b.route("**/access/appearance",r=>r.fulfill({status:503}),{times:1})
+      await button(b,"wear").click()
+      await b.locator(".portrait-studio output").filter({hasText:"Couldn’t save"}).waitFor()
+      await b.reload();await connected(b)
+      assert.equal(await activeWorld(b),joined)
+      await button(b,"look").click()
+      assert.equal(await b.locator(".portrait-studio article [aria-pressed=true]").innerText(),"Star")
+      await button(b,"wear").click()
+      await b.locator(".portrait-studio").waitFor({state:"hidden"})
+      console.log(mode,"accepted shared appearance survived failed account write, reconnect and retry")
+    }
     if(endurance){
       const clients=[a,b]
       for(const name of ["Cedar Sky","Autumn Lake"]){

@@ -1,5 +1,9 @@
 # Changelog
 
+### Milestone A · Visual creator
+
+Choose a starter after picking your first world. Tap pictures and colors, drag to turn, then choose Done. Use Dress to make changes later. Existing saves skip first-time creation. Practice keeps its own look. If your shared room accepts a change but the account sync fails, the room keeps your outfit. Reopen Dress and select Done to sync it.
+
 ### Milestone A · Upstairs combat practice
 
 The three upstairs zombies stay put and never fight back. Use normal melee or ranged attacks. Defeated targets stay down in that world, without a new payout. Hits and falls carry directional sound. Walls and closed entrances muffle zombie voices. Diagonal keyboard movement now stays within the shared room's input range.

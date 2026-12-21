@@ -15,7 +15,21 @@ export function setAppearance(p:Actor,l:Look){
  p.xp.avatar_features=extra(l)
 }
 
+// Remember the directory value observed during authorization, before a room edit.
+// A failed second write must not undo the durable room receipt at reconnect.
+export function pendingAppearance(p:Actor,prior?:Look){
+ if(prior){
+   p.xp.avatar_prior=original(prior)
+   p.xp.avatar_prior_features=extra(prior)
+ }else{
+   delete p.xp.avatar_prior
+   delete p.xp.avatar_prior_features
+ }
+}
+
 export function restoreAppearance(p:Actor,account?:Look){
+ if(account&&original(account)===p.xp.avatar_prior&&extra(account)===p.xp.avatar_prior_features)account=undefined
+ else if(account)pendingAppearance(p)
  const previous=p.xp.avatar_base
  let code=p.xp.avatar_features
  if(previous!==undefined&&code!==undefined){

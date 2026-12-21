@@ -1,4 +1,4 @@
-import {restoreAppearance} from "../../game/src/avatar-continuity.ts"
+import {pendingAppearance,restoreAppearance} from "../../game/src/avatar-continuity.ts"
 import { SharedGame, createArchive, worldId, playerId, roomRole, roomMessage } from "../../game/src/room.ts"
 import { compactView,diffView } from "../../game/src/room-wire.ts"
 import { RoomStore,seedDigest } from "./room-store.mjs"
@@ -184,7 +184,7 @@ export class SharedRoom {
    if(!this.sockets.size)this.stop()
    return false
   }
-  this.game.updateMember(id,a.name,a.role);c.lastCheck=Date.now()
+  this.game.updateMember(id,a.name,a.role);c.lastCheck=Date.now();c.accountLook=a.look
   return true
  }
  start(){
@@ -261,6 +261,8 @@ export class SharedRoom {
     if(!await this.check(id))return
     const previous=this.game.archive.people[id].ack
     const receipt=this.game.receive(id,msg,now)
+    if(receipt.accepted&&msg.action?.type==="equip"&&this.game.archive.people[id].ack!==previous)
+      pendingAppearance(this.game.archive.people[id].p,this.sockets.get(id)?.accountLook)
     if(this.game.archive.people[id].ack!==previous)await this.persist({person:id,seq:receipt.seq,accepted:receipt.accepted})
     this.send(id,{type:"ack",...receipt})
     this.broadcast()
