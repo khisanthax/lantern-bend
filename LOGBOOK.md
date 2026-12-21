@@ -1432,3 +1432,7 @@ PR #46 at 085d3ef. Reviewer blocked integration for Display performance. Isolate
 ## 2026-12-21 16:59:11 -05:00 · Compact menus
 
 PR #46 d2cf044. Corrected panel compositing and separated Bag from Equipment measurements. Focused simulated 2x WebKit Display 22.7 FPS versus 11.5 in the rejected draft, Journal 22.7, Equipment 25.8. Eight layout sizes passed again. Updated private comparisons. No account or storage changes. Re-review requested, release blocked pending verdict and final checks. Retain 598f37c9.
+
+## 2026-12-21 17:00:21 -05:00 · Compact menus
+
+Integration APPROVED by independent review at d2cf044. PR #46 merged into main 68f6586 with identical tree, no private artwork committed. Preparing clean asset reconstruction and deployment review. No live update yet. Retain 598f37c9, no data operations.
