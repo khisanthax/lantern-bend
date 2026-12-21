@@ -1,6 +1,6 @@
 import { BreachAudio } from "./breach"
 import { ZombieVoices } from "./moans"
-import type { State } from "./sim"
+import type { State, ZombieHit } from "./sim"
 import { streamPrefix } from "./district"
 // Schedule against the audio clock so slow render frames don't change the tempo.
 /* PRIVATE_SCORE */export class Soundtrack {
@@ -28,6 +28,9 @@ import { streamPrefix } from "./district"
   }
   private defenses = new BreachAudio()
   private voices = new ZombieVoices()
+  impact(state:State,yaw:number,hit:ZombieHit){
+    if(!this.quiet&&this.audio?.state==="running"&&!document.hidden)this.defenses.impact(this.audio,state,yaw,hit)
+  }
   ambience(state: State, yaw: number) {
     if (this.quiet || this.audio?.state !== "running" || document.hidden) return
     this.defenses.update(this.audio,state,yaw)
@@ -103,7 +106,7 @@ import { streamPrefix } from "./district"
   }
   effect(text: string) {
     if (this.quiet) return
-    if (/Bonk|Chop|Swing|Ouch/.test(text)) this.note(157, 0.069, 0.16)
+    if (/Chop|Swing|Ouch/.test(text)) this.note(157, 0.069, 0.16)
     else if (/\+|ready|cozy|Placed|repaired|saved|barricad/i.test(text)) {
       this.note(523, 0.055, 0.22)
       this.note(784, 0.023, 0.41)

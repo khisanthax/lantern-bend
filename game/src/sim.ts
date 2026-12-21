@@ -1,3 +1,4 @@
+import {upstairsResidents,type Resident} from "./upstairs"
 import {maximum,heavyKinds,strengthen,alignment,alignmentOptions,openings,layers,behind,repairable,repairDefense,attackBoxes,protectedCrossing,exteriorKinds,exteriorAlignment,escapeBoxes,clearAttackApproaches} from "./defense"
 import {record,award,quests,toggleTrack} from "./journal"
 import { furnitureChoice, furnishing, ordinaryFurniture, inProperty, storedFurniture, pendingFree, furnitureName, validFreeFurniture } from "./furniture"
@@ -143,7 +144,10 @@ export type State = z.infer<typeof schema> & {
   roomCarried?: string[]
   roomPlayers?: Pick<Player,"id"|"x"|"z"|"f"|"dead">[]
 }
+export const zombieHit=z.object({id:z.string(),x:z.number(),z:z.number(),f:floor,dead:z.boolean()})
+export type ZombieHit=z.infer<typeof zombieHit>
 export type RoomHooks = {
+  impact?(hit:ZombieHit):void
   players(): Player[]
   housingActors():Player[]
   housingCarries():string[]
@@ -447,7 +451,7 @@ export class Game {
   }
   playerKit(id: string) { return this.room?.playerKit(id) ?? kit(this.s) }
   deviceOwner(id: string) { return this.room ? this.room.itemOwner(id) : this.s.p.id }
-  events: { text: string; panel?: string }[] = []
+  events: { text: string; panel?: string; hit?:ZombieHit }[] = []
   changed = false
   note(text: string, panel?: string) {
     this.events.push({ text, panel })
@@ -1181,15 +1185,16 @@ export class Game {
       let to=pos(p.x,p.z)
       for(let length=.25;length<=reach;length+=.25){const q=pos(p.x+Math.sin(p.angle)*length,p.z+Math.cos(p.angle)*length);if(!clear(p,q,terrain,.05))break;to=q}
       this.shot={world:s,from:pos(p.x,p.z),to,f:p.f,tick:s.tick}
-      if(p.f>0){if(dist(p,to)>.25)this.learn("shot");return this.note("Practice shot · Unlimited ammunition")}
     }
     // Respawn protection lasts the entire recovery window.
     this.sound(combatRules.hearing.melee, p)
     const terrain=p.f!==0?obstacles(s,p.f,true):ranged||weapon.includes("spear")?attackBoxes(s):obstacles(s,0,true)
-    const choices=s.units.filter(u=>!p.stair&&!u.stair&&(u.f??0)===p.f&&dist(p,u)<=reach&&clear(p,u,terrain,.05))
+    const targets:(Enemy|Resident)[]=p.f===1?upstairsResidents(s):s.units
+    const choices=targets.filter(u=>!p.stair&&!("stair" in u&&u.stair)&&(u.f??0)===p.f&&dist(p,u)<=reach&&clear(p,u,terrain,.05))
     const u = choices.filter(q=>!ranged||active(s,"focus_drops")||dist(q,p)<=2||Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.25)
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
     if (!u) {
+      if(ranged&&p.f>0&&this.shot){if(dist(p,this.shot.to)>.25)this.learn("shot");return this.note("Practice shot · Unlimited ammunition")}
       if(ranged&&this.shot&&insideHouse(s,p)&&!insideHouse(s,this.shot.to)&&protectedCrossing(s,p,this.shot.to)){
         this.learn("shot");this.learn("cover")
         return this.note("Safe practice shot through opening · Unlimited shots")
@@ -1197,20 +1202,34 @@ export class Game {
       return this.note(ranged?"Aim within "+reach+" m · Unlimited shots":"Swing! Get within "+reach+" m")
     }
     if(ranged){this.learn("shot");this.shot={world:s,from:pos(p.x,p.z),to:pos(u.x,u.z),f:p.f,tick:s.tick};if(insideHouse(s,p)&&!insideHouse(s,u)&&protectedCrossing(s,p,u))this.learn("cover")}
-    u.noise=pos(p.x,p.z)
-    u.investigate=s.tick+combatRules.pursuitSeconds*T
+    if(!("index" in u)){
+      u.noise=pos(p.x,p.z)
+      u.investigate=s.tick+combatRules.pursuitSeconds*T
+    }
     p.angle = Math.atan2(u.x - p.x, u.z - p.z)
-    if(/bat|maul|mace/.test(weapon)&&weapon!=="bat")u.slow=10*tier(weapon)
+    if(!("index" in u)&&/bat|maul|mace/.test(weapon)&&weapon!=="bat")u.slow=10*tier(weapon)
     if(weapon==="greatsword")for(const q of choices)if(q!==u&&Math.cos(Math.atan2(q.x-p.x,q.z-p.z)-p.angle)>.05)this.damage(q,20,p.id)
     this.damage(u,ranged?stats.damage:12+4*(tier(weapon)-1)+(weapon.includes("sword")?3:0),p.id)
   }
-  damage(u: Enemy, n: number, actor?: string) {
+  damage(u: Enemy|Resident, n: number, actor?: string) {
     const s = this.s
-    if (!s.units.includes(u) || u.hp <= 0) return
-    if (actor && !u.credit.includes(actor)) u.credit.push(actor)
-    u.hp -= n
-    u.hurt = 5
+    const practice="index" in u
+    if (!practice&&!s.units.includes(u) || u.hp<=0) return
+    const remaining=Math.max(0,u.hp-n)
+    if(practice){
+      const hp=kit(s).practiceHp??=[30,30,30]
+      if(hp[u.index]!==u.hp)return
+      hp[u.index]=remaining
+    }else{
+      if (actor && !u.credit.includes(actor)) u.credit.push(actor)
+      u.hp -= n
+      u.hurt = 5
+    }
     this.changed = true
+    const hit={id:u.id,x:u.x,z:u.z,f:u.f??0,dead:remaining===0}
+    if(this.room)this.room.impact?.(hit)
+    else this.events.push({text:"",hit})
+    if(practice)return this.note("Bonk! −"+n+(remaining?" · "+remaining+" HP":" · Down"))
     if (u.hp > 0) return this.note("Bonk! −" + n)
     if(actor) this.withPlayer(actor,()=>this.learn("kill"))
     retire(s,u)

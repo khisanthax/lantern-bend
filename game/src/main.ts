@@ -395,6 +395,7 @@ function use(id?: string) {
 function events() {
   if(questRewardWorld!==s){questRewardWorld=s;questRewards.length=0;questRewardUntil=0;questReward.hidden=true}
   for (const ev of g.events.splice(0)) {
+    if(ev.hit){sound.impact(s,view.yaw,ev.hit);view.impact(ev.hit)}
     if (ev.text) {
       const earned=/ · \+\d+ XP$/.test(ev.text)
       if(earned){questRewards.push(ev.text);if(!view.reduced){journalTracker.classList.remove("quest-celebrate");requestAnimationFrame(()=>journalTracker.classList.add("quest-celebrate"))}}

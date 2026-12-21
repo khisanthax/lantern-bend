@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Game, action, fresh, downstairsStart, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
+import { zombieHit, Game, action, fresh, downstairsStart, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
 import { type Floor, type Box, type Item, pos, near, dist, day, bounds } from "./content"
 import { kit, newKit, workshop } from "./workshop"
 import { heavyKinds,repairable } from "./defense"
@@ -19,7 +19,7 @@ export const roomMessage = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("resync") }),
 ])
 export type RoomMessage = z.infer<typeof roomMessage>
-const event = z.object({text:z.string(),panel:z.string().optional()})
+const event = z.object({hit:zombieHit.optional(),text:z.string(),panel:z.string().optional()})
 type Event = z.infer<typeof event>
 const personalSchema = z.object({
   p: player,
@@ -45,9 +45,9 @@ const archiveSchema = z.object({
 })
 export type RoomArchive = z.infer<typeof archiveSchema>
 type Work=NonNullable<State["work"]>
-const worldWork = (work:Work) => ({depleted:work.depleted,groups:work.groups,nextBurst:work.nextBurst,defenseItems:work.defenseItems})
+const worldWork = (work:Work) => ({practiceHp:work.practiceHp,depleted:work.depleted,groups:work.groups,nextBurst:work.nextBurst,defenseItems:work.defenseItems})
 function personalWork(work:Work):Work {
-  const {depleted,groups,nextBurst,defenseItems,...rest}=work
+  const {practiceHp,depleted,groups,nextBurst,defenseItems,...rest}=work
   return {...rest,depleted:{},nextBurst:0}
 }
 function takePersonal(s:State,station="",previous?:Personal):Personal {
@@ -117,6 +117,13 @@ export class SharedGame {
     this.select(this.current,true)
     const g=this.game
     g.room={
+      impact:hit=>{
+        for(const [id,c] of this.online){
+          if(dist(this.archive.people[id].p,hit)>46)continue
+          c.events.push({text:"",hit})
+          if(c.events.length>64)c.events.shift()
+        }
+      },
       players:()=>this.players(),
       housingActors:()=>Object.values(this.archive.people).map(m=>m.p),
       housingCarries:()=>Object.entries(this.archive.people).filter(([id])=>id!==this.current).map(([,m])=>m.carry).filter(Boolean),
@@ -376,7 +383,12 @@ export class SharedGame {
     const ids=new Set(this.game.s.items.map(i=>i.id))
     for(const id of Object.keys(this.archive.itemOwners))if(!ids.has(id))delete this.archive.itemOwners[id]
     const {roomCarried,roomPlayers,...state}=this.game.s
-    return structuredClone({...this.archive,state})
+    const copy=structuredClone({...this.archive,state})
+    // The previous build selects the owner's workshop when opening a room.
+    // Mirror the extension there for a compatible rollback, never as live authority.
+    if(state.work?.practiceHp)for(const person of Object.values(copy.people))
+      person.work.practiceHp=[...state.work.practiceHp]
+    return copy
   }
   markSaved(revision:number){this.archive.revision=revision;this.changed=false;this.game.changed=false}
   view(id:string):RoomView {

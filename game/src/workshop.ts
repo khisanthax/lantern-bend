@@ -61,6 +61,7 @@ export const workshop = z
     depleted: z.record(z.string(), z.int().nonnegative()),
     groups:group.array().max(100).optional(),
     nextBurst: z.int().nonnegative().default(0),
+    practiceHp: z.array(z.int().min(0).max(30)).length(3).optional(),
     defenseItems: z.array(z.string()).optional(),
   })
   .passthrough();

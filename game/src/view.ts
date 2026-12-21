@@ -135,6 +135,12 @@ export class View {
   renderer: THREE.WebGLRenderer
   private present = new Set<string>()
   items = new Map<string, THREE.Mesh>()
+  impact(hit:import("./sim").ZombieHit){
+    const mesh=this.actors.get(hit.id)
+    if(!mesh?.visible)return
+    if(hit.dead)mesh.userData.fallAt=performance.now()
+    else mesh.userData.recoilUntil=performance.now()+250
+  }
   actors = new Map<string, THREE.Mesh>()
   private walkers?: WalkerModels
   // At most one inactive style. Retain no world data here. draw() reconciles
@@ -779,12 +785,19 @@ export class View {
     const residents=f===1?upstairsResidents(s):[]
     for (const [id, m] of this.actors)
       if (!s.units.some((u) => u.id === id)&&!residents.some(u=>u.id===id)) {
+        const elapsed=t-m.userData.fallAt
+        if(!this.reduced&&elapsed<480&&m.visible){
+          const progress=Math.max(0,elapsed/480)
+          m.rotation.z=progress*1.48
+          m.position.y-=dt*progress*.6
+          continue
+        }
         m.removeFromParent()
         this.actors.delete(id)
       }
     const compactWalkers=this.mode===1||(this.mode===0&&this.quality.scale<.8)
     if(this.walkers&&this.walkers.compact!==compactWalkers){for(const actor of this.actors.values())actor.removeFromParent();this.actors.clear();this.releaseWalkers()}
-    if (!s.units.length && !residents.length && this.walkers) this.releaseWalkers()
+    if (!this.actors.size && !s.units.length && !residents.length && this.walkers) this.releaseWalkers()
     for(const resident of residents){
       let m=this.actors.get(resident.id)
       if(!m){
@@ -795,6 +808,7 @@ export class View {
       }
       m.position.set(resident.x,rise,resident.z)
       m.rotation.y=resident.angle
+      m.rotation.z=!this.reduced&&t<m.userData.recoilUntil?.31:0
       m.visible=dist(resident,this.at)<(profile.blend>0?this.viewRange:this.span*(asp+.7))
       if(!m.visible)continue
       gait(m,t,false,0,false,true)

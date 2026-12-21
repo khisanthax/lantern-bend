@@ -1,10 +1,22 @@
-import { insideHouse } from "./house"
+import { clear } from "./nav"
+import { defenseBox, dist } from "./content"
+import { layoutWalls } from "./house"
 import type { State } from "./sim"
 import { upstairsResidents } from "./upstairs"
 
+export function obstructed(s:State,source:{x:number,z:number,f?:number}){
+  const p=s.p
+  if((source.f??0)!==p.f)return true
+  if(!clear(p,source,layoutWalls(s,p.f),.03))return true
+  return s.items.some(i=>i.f===p.f&&i.hp>0&&i.on&&
+    (i.kind==="window"||(i.kind==="door"&&dist(p,i)>=1.97)||
+      (/^(iron_door|shutter|armored_shutter|steel_gate)$/.test(i.kind)&&!s.work?.depleted[i.id]))&&
+    !clear(p,source,[defenseBox(i)],.03))
+}
+
 export function moanMix(s: State, yaw: number) {
   const listener = s.p
-  const sources = [...s.units.filter(u => u.hp > 0), ...upstairsResidents(s).filter(u => listener.f === u.f)]
+  const sources = [...s.units.filter(u => u.hp > 0 && Math.abs(u.x-listener.x)<55 && Math.abs(u.z-listener.z)<55), ...upstairsResidents(s).filter(u => listener.f === u.f)]
   let nearest = 55
   let source: typeof sources[number] | undefined
   for (const u of sources) {
@@ -19,7 +31,7 @@ export function moanMix(s: State, yaw: number) {
   const nearby = sources.filter(u => (u.f ?? 0) === (source.f ?? 0) && Math.hypot(u.x-source.x,u.z-source.z)<9)
   const crowd = Math.min(1,(nearby.length-1)/5)
   const proximity = 1-nearest/55
-  const muffled = (insideHouse(s,listener) && !insideHouse(s,source)) || listener.f !== (source.f ?? 0)
+  const muffled = obstructed(s,source)
   return {
     pan: .9*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,Math.hypot(dx,dz)),
     level: (.008+.068*proximity**2)*(1+.35*crowd)*(muffled?.42:1),
