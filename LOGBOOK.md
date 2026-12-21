@@ -1400,3 +1400,7 @@ codex/radio-02-08 from dcf62e2 · Reproduced idle silence at 174 ticks with Walk
 ## 2026-12-21 16:08:39 -05:00 · Radio and yard
 
 PR #45 · 751b0c8 approved independently for integration. Reproduced the late warning at 2.26% ascent and moved it to within 1.6 m of the downstairs landing. Chrome playing events confirmed floor zero and no stair activity including two warned clients among four. Recovery retained receipts. 63 + 1601 tests pass after fixing documentation link syntax. Audit clean. Chrome and simulated WebKit passed stationary repeats, pickup, cue 02–08 playback and captions, replay, save recovery, fixture auth and logout. Local Windows WebKit MP4 error, fallback and authenticated range passed, Chrome movie passed. Four-client FPS 50.9–51.3 during competing QA. Existing 1a27a41d verified as rollback, free plan confirmed. Fresh main build and deployment review pending.
+
+## 2026-12-21 16:10:30 -05:00 · Radio and yard
+
+PR #45 merged as c21d6f5 after independent integration approval. Clean detached main matched all 390 runtime files byte for byte. Clean install and audit passed. Protected live preflight confirmed remembered disposable identity, membership and personal slot, enabled 1a27a41d as rollback and unchanged prior assets. Clean suite rerun and separate release approval pending. No live change yet.
