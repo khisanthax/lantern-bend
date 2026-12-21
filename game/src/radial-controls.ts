@@ -231,6 +231,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
     get mode(){return mode},
     get opacity(){return opacity+"%"},
     cycleMode(){mode=modes[(modes.indexOf(mode)+1)%modes.length];localStorage[key+"touchHUD"]=mode;paintMode()},
+    setOpacity(n:number){if(opacities.some(v=>v===n)){opacity=n;localStorage[key+"touchOpacity"]=String(n);paintMode()}},
     cycleOpacity(){opacity=opacities[(opacities.indexOf(opacity as typeof opacities[number])+1)%opacities.length];localStorage[key+"touchOpacity"]=String(opacity);paintMode()},
   }
 }

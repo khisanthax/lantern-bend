@@ -1,5 +1,7 @@
 # Lantern Bend current state
 
+Compact menus on codex/compact-menus, based on main c21d6f5 (development 598f37c9). [Evidence and reference matrix](docs/playtesting/compact-menus.md). See codex/progress-record LOGBOOK.md for approval, deployment and rollback status. Physical devices pending.
+
 Updated 2026-12-21. PR #44 deployed and verified on development. See [20 illustrated screens](docs/playtesting/illustrated-interface.md) and [accounts and recovery](docs/playtesting/independent-access.md). Preserve newer worlds and use only the compatible recovery bridge.
 
 PR #39 visual creator verified live. Prior PR #37 practice combat verified live. See LOGBOOK C1–C5. Physical listening pending.

@@ -109,6 +109,24 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain
  assert.equal(await active(b),id)
  console.log(mode,"join with creator ms",Date.now()-t)
  await a.locator(".remote-player-tag").first().waitFor({state:"attached"})
+ if(process.argv.includes("compact")){
+  for(const [client,ownerRole] of [[a,true],[b,false]]){
+   const tap=async k=>button(client,k).click()
+   await tap("menu");await tap("drawer2")
+   assert.equal(await button(client,"invitefromdrawer").count(),ownerRole?1:0)
+   assert.equal(await button(client,"save").count(),0)
+   await tap("drawerback");await tap("drawer5");await tap("drawer7")
+   await client.locator("aside.compact").waitFor()
+   await tap("drawerback");await tap("drawerback")
+   await tap("account")
+   assert.equal(await button(client,"install").count(),ownerRole?1:0)
+   await tap("returnDrawer");await tap("close")
+   await connected(client)
+   assert.equal(await active(client),id)
+   await client.locator(".remote-player-tag").first().waitFor({state:"attached"})
+  }
+  console.log(mode,"shared menu permissions, standalone visibility and session continuity passed")
+ }
  if(sustain){
    const players=[a,b]
    for(const label of ["third","fourth"]){

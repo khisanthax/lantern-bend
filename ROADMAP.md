@@ -1,5 +1,7 @@
 # Roadmap
 
+Milestone A compact interface acceptance follows the [reference matrix](docs/playtesting/compact-menus.md). Preserve existing illustrations where item-specific art is unavailable.
+
 ## 2026-12-21 · PR #41
 
 Milestone A now includes independent accounts, reusable membership codes, My Worlds and the illustrated interface. Physical acceptance remains open.

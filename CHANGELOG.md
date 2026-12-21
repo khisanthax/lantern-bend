@@ -1,5 +1,7 @@
 # Changelog
 
+Compact illustrated Journal, Equipment, Display, Audio, Controls and Help. Four primary in-game choices, separate logout and context-aware world actions. Retain mobile wheels and existing save formats.
+
 ## 2026-12-21 · PR #41
 
 Released illustrated sign-in, independent password and recovery, world access management and live avatar and HUD adaptations to development.

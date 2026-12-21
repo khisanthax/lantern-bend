@@ -119,3 +119,7 @@ Optimize for verified completion per unit of AI usage. These practices apply alo
 Implement the owner's stated gameplay intent faithfully. Non-aggressive does not mean invulnerable. Optional does not mean disabled. Safe does not mean non-interactive.
 
 Choose technical implementation details autonomously. Do not remove capabilities, add unrequested restrictions or make material gameplay design changes. For genuine design ambiguity preserve existing behavior where possible and clarify with the owner before introducing any restriction. Acceptance tests must demonstrate what players can actually do as well as what must never happen.
+
+## Permanent visual design authority
+
+The owner controls visual direction and gameplay design. Codex chooses technical implementation details autonomously within the approval. Use approved artwork and source priority. Do not invent replacement designs, styles, gameplay restrictions or features. For missing art preserve the working interface, record the gap, continue independent work and obtain owner approval before introducing a design. Maintain a visual reference matrix for every affected screen and compare real controls over gameplay against private references. Keep source art, derived assets, captures and raw comparisons private. The compact menu matrix is in docs/playtesting/compact-menus.md.
