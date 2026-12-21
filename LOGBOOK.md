@@ -1352,3 +1352,7 @@ Candidate 1295c04 PR 41. All 14 local login, setup, install, recovery, account, 
 ## 2026-12-21 11:07:33 -05:00 · Independent integration approval and merge
 
 Reviewer APPROVED exact 1295c04 after examining both endurance and recovery runs, private visuals and tests. PR 41 merged to 42c382b. Fresh checkout identical to approved tree 8a0e8a8. Reconstructing private build and verifying deployment artifacts. Physical device and external Google checks pending. Active development 5830e334. Recovery package awaiting rollout review.
+
+## 2026-12-21 11:16:41 -05:00 · Compatible bridge active, promotion held
+
+Independent deployment approval for 42c382b with 312 matching files. Prior 5830e334 pinned. Development bridge 59bcbfdd-6541-4d3e-82f6-6568348fa5de active. Asset checks passed, anonymous list denied 401. Old probe sent malformed create body, received protocol rejection 426 before sign-in check. Promotion stopped. Updated operator requires 426 for malformed and 401 for current request without confirmation. Re-review and fresh signed test pending. No production changes, resets or secret rotation.
