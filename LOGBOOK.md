@@ -1412,3 +1412,7 @@ Clean c21d6f5 passed 1664 checks. Independent deployment review APPROVED exact m
 ## 2026-12-21 16:19:11 -05:00 · Radio and yard
 
 PR #45 merged main c21d6f5 deployed to private development. Verified enabled 598f37c9-9140-4c2c-8048-1a2c1491f826 matches the approved release and active receipt. Rollback 1a27a41d-413d-4656-bf82-fa2d5ce53975 retained. Remembered disposable identity, membership and personal slot remained available. Protected movie, Skip, logout control and Audio menu passed. All 78 opening assets matched authenticated hashes and denied anonymous access. Fresh isolated hosted Chrome session played static, intro and one interrupted-call stairs warning with caption and direction while downstairs at the foot. No account or world resets. Four-player checks local. Physical iPad listening and external Google interaction unverified. Windows WebKit local MP4 playback limitation remains.
+
+## 2026-12-21 16:29:28 -05:00 · Compact menus
+
+codex/compact-menus from c21d6f5 · PRs 43–45 retained. Verified both Dropbox archives and all 62 source checksums. Existing four-way root reused. Six panels implemented locally with private cutouts, paged Journal and Equipment linked to current game state. Corrected zero-width control backgrounds and header crowding from initial captures. TypeScript passed. Visual, browser, performance, account continuity and final review underway. No migration. Active development 598f37c9, rollback 1a27a41d unchanged.
