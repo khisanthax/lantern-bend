@@ -226,11 +226,35 @@ export function browser(shared=false) {
       submit(form,"Connect Google",async()=>{if(!agree.checked)return;await begin(words.value);words.value="";container.replaceChildren(document.createTextNode("Loading Google sign-in…"))})
     }else await begin()
   }
+  function paint(id,parts,more=[],form=null){
+    const plate=form||document.createElement("div")
+    plate.className="plate"
+    plate.dataset.page=id
+    plate.style.backgroundImage="url(/illustrated/"+id+".webp)"
+    const side=document.createElement("div")
+    side.className="extra"
+    for(const [node,label,x,y,w,h] of parts){
+      if(!node)continue
+      node.classList.add("mark")
+      node.setAttribute("aria-label",label)
+      node.title=label
+      Object.assign(node.style,{left:x/3.32+"%",top:y/1.86+"%",width:w/3.32+"%",height:h/1.86+"%"})
+    }
+    side.append(...more.filter(Boolean))
+    plate.replaceChildren(...parts.map(r=>r[0]).filter(Boolean),side)
+    body.replaceChildren(plate)
+    window.scrollTo(0,0)
+  }
+  function chooseLogin(info){
+    clear()
+    paint(3,[[action("Back",()=>landing(info)),"Back",24,5,32,25],
+      [info.google&&link("Continue with Google","/google"),"Continue with Google",45,57,85,100],
+      [action("Create Username and Password",()=>passwordScreen("create",info)),"Create Username and Password",140,57,95,100]])
+  }
   function landing(info){
     clear()
-    if(sessionStorage.getItem("lb-world-add"))el("p","Sign in or create your account to add a friend’s world.")
-    action("Sign In",()=>passwordScreen("login",info),body,true)
-    action("Create Account",()=>passwordScreen("create",info))
+    paint(1,[[action("Sign In",()=>passwordScreen("login",info)),"Sign In",37,104,98,28],
+      [action("Create Account",()=>chooseLogin(info)),"Create Account",37,133,105,28]])
   }
   function passwordScreen(mode,info){
     clear()
@@ -289,15 +313,49 @@ export function browser(shared=false) {
         const url=URL.createObjectURL(new Blob(["Lantern Bend · private recovery code\\n"+text],{type:"text/plain"}))
         const a=document.createElement("a");a.href=url;a.download="Lantern-Bend-Recovery.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
       })
-      action("I’ve saved it",()=>go(linking?"/players":"/"),body,true)
+      const download=body.querySelector("button")
+      const finish=action("I’ve saved it",()=>go(linking?"/players":"/"),body,true)
+      paint(6,[[action("Back",()=>{if(confirm("Leave this screen? You won’t see this recovery code again."))go("/players")}),"Back",43,24,26,23],[body.querySelector("code"),"Recovery code",67,99,95,24],
+        [download,"Download recovery code",54,124,65,19],
+        [action("Print",()=>window.print()),"Print",122,124,53,19],
+        [finish,"I’ve saved it",64,145,106,24]],[body.querySelector("p")])
     })
+    const back=action("Back",()=>linking?load():recover?passwordScreen("login",info):create?chooseLogin(info):landing(info))
+    const submitter=form.querySelector("button[type=submit]")
+    const google=body.querySelector('a[href="/google"]')
+    const rememberRow=remember?.parentElement
+    const title=body.querySelector("strong")
     if(login){
-      action("Account Recovery",()=>passwordScreen("recover",info))
-      action("Managed Player Login",()=>{clear();managedLogin(info)})
+      paint(2,[[back,"Back",24,5,31,25],[google,"Continue with Google",46,53,141,26],
+        [username,"Username",84,91,101,15],[password,"Password",84,111,101,15],
+        [submitter,"Sign In",54,129,124,26],
+        [action("Account Recovery",()=>passwordScreen("recover",info)),"Account Recovery",47,156,71,20],
+        [action("Managed Player Login",()=>{clear();managedLogin(info,true)}),"Managed Player Login",120,156,68,20]],
+        [toggle,rememberRow,feedback],form)
+    }else if(recover){
+      password.required=confirm.required=false
+      const advance=el("button","Continue",form,{type:"submit"})
+      const resetSubmit=form.onsubmit
+      form.onsubmit=e=>{
+        e.preventDefault()
+        form.onsubmit=resetSubmit
+        password.required=confirm.required=true
+        paint(8,[[back,"Back",44,24,24,23],[password,"New password",60,77,110,17],
+          [confirm,"Confirm Password",60,109,110,17],[submitter,"Reset password",64,143,107,26]],[toggle,rememberRow,feedback],form)
+        password.focus()
+      }
+      paint(7,[[back,"Back",44,24,24,23],[username,"Username",60,77,110,17],
+        [code,"Recovery code",60,115,110,17],[advance,"Continue",64,145,107,25]],[],form)
+    }else{
+      const show=checkbox("Show Password",form)
+      show.onchange=()=>toggle.click()
+      paint(4,[[back,"Back",24,5,31,25],[username,"Username",91,55,102,16],
+       [password,"Password",91,76,102,15],[confirm,"Confirm Password",91,97,102,15],
+       [show,"Show Password",207,86,11,12],[submitter,linking?"Add login":"Create Account",60,141,162,30]],
+       [title,hint,rememberRow,feedback],form)
     }
-    action("Back",()=>linking?load():recover?passwordScreen("login",info):landing(info))
   }
-  function managedLogin(info) {
+  function managedLogin(info,illustrated=false) {
     if (info.google) link("Continue with Google", "/google", body, true)
     const form = el("form", "", el("section", ""))
     el("h2", "Managed Player Login", form)
@@ -311,6 +369,17 @@ export function browser(shared=false) {
       await request("words", { words: words.value, pass: pass.value, remember: remember.checked })
       go("/")
     })
+    if(illustrated){
+      const back=action("Back",()=>passwordScreen("login",info))
+      const detail=box.querySelector("summary")
+      const setup=action("Setup",()=>{box.open=!box.open;box.hidden=!box.open;if(box.open)pass.focus()})
+      box.hidden=true
+      detail.hidden=true
+      paint(5,[[back,"Back",43,24,24,23],[words,"Three private words",59,79,113,17],
+        [setup,"New browser? Enter a setup pass",55,102,120,17],[remember,"Remember me for 30 days",62,126,12,12],
+        [form.querySelector("button[type=submit]"),"Play Lantern Bend",65,144,105,26]],[el('h2','Managed Player Login'),box,shared&&link("Join a friend","/invite",body)],form)
+      return
+    }
     if(shared)link("Join a friend","/invite",body)
     if (info.google) {
       const recover = section("Google backup key")

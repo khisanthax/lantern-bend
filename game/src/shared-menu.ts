@@ -1,3 +1,4 @@
+import {illustrate} from "./illustrations"
 import { createElement,UserPlus,Plus,LogIn,House } from "lucide"
 import { worldResetEpoch } from "./world-reset"
 import type { State } from "./sim"
@@ -20,6 +21,7 @@ export async function worldRequest<T>(task:string,data:object={}):Promise<T>{
 type Options={mode:"account"|"worlds";current:string;copy:()=>Promise<State>;enter:(id:string)=>void;account:()=>void;personal:()=>void}
 export async function sharedMenu(box:HTMLElement,opts:Options){
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,value?:string)=>{const node=document.createElement(tag);if(value)node.textContent=value;return node}
+ const find=(label:string)=>Array.from(box.querySelectorAll("button")).find(b=>b.textContent===label)
  const status=el("p")
  status.setAttribute("role","status")
  const button=(label:string,work:()=>void|Promise<void>)=>{
@@ -37,6 +39,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
    if(mode!=="show"&&!confirm(mode==="regenerate"?"Replace the code? The old code will stop working. Members stay.":"Change whether new friends can join?"))return
    const data=await worldRequest<{name:string,enabled:boolean,code:string}>("code",{world:w.id,mode,confirm:true})
    reset()
+   status.textContent=""
    box.append(el("h2",data.name))
    const words=el("code",data.code);words.className="world-code"
    const url=location.origin+"/#world="+data.code.replaceAll(" ","-")
@@ -46,7 +49,12 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
      const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);status.textContent="Copied!"}catch{status.textContent="Select the three words to copy them."}}
      box.append(button("Copy Code",()=>copy(data.code)),button("QR Code",async()=>{
        if(!img.src)img.src=await (await import("qrcode")).toDataURL(url,{width:400,margin:4})
-       img.hidden=!img.hidden
+       img.hidden=false
+       const back=button("Back to world",()=>access(w))
+       const copyCode=find("Copy Code"),copyLink=find("Copy Link"),share=find("Share")
+       reset()
+       illustrate(box,15,[[back,23,17,28,20],[img,66,66,58,58],[words,45,125,101,17],[copyCode,37,147,57,19],[copyLink,96,147,58,19]],94)
+       if(share)box.append(share)
      }),img,button("Copy Link",()=>copy(url)))
      if(typeof navigator.share==="function")box.append(button("Share",()=>navigator.share({title:"Lantern Bend",url})))
    }else box.append(el("p","New joins are off. Members can still play."))
@@ -54,6 +62,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
      button("Regenerate Code",()=>access(w,"regenerate")),
      button(data.enabled?"Disable new joins":"Enable new joins",()=>access(w,data.enabled?"disable":"enable")),
      button("Back",load))
+   if(data.enabled)illustrate(box,14,[[find("Back"),23,17,29,20],[box.querySelector("h2"),36,38,120,21],[words,42,79,103,15],[find("QR Code"),45,101,99,20],[find("Manage Access"),45,122,99,21],[find("Play"),46,146,98,24]],94)
  }
  async function add(code:string,confirmedWorld?:string){
    const value=code.trim().toLowerCase().replace(/[\s-]+/g," ")
@@ -127,6 +136,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
      else await access({...world,role:"owner",ready:true,allowed:true})
    }
    box.append(button("Create",create),button("Back",load))
+   illustrate(box,13,[[find("Back"),23,17,30,20],[name,42,121,102,16],[find("Create"),47,145,97,26]],94)
  }
  async function draw(list:Listing){
   reset()
@@ -137,7 +147,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
     create.prepend(createElement(Plus))
     const join=button("Join a World",()=>{adding=true;void draw(list)})
     join.prepend(createElement(LogIn))
-    if(!adding)box.append(join,create)
+    if(!adding)box.append(join, create)
     if(!list.host&&!adding)box.append(el("small","Ask your manager for hosting permission."))
     box.append(el("h2","My Worlds"))
     if(adding){
@@ -159,7 +169,7 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
       }
     }
     if(notice){status.textContent=notice;notice=""}
-    if(!worlds.length)box.append(el("p","Your joined worlds will appear here."))
+    if(!adding&&!worlds.length)box.append(el("p","Your joined worlds will appear here."))
     for(const world of worlds){
       const card=el("div");card.className="world-list-card"
       card.append(createElement(House),el("strong",world.name+(world.role==="owner"?" · Yours":"")),el("small","Owner · "+(world.ownerName||"Player")),el("small",world.online==null?"Online status unavailable":world.online+"/4 online"))
@@ -171,6 +181,20 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
       }
       else card.append(el("small",world.ready?"World unavailable":"Creation unfinished"))
       box.append(card)
+    }
+    if(!adding){
+      const back=button("Back to modes",()=>box.closest("aside")?.querySelector<HTMLButtonElement>('[data-do="back-start"],[data-do="menu"]')?.click())
+      illustrate(box,10,[[back,51,61,30,25],[join,49,96,113,87],[create,168,96,116,87]],166)
+    }else{
+      const cards=el("div");cards.className="live-list"
+      cards.append(...box.querySelectorAll(".world-list-card"))
+      const added=status.textContent?.includes("is in My Worlds")
+      const input=box.querySelector("input")
+      if(!cards.children.length)cards.append(el("strong","Add your first world above."))
+      if(added){
+        const msg=el("strong","World added!")
+        illustrate(box,12,[[find("Back"),50,16,35,23],[msg,100,49,135,17],[cards,47,69,244,113]],167)
+      }else illustrate(box,11,[[find("Back"),50,16,35,23],[input,80,55,119,20],[find("Add World"),213,53,75,24],[cards,46,83,245,98]],167)
     }
     const personal=button("Single Player",opts.personal);personal.prepend(createElement(House));box.append(personal)
     return
@@ -210,6 +234,21 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
      if(m.canOwn)row.append(button("Offer ownership",async()=>{if(confirm("Offer ownership to "+m.name+"? You remain a builder only after they accept.")){await worldRequest("offer-owner",{world:world.id,id:m.id,confirm:true});await load()}}))
    }
    box.append(row)
+  }
+  if(management&&listMembers.owner){
+    const data=await worldRequest<{enabled:boolean}>("code",{world:world.id,mode:"show"})
+    if(requested!==revision||!box.isConnected)return
+    const change=button("Regenerate Code",()=>access(world,"regenerate"))
+    const allow=el("input");allow.type="checkbox";allow.checked=data.enabled;allow.setAttribute("aria-label","Allow new joins")
+    allow.onchange=async()=>{
+      allow.disabled=true
+      try{await worldRequest("code",{world:world.id,mode:allow.checked?"enable":"disable",confirm:true})}
+      catch{allow.checked=!allow.checked;status.textContent="Could not change joining. Try again."}
+      finally{allow.disabled=false}
+    }
+    const members=el("div");members.className="live-list"
+    members.append(...box.querySelectorAll(".shared-member"))
+    illustrate(box,16,[[find("My Worlds"),20,16,30,22],[allow,124,68,23,12],[change,44,86,101,18],[members,35,112,122,57]],94)
   }
   if(listMembers.owner){
     if(listMembers.transfer)box.append(button("Cancel ownership offer",async()=>{await worldRequest("cancel-owner",{world:world.id,confirm:true});await load()}))

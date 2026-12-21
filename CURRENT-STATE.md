@@ -1,6 +1,6 @@
 # Lantern Bend current state
 
-Updated 2026-12-21 after verified development activation. This summary complements the authoritative logbook and acceptance matrices.
+Updated 2026-12-21. Main baseline 1545e37. Active development 5830e334. PR #41 on codex/independent-access adds independent authentication, reusable world access and the [20 illustrated screens](docs/playtesting/illustrated-interface.md). Chrome journey and four-player mixed endurance passed with high host contention. Remaining work includes targeted UI fixes, regression checks, review, compatible recovery, integration and live verification. Do not restore a pre-password Worker after new accounts exist.
 
 PR #39 visual creator verified live. Prior PR #37 practice combat verified live. See LOGBOOK C1–C5. Physical listening pending.
 
@@ -10,7 +10,7 @@ PR #39 visual creator verified live. Prior PR #37 practice combat verified live.
 | Latest verified main runtime | `a1ba3c41bc3a1cfbcbc42341eb4faf0ad693577c` (PR #39) |
 | Active development | [Lantern Bend](https://lantern-bend-development.lantern-bend.workers.dev/), Cloudflare version `5830e334-8581-45a8-a5e8-d9e19f0e8383`, verified enabled rollback `7a9529fe-5c0a-40a4-beae-e4602ec8d20b`. Epoch `2026-12-20-fresh-worlds`, browser storage generation 3. Do not restore the old singular-membership release or rerun the reset. |
 | Previous release | [Merged PR #29](https://github.com/khisanthax/lantern-bend/pull/29), 10-minute night, 5% joystick and compact radial mobile HUD, deployed and verified. [Acceptance matrix](docs/playtesting/mobile-radials-night.md). |
-| Current assignment | [Visual avatar creator](docs/playtesting/avatar-creator.md) deployed and verified on development. See game/src/creator.ts, game/src/avatar-continuity.ts and game/qa/avatar.mjs. |
+| Prior assignment | [Visual avatar creator](docs/playtesting/avatar-creator.md) deployed and verified on development. See game/src/creator.ts, game/src/avatar-continuity.ts and game/qa/avatar.mjs. |
 | Remaining | Physical iPad touch and native Home Screen/storage/performance acceptance and interactive external Google provider check. Await owner device feedback. |
 | Relevant files | [Acceptance matrix](docs/playtesting/multiplayer-install.md), [private build](docs/private-build.md), [standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md), game/src/main.ts, game/src/shared-menu.ts, game/src/store.ts, infrastructure/login/world-membership.mjs, infrastructure/login/world-directory.mjs, game/qa/login.mjs. |
 | Latest verification | 1,612 checks twice, audit clean, fresh artifacts independently approved. Hosted invited creation, remote appearance, Dress, reconnect, prior sign-in and protected assets verified. |

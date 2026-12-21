@@ -44,6 +44,7 @@ export function creator(style:Style,initial:Look,first:boolean,save:(look:Look)=
  const sun=new THREE.DirectionalLight(0xffe9d0,2.05)
  sun.position.set(3,5,4)
  scene.add(sun,new THREE.HemisphereLight(0xfff9ef,0xffdfbf,1.8))
+ let picked=0
  let current={...initial},base={...initial},stage=first?0:2,girl=false,group=first?0:12,yaw=0,busy=false,frame=0
  let model:ReturnType<typeof avatar>|undefined
  const cache=new Map<string,HTMLCanvasElement>()
@@ -83,7 +84,7 @@ export function creator(style:Style,initial:Look,first:boolean,save:(look:Look)=
  }
  function button(root:HTMLElement,label:string,action:()=>void,selected=false,id=""){
    const b=document.createElement("button")
-   b.textContent=label;b.type="button"
+   b.textContent=label;b.type="button";if(root.classList.contains("starters"))b.ariaLabel=label
    if(id)b.dataset.do=id
    if(selected)b.setAttribute("aria-pressed","true")
    b.onclick=()=>{if(!busy)action()}
@@ -125,12 +126,22 @@ export function creator(style:Style,initial:Look,first:boolean,save:(look:Look)=
    pending.length=0;observer.disconnect()
    if(model){releaseGeometry(model);model=undefined}
    d.replaceChildren()
+   d.dataset.screen=String(17+stage)
    if(stage<2){
     const h=document.createElement("h1");h.textContent=stage?"Pick a starting look":"Choose your character";d.append(h)
     const row=document.createElement("div");row.className="starters";d.append(row)
-    if(stage===0)for(const g of [false,true])picture(button(row,g?"Girl":"Boy",()=>{girl=g;stage=1;draw()}),presets(g)[0],false,true)
-    else presets(girl).forEach((look,i)=>picture(button(row,["Maple","Pine","River","Dusk"][i],()=>{if(JSON.stringify(base)!==JSON.stringify(look)){current={...look};base={...look}}stage=2;draw()}),look,false,true))
+    if(stage===0)for(const g of [false,true])picture(button(row,g?"Girl":"Boy",()=>{if(girl!==g)picked=0;girl=g;stage=1;draw()}),presets(g)[0],false,true)
+    else presets(girl).forEach((look,i)=>picture(button(row,["Maple","Pine","River","Dusk"][i],()=>{picked=i;if(JSON.stringify(base)!==JSON.stringify(look)){current={...look};base={...look}}stage=2;draw()}),look,false,true))
     button(d,"Back",back)
+    if(stage){
+      const choice=presets(girl)[picked]
+      row.children[picked].classList.add("picked")
+      button(d,"Play",async()=>{
+        busy=true
+        try{await save({...choice,details:choice.details??0});dispose()}
+        catch{busy=false;current={...choice};base={...choice};stage=2;draw();d.querySelector("output")!.textContent="Couldn’t save. Check your connection and try Done again."}
+      }).className="preset-play"
+    }
     return
    }
    d.innerHTML='<div class="studio"><div class="portrait"><canvas class="live" tabindex="0" aria-label="Drag or press left and right to turn"></canvas><div></div></div><div class="features"><nav></nav><section></section><article></article></div></div><div class="finish"></div><output></output>'

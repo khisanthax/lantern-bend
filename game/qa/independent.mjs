@@ -3,6 +3,25 @@ import {randomBytes} from "node:crypto"
 import {PNG} from "pngjs"
 import jsQR from "jsqr"
 export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain,swap}){
+ const capture=async(p,id)=>{
+   if(!process.argv.includes("screens"))return
+   const original=p.viewportSize()
+   for(const [width,height] of [[1280,720],[320,568],[1024,768],[844,390]]){
+     await p.setViewportSize({width,height})
+     await p.waitForTimeout(200)
+     const result=await p.evaluate(id=>{
+       const selector=id===20?"#hud .meter":id<9?".plate":id<17?".lb-plate":"dialog.portrait-studio"
+       const plate=document.querySelector(selector)
+       const style=plate&&getComputedStyle(plate,id===20?"::before":null)
+       const nodes=[...document.querySelectorAll(".mark,.ink-target")].filter(e=>e.getBoundingClientRect().width)
+       return {art:!!style?.backgroundImage.includes("/illustrated/"+id+".webp"),overflow:document.documentElement.scrollWidth>innerWidth+1,clipped:nodes.filter(e=>{const r=e.getBoundingClientRect();return r.x< -3||r.right>innerWidth+3}).length}
+     },id)
+     console.log("visual",id,width,JSON.stringify(result))
+     assert.deepEqual(result,{art:true,overflow:false,clipped:0},"screen "+id+" width "+width)
+     await p.screenshot({path:".work/screen-"+id+"-"+width+".png",maskColor:"#efd0a1",mask:id>=17?[]:[p.locator('code:visible,.shared-world-settings img:visible,input[type=password]:visible')]})
+   }
+   await p.setViewportSize(original)
+ }
  const press=(p,name)=>p.getByRole("button",{name,exact:true}).first().click()
  const shot=async(p,name)=>{
    await p.waitForTimeout(300)
@@ -16,39 +35,52 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain
  const register=async(p,name,link=origin+"/")=>{
   await p.goto(link)
   await p.getByRole("button",{name:"Sign In",exact:true}).waitFor()
-  await shot(p,"landing")
+  if(p===a){
+   await p.evaluate(async()=>{const img=new Image();img.src="/illustrated/1.webp";await img.decode()})
+   console.log(mode,"cold landing ms",Date.now()-started)
+ }
+ await shot(p,"landing")
+  if(p===a){
+   await capture(p,1)
+   await press(p,"Sign In");await capture(p,2)
+   await press(p,"Managed Player Login");await capture(p,5)
+   await press(p,"Back");await press(p,"Back")
+  }
   await press(p,"Create Account")
+  await shot(p,"choose-login");if(p===a)await capture(p,3)
+  await press(p,"Create Username and Password")
   await p.locator("[name=username]").fill(name)
   await p.getByText("Available ✓").waitFor()
   await p.locator("[name=password]").fill(password)
-  await press(p,"Show Password")
+  await p.getByRole("checkbox",{name:"Show Password"}).check()
   assert.equal(await p.locator("[name=password]").getAttribute("type"),"text")
-  await press(p,"Hide Password")
+  await p.getByRole("checkbox",{name:"Show Password"}).uncheck()
   await p.locator("[name=confirmPassword]").fill(password)
-  await shot(p,"create")
+  await shot(p,"create");if(p===a)await capture(p,4)
   const t=Date.now()
   await press(p,"Create Account")
   await p.locator("code").waitFor()
   console.log(mode,"registration ms",Date.now()-t)
   const recovery=await p.locator("code").textContent()
   assert(recovery.length>30)
-  await shot(p,"recovery")
+  await shot(p,"recovery");if(p===a)await capture(p,6)
   await press(p,"I’ve saved it")
   return recovery
  }
  await a.setViewportSize({width:320,height:568})
+ const started=Date.now()
  const recovery=await register(a,"private_river")
  await button(a,"worlds").waitFor()
  const owner=await uid(a)
- await shot(a,"mode")
+ await shot(a,"mode");await capture(a,9)
  await button(a,"worlds").click()
- await press(a,"Create a World")
+ await a.getByRole("button",{name:"Create a World"}).waitFor();await capture(a,10);await press(a,"Create a World");await capture(a,13)
  await a.getByLabel("Shared world name").fill("Maple Lodge")
  await press(a,"Create")
- await press(a,"QR Code")
+ await a.getByRole("button",{name:"QR Code"}).waitFor();await capture(a,14);await press(a,"QR Code")
  const img=a.getByAltText("World QR code")
  await img.waitFor()
- await shot(a,"code")
+ await shot(a,"code");await capture(a,15)
  assert.equal(await active(a),null)
  const png=PNG.sync.read(Buffer.from((await img.getAttribute("src")).split(",")[1],"base64"))
  const link=jsQR(new Uint8ClampedArray(png.data),png.width,png.height).data
@@ -56,14 +88,20 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain
  const words=await a.locator(".world-code").innerText()
  assert.equal(link,origin+"/#world="+words.replaceAll(" ","-"))
  await a.setViewportSize({width:1024,height:768})
- await press(a,"Play");await connected(a)
+ await press(a,"Back to world")
+ await press(a,"Play")
+ if(process.argv.includes("screens")){
+   const d=a.locator("dialog.portrait-studio")
+   await d.waitFor();await capture(a,17);await press(a,"Boy");await capture(a,18);await press(a,"Maple");await capture(a,19);await press(a,"Done")
+ }
+ await connected(a);await capture(a,20)
  const id=await active(a)
  const b=await newPlayer("second",true)
  await register(b,"second_player",link)
  await b.getByText("Add Maple Lodge to My Worlds?").waitFor()
- await press(b,"Add World")
+ await capture(b,11);await press(b,"Add World")
  await b.getByText(/is in My Worlds/).waitFor()
- await shot(b,"my-worlds")
+ await shot(b,"my-worlds");await capture(b,12)
  assert.equal(await active(b),null)
  assert.notEqual(await uid(b),owner)
  const t=Date.now()
@@ -126,7 +164,7 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain
  console.log(mode,"room ms",Date.now()-reconnect,"heap MB",await b.evaluate(()=>performance.memory?.usedJSHeapSize/1e6||"unavailable"))
  await a.goto(origin+"/players");await press(a,"Sign out");await press(a,"Sign In");await press(a,"Account Recovery")
  await a.locator("[name=username]").fill("private_river")
- await a.locator("[name=code]").fill(recovery)
+ await capture(a,7);await a.locator("[name=code]").fill(recovery);await press(a,"Continue");await capture(a,8)
  await a.locator("[name=password]").fill(password+"x")
  await a.locator("[name=confirmPassword]").fill(password+"x")
  await press(a,"Reset password");await press(a,"I’ve saved it")
@@ -160,7 +198,7 @@ export async function checkAccess({a,newPlayer,mode,origin,button,errors,sustain
    await a.locator(".world-code").waitFor()
    assert.notEqual(await a.locator(".world-code").innerText(),words)
    await press(a,"Manage Access")
-   await shot(a,"manage")
+   await a.locator('[data-screen="16"]').waitFor();await shot(a,"manage");await capture(a,16)
    const c=await newPlayer("fixture-link")
    await c.getByRole("link",{name:"Continue with Google"}).click()
    await press(c,"Fixture Google")

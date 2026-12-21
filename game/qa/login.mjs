@@ -146,7 +146,7 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
     serviceBindings: {
       ASSETS: async (r) => {
         const file = new URL(r.url).pathname
-        if (!/^\/(index\.html|manifest\.webmanifest|app-icon-(180|192|512)\.png|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
+        if (!/^\/(illustrated\/(?:[1-9]|1\d|20)\.webp|index\.html|manifest\.webmanifest|app-icon-(180|192|512)\.png|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
           return new LocalResponse(null, { status: 404 })
         const type = {
           js: "application/javascript",
@@ -155,7 +155,7 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
           html: "text/html",
           woff: "font/woff",
           woff2: "font/woff2",
-          png: "image/png",
+          webp:"image/webp",png: "image/png",
           webmanifest: "application/manifest+json",
         }[file.split(".").pop()]
         return new LocalResponse(readFileSync(join(assetDirectory, file)), { headers: { "Content-Type": type } })
@@ -235,7 +235,8 @@ async function newPlayer(identity = "fixture",standalone=false) {
     page.on("domcontentloaded",()=>{
       if(new URL(page.url()).pathname!=="/")return
       void (async()=>{
-        if(!await page.locator("#hud").count())return
+        if(process.argv.includes("screens")&&identity==="fixture")return
+        if(!(await page.locator("#hud").count()))return
         const studio=page.locator("dialog.portrait-studio")
         const boy=studio.getByRole("button",{name:"Boy",exact:true})
         try{await boy.waitFor({timeout:30000})}catch{return}
@@ -297,7 +298,7 @@ async function account(p) {
 async function enter(p, words, pass) {
   await p.locator('input[name="words"]').fill(words)
   if (pass) {
-    await click(p, "New browser? Enter a setup pass")
+    await p.locator('[aria-label="New browser? Enter a setup pass"]:visible').first().click()
     await p.locator('input[name="pass"]').fill(pass)
   }
   await click(p, "Play Lantern Bend")
@@ -382,7 +383,7 @@ try {
         await p.getByRole("button",{name:"QR Code",exact:true}).click()
         await p.getByAltText("World QR code").waitFor()
         const code=await p.locator(".world-code").innerText()
-        await click(p,"Back")
+        await click(p,"Back to world");await click(p,"Back")
         return code
       }
       const code=p.locator(".world-code")
@@ -899,7 +900,7 @@ try {
       const playerId=p=>p.locator('meta[name="lb-player"]').getAttribute('content')
       const first=clients[1],second=clients[2],third=clients[3],id=await playerId(first),secondId=await playerId(second),thirdId=await playerId(third),world=state(a).id
       await account(a);await click(a,"Managed players");assert.equal(await a.locator('[aria-label="Create managed player"]').count(),0)
-      await a.locator('a[href="/#account"]').click();await a.getByRole('button',{name:'Invite Player',exact:true}).waitFor();await button(a,'signin-settings').click();await click(a,'Managed players')
+      await a.locator('a[href="/#account"]').click();await a.getByRole('button',{name:'Managed player invitation',exact:true}).waitFor();await button(a,'signin-settings').click();await click(a,'Managed players')
       for(let i=1;i<=3;i++)await a.getByText('Forest Friend '+i,{exact:true}).waitFor()
       await click(a,"Forest Friend 1");await a.getByText('Forest Friend 1',{exact:true}).locator('..').locator('[aria-label="Starting password"]').click();await a.locator('code').first().waitFor();assert.equal(await a.locator('code').first().textContent(),guestWords[0]);await click(a,'I’ve saved it')
       await click(a,'Managed players');await click(a,'Forest Friend 2');await a.getByText('Forest Friend 2',{exact:true}).locator('..').locator('[aria-label="Replace words"]').click();await a.locator('code').nth(1).waitFor();const replacement=await a.locator('code').allTextContents();assert.notEqual(replacement[0],guestWords[1]);await click(a,'I’ve saved it')

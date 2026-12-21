@@ -1,3 +1,4 @@
+import {illustrate} from "./illustrations"
 import {restoreAppearance,setAppearance} from "./avatar-continuity"
 import { creator } from "./creator"
 import town from "./town.json"
@@ -1131,6 +1132,7 @@ function renderPanel() {
   }
   const scroll = aside.scrollTop
   aside.innerHTML = html
+  if(panel==="start")illustrate(aside,9,[[aside.querySelector('[data-do="single-player"]'),52,87,111,97],[aside.querySelector('[data-do="worlds"]'),169,87,120,97]],166)
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
   if(sharedEnabled&&(panel==="account"||panel==="worlds"))void sharedMenu(aside.querySelector<HTMLElement>(".shared-world-settings")!,{
     mode:panel,current:sharedClient?.id||"",enter:id=>void enterShared(id),personal:()=>void selectPersonal(),account:()=>open("account"),
