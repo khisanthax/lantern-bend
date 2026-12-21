@@ -696,7 +696,7 @@ let nextSupplyCheck=0
 function questRequirements(id:string){
  if(id==="camera"&&s.slot==="normal"){
   const touch=navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches
-  return `<div class="quest-steps"><p>${s.p.xp.quest_rotate?"✓":"○"} Rotate — ${touch?"Drag the view with one finger.":"Drag with the mouse to orbit."}</p><p>${s.p.xp.quest_zoom?"✓":"○"} Zoom — ${touch?"Pinch with two fingers or tap + / −.":"Scroll the wheel or use + / −."}</p></div>`
+  return `<div class="quest-steps"><p>${s.p.xp.quest_rotate||s.p.xp.done_camera?"✓":"○"} Rotate — ${touch?"Drag the view with one finger.":"Drag with the mouse to orbit."}</p><p>${s.p.xp.quest_zoom||s.p.xp.done_camera?"✓":"○"} Zoom — ${touch?"Pinch with two fingers or tap + / −.":"Scroll the wheel or use + / −."}</p></div>`
  }
  const recipeId=({hand:"pick",weapon:"bat",trade:"nails",sewing:"sewing_table",boil:"clean_water",cook:"meal",trap:"slow_mat"} as Record<string,string>)[id]
  const material=({gather:"wood",stone:"stone",fiber:"fiber",berries:"berry",garden:"berry",water:"raw_water",scrap:"scrap",mine:"iron"} as Record<string,string>)[id]

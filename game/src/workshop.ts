@@ -24,7 +24,11 @@ const row = z.object({
   improves: z.string().nullable(),
   action: z.enum(["craft", "upgrade_station"]),
 });
-export const catalog = row.array().length(185).parse(data.Recipes);
+export const catalog = row.array().length(185).parse(data.Recipes).map(recipe =>
+  /^(small|medium|large)_pack$/.test(recipe.output)
+    ? {...recipe, effect:"Wear this backpack to customize your look. Your bag has unlimited space."}
+    : recipe
+);
 export type Recipe = z.infer<typeof row>;
 export const upgrades = catalog.filter((a) => a.opens);
 export const stations = new Set(upgrades.map((a) => a.station));

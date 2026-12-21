@@ -184,7 +184,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
     launcher.addEventListener("lostpointercapture",e=>{if(pointer===e.pointerId)close()})
     launcher.addEventListener("click",e=>{
       e.preventDefault();e.stopPropagation()
-      if(e.detail===0){
+      if(e.detail===0&&!root.hidden&&!model.hidden){
         if(expanded===launcher.dataset.wheel)close(true)
         else{show(launcher.dataset.wheel as Wheel,launcher);center.focus()}
       }
@@ -201,6 +201,7 @@ export function radialControls(key: string, dispatch: (action: string) => void, 
     if(chosen){e.stopPropagation();choose(chosen)}
   }
   window.addEventListener("pointerdown",e=>{
+    if(root.hidden||model.hidden){if(expanded)close();return}
     if(!expanded||root.contains(e.target as Node))return
     close()
     if((e.target as Element).closest("#stick,#combat-controls"))return

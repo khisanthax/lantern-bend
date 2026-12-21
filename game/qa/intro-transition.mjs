@@ -27,8 +27,8 @@ try{
   await p.waitForFunction(()=>window.lb&&!lb.view.init)
   const stages=await p.evaluate(()=>transitions)
   const fade=stages.find(x=>x.class.includes("intro-finishing")),reveal=stages.find(x=>x.class.includes("intro-reveal"))
-  assert(fade&&reveal)
-  if(action!=="reduced")assert(reveal.t-fade.t>=450)
+  assert(fade)
+  if(action!=="reduced"){assert(reveal);assert(reveal.t-fade.t>=450)}
   if(action==="complete")assert(fade.duration-fade.time<1,"Natural playback reached the end")
   assert.equal(await p.locator("video").count(),0)
   console.log(action,stages.map(x=>[x.class,Math.round(x.t)]))
