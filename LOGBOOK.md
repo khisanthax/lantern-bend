@@ -1310,3 +1310,9 @@ A6 · main a1ba3c4, PR #39. Clean install, audit 0 vulnerabilities, build and 1,
 ## 2026-12-21 07:49:41 -05:00 · Avatar Worker staged
 
 PR #39 main a1ba3c4 · Cloudflare staged 5830e334 after verification of the approved build. Prior 7a9529fe pinned. Activation and signed live smoke tests still pending. Previous 1,612 checks, login and save evidence unchanged.
+
+## 2026-12-21 07:51:50 -05:00 · Hosted visual avatars verified
+
+[PR #39](https://github.com/khisanthax/lantern-bend/pull/39) main a1ba3c4 · [A1–A6 matrix](docs/playtesting/avatar-creator.md). Independent APPROVED for integration and exact clean deployment. Both checkouts passed 1,612 checks, no skips, audit clean. Chromium, WebKit, signed fixtures, legacy import, installed-mode simulation, drag, four clients, account outage and rollback wardrobe recovery passed. Chrome emulated touch widths 390/844/1024 measured 100.6/101.1/102.8 FPS versus 102.8/103.1/101.8 before, desktop 102.7 versus 101.6. Short idle comparisons only.
+
+Development verified active 5830e334-8581-45a8-a5e8-d9e19f0e8383. Receipt and approved fingerprint match. 288 protected paths denied, 4 installation paths matched. Returning disposable session, prior personal outfit, membership and room reconnect passed. New invited guest chose a look before joining, host observed matching face and clothes, Dress change and reconnect passed. No resets. For critical failures reverify target and use the approved visual-creator-v1 operator rollback:candidate from the pinned main checkout to return Worker and assets to 7a9529fe-5c0a-40a4-beae-e4602ec8d20b. Preserve the directory, rooms and local data, verify status and repeat hosted checks. Physical iPad, phone, native installation and external Google interaction remain human checks.
