@@ -2,6 +2,8 @@
 
 Updated 2026-12-20 after verified development activation. This summary complements the authoritative logbook and acceptance matrices.
 
+Pending for the next private release from `codex/zombie-moans` based on `f38d3a5`. See LOGBOOK M1–M6 for listening checks. No live change.
+
 | Item | Current state |
 | --- | --- |
 | Approved scope | Milestone A, including shared worlds, account/movement/camera, Moonlight House, crafting, furniture, world streaming and multiplayer simplification/iPad installation. Owner-approved one-time world reset completed; preserve all newer worlds. |

@@ -1,3 +1,5 @@
+import { ZombieVoices } from "./moans"
+import type { State } from "./sim"
 import { streamPrefix } from "./district"
 // Schedule against the audio clock so slow render frames don't change the tempo.
 /* PRIVATE_SCORE */export class Soundtrack {
@@ -23,7 +25,13 @@ import { streamPrefix } from "./district"
   get playing() {
     return this.music
   }
+  private voices = new ZombieVoices()
+  ambience(state: State, yaw: number) {
+    if (this.quiet || this.audio?.state !== "running" || document.hidden) return
+    this.voices.update(this.audio, state, yaw)
+  }
   pause() {
+    this.voices.stop()
     clearInterval(this.loop)
     this.loop = undefined
     if (this.audio?.state === "running") void this.audio.suspend().catch(() => {})
@@ -111,6 +119,7 @@ import { streamPrefix } from "./district"
   }
   toggleSound() {
     this.quiet = !this.quiet
+    if (this.quiet) this.voices.stop()
     localStorage[streamPrefix + "lbQuiet"] = +this.quiet
     this.unlock()
     this.effect("ready")
