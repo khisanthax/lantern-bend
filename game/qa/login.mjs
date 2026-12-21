@@ -179,6 +179,31 @@ async function newPlayer(identity = "fixture",standalone=false) {
   })
   if(standalone)await c.addInitScript(()=>Object.defineProperty(navigator,"standalone",{get:()=>true,configurable:true}))
   if(endurance)await c.addInitScript(instrumentRoom)
+  if(process.argv.includes("moans"))await c.addInitScript(()=>{
+    if(typeof AudioContext==="undefined")return
+    const original=AudioNode.prototype.connect
+    const targets=new WeakMap()
+    const begin=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer?.sampleRate===22050&&targets.get(targets.get(this)) instanceof StereoPannerNode)voices.impacts++
+      return begin.apply(this,args)
+    }
+    window.voices={impacts:0,played:0,active:0,peak:0}
+    AudioNode.prototype.connect=function(node,...args){
+      if(node instanceof AudioNode)targets.set(this,node)
+      return original.call(this,node,...args)
+    }
+    const start=OscillatorNode.prototype.start
+    OscillatorNode.prototype.start=function(...args){
+      const filter=targets.get(this)
+      if(this.type==="sawtooth"&&filter instanceof BiquadFilterNode&&targets.get(targets.get(filter)) instanceof StereoPannerNode){
+        voices.played++
+        voices.peak=Math.max(voices.peak,++voices.active)
+        this.addEventListener("ended",()=>voices.active--)
+      }
+      return start.apply(this,args)
+    }
+  })
   identities.set(c, identity)
   await c.exposeFunction("fixture", async (nonce) => {
     const sub = identities.get(c)
@@ -278,6 +303,15 @@ try {
   await click(a, "Continue with Google")
   await click(a, "Fixture Google")
   if(!simplified)await signed(a)
+  if(process.argv.includes("moans")){
+    assert(await a.evaluate(()=>typeof AudioContext!=="undefined"),"Browser lacks Web Audio; moans unverified")
+    await button(a,"stairs").click()
+    await a.waitForFunction(()=>voices.played>=2)
+    assert((await a.evaluate(()=>voices.peak))<=2)
+    await button(a,"stairs").click()
+    await a.getByText(/Day 1 · Downstairs/).first().waitFor()
+    console.log(mode,"solo upstairs voices",await a.evaluate(()=>voices))
+  }
   if(simplified){
     const activeWorld=p=>p.evaluate(()=>{const id=document.querySelector('meta[name="lb-player"]')?.content;return id?sessionStorage.getItem(id+":lb-active-shared"):null})
     const connected=async(p,previous)=>{
@@ -730,12 +764,40 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
-    if(!accountExpansion&&!furniture){
+    if(process.argv.includes("moans")&&combat){
+      // Invitation navigation creates a new document. Unlock each listener by playing.
+      await Promise.all(clients.map(p=>button(p,"jump").click()))
+      await until(()=>clients.every(p=>actions.get(p).state.wave>0),"shared wave",110000)
+      const counts=await Promise.all(clients.map(p=>p.evaluate(()=>voices.played)))
+      await Promise.all(clients.map((p,i)=>p.waitForFunction(n=>voices.played>=n+2,counts[i],{timeout:40000})))
+      for(const p of clients)assert((await p.evaluate(()=>voices.peak))<=2)
+      await Promise.all(clients.map(p=>p.waitForFunction(()=>voices.impacts>=2,null,{timeout:60000})))
+      console.log(mode,"four active wave listeners",await Promise.all(clients.map(p=>p.evaluate(()=>voices))))
+      assert.deepEqual(errors,[])
+    }else if(process.argv.includes("moans")){
+      await Promise.all(clients.map(p=>button(p,"stairs").click()))
+      await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"all upstairs",45000)
+      await Promise.all(clients.map(p=>p.waitForFunction(()=>voices.played>=2)))
+      for(const p of clients)assert((await p.evaluate(()=>voices.peak))<=2)
+      await button(a,"menu").click()
+      await button(a,"quiet").click()
+      const muted=await a.evaluate(()=>voices.played)
+      const peer=await clients[1].evaluate(()=>voices.played)
+      await clients[1].waitForFunction(n=>voices.played>n,peer)
+      assert.equal(await a.evaluate(()=>voices.played),muted)
+      await button(a,"music").click()
+      await button(a,"quiet").click()
+      await button(a,"close").click()
+      await a.waitForFunction(n=>voices.played>n,muted)
+      console.log(mode,"four signed listeners, independent mute and music-off effects",await Promise.all(clients.map(p=>p.evaluate(()=>voices))))
+      assert.deepEqual(errors,[])
+    }else if(!accountExpansion&&!furniture){
       const climbing=combat?clients.slice(1):clients
       await Promise.all(climbing.map(p=>button(p,"stairs").click()))
       await until(()=>climbing.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"upstairs from first floor",45000)
     }
-    if(accountExpansion){
+    if(process.argv.includes("moans"))assert.equal(clients.length,4)
+    else if(accountExpansion){
       const state=p=>actions.get(p).state
       for(const jumper of clients){
         const id=state(jumper).p.id

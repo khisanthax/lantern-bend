@@ -1,5 +1,11 @@
 # Changelog
 
+### Development · zombie and defensive sounds
+
+Soft moans grow louder and more frequent nearby. Groups sound deeper, outdoor calls sound muffled inside, and stereo follows the camera. Sound controls these effects independently of music.
+
+Listen for directional pounding, rattles and cracking. Sharper double hits warn of low durability before glass shatters or wood collapses. Moving furniture makes a short scrape.
+
 ### Shared-world connection recovery · development release
 
 Refresh open game tabs before joining. Continuous movement and discrete commands have separate limits. Interrupted connections resume the same room and stale account tabs cannot replace the active player. See the [incident report](docs/playtesting/room-recovery.md).

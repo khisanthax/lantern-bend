@@ -2348,6 +2348,7 @@ function frame(t: number) {
     dy = down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp")
   const input = movement(dx || dy ? dx : pad.vector.x, dx || dy ? dy : pad.vector.z, view.yaw)
   if (input.pressure && !panel) followPlayer()
+  if (!startPending && !worldLoading && !recovery && (localStarted || sharedClient?.state)) sound.ambience(s,view.yaw)
   if(sharedClient)sharedClient.input(panel?{x:0,z:0,pressure:0}:{...input,sprint:running||!!down("ShiftLeft","ShiftRight")})
   else if (!document.hidden && !recovery&&!houseBusy&&!startPending&&!worldLoading&&(localStarted||!!sharedClient)) {
     acc += dt

@@ -2,6 +2,8 @@
 
 Updated 2026-12-20 after verified development activation. This summary complements the authoritative logbook and acceptance matrices.
 
+Audio release PR #35 from `f38d3a5`. See LOGBOOK M1–M6 and D1–D4 for candidate evidence. Activation requires exact independent approval.
+
 | Item | Current state |
 | --- | --- |
 | Approved scope | Milestone A, including shared worlds, account/movement/camera, Moonlight House, crafting, furniture, world streaming and multiplayer simplification/iPad installation. Owner-approved one-time world reset completed; preserve all newer worlds. |
