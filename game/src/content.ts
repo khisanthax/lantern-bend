@@ -249,7 +249,20 @@ export const hairColors = [
   "#40878a",
 ]
 export const skins = ["#ffe2c2", "#f1b77e", "#d88a59", "#b56c48", "#814631", "#522f2a"]
+export const irises=["#2b1620","#aa5414","#23738f","#398050","#8054a1"]
+export const lips=["#48232b","#ba4449","#903c61","#934225"]
 export const look = z.object({
+  face:z.int().min(0).max(2).optional(),
+  eyes:z.int().min(0).max(2).optional(),
+  iris:z.int().min(0).max(4).optional(),
+  brow:z.int().min(0).max(2).optional(),
+  browTint:z.int().min(0).max(7).optional(),
+  nose:z.int().min(0).max(2).optional(),
+  mouth:z.int().min(0).max(2).optional(),
+  lip:z.int().min(0).max(3).optional(),
+  spots:z.int().min(0).max(1).optional(),
+  locks:z.int().min(0).max(5).optional(),
+  cut:z.int().min(0).max(5).optional(),
   // Optional overlays preserve the original outfit indices for earlier readers.
   details: z.int().min(0).max(1023).optional(),
   accessory: z.int().min(0).max(4).default(0),

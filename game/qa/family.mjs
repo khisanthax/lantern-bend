@@ -54,7 +54,11 @@ try {
   await p.evaluate(async()=>{const {freshLegacy}=await import('/src/sim.ts');const {store}=await import('/src/store.ts');Object.assign(lb.g.s,freshLegacy('normal'));delete lb.g.s.layout;lb.view.init=true;await lb.save();if(await store.load('practice'))throw Error('Expected empty practice fixture');await store.save(freshLegacy('practice'))})
   await snap("home")
   await tap("look")
-  for (let j = 0; j < 6; j++) await tap("detail-" + j)
+  for (const [j,category,field] of [[0,2,"Tops"],[1,2,"Bottoms"],[2,2,"Shoes"],[3,1,"Hair"],[4,3,"Glasses"],[5,3,"Scarf"]]){
+    await p.locator(".portrait-studio nav button").nth(category).tap()
+    await p.locator(".portrait-studio section button").filter({hasText:new RegExp("^"+field+"$")}).tap()
+    await tap("detail-"+j)
+  }
   await snap("outfit")
   await tap("wear")
   await wait(() => lb.g.s.p.look.details === 63)

@@ -105,7 +105,12 @@ export async function worldAction(ctx){
    const p=one("SELECT p.*,s.handle FROM sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.person=? AND s.expires>?",entry.verifier,entry.player,now())
    return authority(p,a.world)
   }
-  if(task==="world-lease")return out(lease(a))
+  if(task==="world-lease"){
+   const member=lease(a)
+   const row=one("SELECT appearance FROM lb_avatars WHERE person=?",member.id)
+   if(row?.appearance)member.look=JSON.parse(row.appearance)
+   return out(member)
+  }
   requireTrue(Array.isArray(a.entries)&&a.entries.length<=4&&idPattern.test(a.world),400)
   return out({leases:a.entries.map(entry=>{try{return lease(entry)}catch{return null}})})
  }
@@ -339,6 +344,7 @@ export async function worldAction(ctx){
    requireTrue(!one("SELECT 1 FROM retired WHERE digest=?",wordDigest),409)
    sql("INSERT INTO retired VALUES(?)",wordDigest)
    sql("INSERT INTO people(id,alias,words) VALUES(?,?,?)",id,chosen.name,wordDigest)
+   sql("INSERT INTO lb_avatars(person) VALUES(?)",id)
    sql("INSERT INTO lb_guests VALUES(?,?,?)",id,w.owner,now())
    if(managed)sql("INSERT INTO lb_invited_managers VALUES(?,?,?,?,?,?,?)",id,row.inviter,row.id,now(),now()+86400,wordDigest,starting)
    sql("INSERT INTO browsers VALUES(?,?,?)",id,proof,now()+365*86400)

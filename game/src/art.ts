@@ -5,7 +5,7 @@ import { painted, finish } from "./paint"
 import { rise, treads, run } from "./content"
 import * as THREE from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
-import { firstLook, colors, skins, hairColors, type Item, type Look } from "./content"
+import { firstLook, irises, lips, colors, skins, hairColors, type Item, type Look } from "./content"
 export type Style = "Blocky" | "Storybook"
 const box = new THREE.BoxGeometry(),
   ball = new THREE.SphereGeometry(0.5, 8, 6),
@@ -358,6 +358,7 @@ export function avatar(style: Style, l: Look, sit = false, monster = false,gear:
     shirt = monster ? "#705557" : trim & 64 ? "#217965" : trim & 128 ? "#d9484e" : colors[l.shirt],
     pants = monster ? "#425970" : trim & 256 ? "#788356" : colors[l.pants],
     shoe = colors[l.feet]
+  const cut=monster?0:l.cut||0,locks=monster?0:l.locks||0
   for (const s of [-1, 1]) {
     const leg = new Art(style,compact),
       arm = new Art(style,compact)
@@ -386,6 +387,7 @@ export function avatar(style: Style, l: Look, sit = false, monster = false,gear:
     foot.position.set(s * 0.139, 0.458, 0)
     joints.push(foot)
     arm.round(shirt, 0, -0.19, monster ? 0.24 : 0, 0.183, 0.445, 0.26, monster ? -1.25 : -0.15, 0, s * 0.14)
+    if(cut===1)arm.round(skin,s*.017,-.287,.035,.195,.24,.277)
     arm.round(cream, s * 0.02, monster ? -0.26 : -0.34, monster ? 0.4 : 0.04, 0.188, 0.064, 0.26)
     arm.round(skin, s * 0.026, monster ? -0.27 : -0.393, monster ? 0.48 : 0.055, 0.176, 0.178, 0.21)
     const hand = arm.mesh(true)
@@ -397,30 +399,47 @@ export function avatar(style: Style, l: Look, sit = false, monster = false,gear:
   b(cream, 0, 0.98, 0, 0.36, 0.08, 0.315)
   if (l.top === 1) a.star("#fff3a3", 0, 0.763, 0.193, 0.344)
   if (l.top === 2) for (const y of [0.65, 0.82]) b(cream, 0, y, 0.18, 0.534, 0.07, 0.024)
-  head(skin, 0, 1.292, 0, 0.71, 0.662, 0.606)
+  if(cut===2)for(const side of [-1,1])b(cream,side*.22,.7,.18,.05,.5,.04)
+  if(cut===3){
+    b(shirt,0,1,-.22,.67,.32,.37)
+    b(shirt,0,.61,.198,.38,.15,.08)
+    for(const side of [-1,1])b(cream,side*.085,.876,.2,.024,.18,.027)
+  }
+  if(cut===4){
+    b("#493644",0,.716,.19,.16,.51,.034)
+    for(const side of [-1,1])b(cream,side*.13,.89,.219,.095,.21,.05,0,0,-side*.6)
+  }
+  if(cut===5||(!monster&&l.bottom===2&&l.cut!==undefined)){
+    b(cut===5?shirt:pants,0,.433,0,.65,.215,.444)
+    b(cream,0,.346,0,.67,.05,.457)
+  }
+  const face=monster?0:l.face||0
+  head(skin, 0, 1.292, 0, [0.71,.79,.657][face], [0.662,.623,.716][face], 0.606)
   for (const sign of [-1, 1]) {
     a.orb(skin, sign * 0.35, 1.27, 0, 0.125, 0.161, 0.11)
-    if (a.soft) {
-      b(hair, sign * 0.139, 1.403, 0.28, 0.115, 0.031, 0.036, 0, 0, sign * 0.18)
+    if (a.soft || (!monster && l.brow!==undefined)) {
+      const brow=monster?0:l.brow||0
+      b(monster||l.browTint===undefined?hair:hairColors[l.browTint], sign * 0.139, 1.403, 0.28, 0.115, brow===2?.052:.031, 0.036, 0, 0, sign * [.18,-.28,0][brow])
       a.orb(monster ? "#444339" : cream, sign * 0.133, 1.31, 0.282, 0.148, 0.143, 0.083)
-      a.orb(skin, 0, 1.24, 0.311, 0.076, 0.075, 0.063)
-      for (let j = 0; j < 3; j++)
-        a.orb("#9b5342", sign * (0.184 + j * 0.024), 1.225 + 0.023 * (j % 2), 0.309, 0.016)
+      if(sign===1){const n=monster?0:l.nose||0;a.orb(skin,0,1.24,.311,[.076,.116,.058][n],[.075,.061,.111][n],.066)}
+      if(monster||l.spots!==0)for (let j = 0; j < 3; j++)
+        a.orb("#9b5342", sign * (0.184 + j * 0.024), 1.225 + 0.023 * (j % 2), !monster&&l.brow!==undefined?(a.soft?.262-j*.014:.306):.309, 0.016)
       for (let j = 0; j < 3; j++)
         b("#653536", sign * 0.223, 0.56 + 0.13 * j, 0.17, 0.064, 0.018, 0.017, 0, 0, sign * -0.37)
     }
     a.orb(
-      monster && a.soft ? "#faeab6" : "#2b1620",
+      monster ? (a.soft?"#faeab6":"#2b1620") : irises[l.iris||0],
       sign * 0.133,
       1.307,
       0.307,
-      0.091,
-      monster ? 0.118 : 0.111,
+      monster?.091:[.091,.117,.08][l.eyes||0],
+      monster ? 0.118 : [.111,.078,.134][l.eyes||0],
       0.065,
     )
     a.orb(cream, sign * 0.133 - 0.012, 1.33, 0.341, 0.028)
-    a.orb(monster ? "#689a60" : "#e18068", sign * 0.212, 1.222, 0.297, 0.09, 0.044, 0.023)
-    b("#48232b", sign * 0.037, 1.196, 0.309, 0.087, 0.026, 0.018, 0, 0, sign * 0.32)
+    a.orb(monster ? "#689a60" : "#e18068", sign * 0.212, 1.222, !monster&&l.brow!==undefined&&a.soft?.234:.297, 0.09, 0.044, 0.023)
+    const mouth=monster?0:l.mouth||0
+    b(monster?"#48232b":lips[l.lip||0], sign * (mouth===1?.05:.037), 1.196, 0.309, mouth===1?.115:.087, mouth===2?.049:.026, 0.018, 0, 0, sign * [.32,.49,0][mouth])
   }
   head(hair, 0, 1.559, -0.033, 0.79, 0.328, 0.686)
   b(hair, 0, 1.31, -0.27, 0.723, l.hair === 2 ? 1 : 0.46, 0.186)
@@ -432,6 +451,12 @@ export function avatar(style: Style, l: Look, sit = false, monster = false,gear:
   }
   if (l.hair === 3) for (const s of [-1, 1]) a.orb(hair, s * 0.35, 1.667, -0.067, 0.35)
   if (!monster) {
+    if(l.locks===0&&l.hair===1)for(let j=-2;j<=2;j++)a.orb(hair,j*.126,1.673+.042*Math.cos(j),.127,.225)
+    if(locks===1)b(hair,0,1.256,-.242,.77,.69,.251)
+    if(locks===2||locks===3)for(const side of [-1,1])for(let j=0;j<5;j++)
+      a.orb(hair,side*(.337+.043*Math.sin(j*2)),1.57-j*.137,.07,locks===2?.19:.265,.247,.33)
+    if(locks===4)a.orb(hair,0,1.328,-.432,.423,.789,.42)
+    if(locks===5)for(const side of [-1,1])b(hair,side*.159,1.502,.295,.323,.158,.112,0,0,side*.16)
     if (l.accessory === 1) {
       for (const j of [-1, 1]) b("#ee5b57", 0.24 + j * 0.105, 1.658, 0.34, 0.208, 0.153, 0.1, 0, 0, j * 0.39)
       a.orb("#ffdb6a", 0.24, 1.658, 0.4, 0.127)

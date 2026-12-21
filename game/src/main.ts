@@ -1,3 +1,4 @@
+import { creator } from "./creator"
 import town from "./town.json"
 import { atlas } from "./atlas"
 import { stops, forestContains, streaming, places, north, streamPrefix } from "./district"
@@ -69,7 +70,7 @@ import {
   UsersRound,
 } from "lucide"
 import { Game, fresh, get, range, apply, validate, home, type Slot, type Action, type State } from "./sim"
-import { day, ticksUntilDawn, T, dist, label, colors, hairColors, skins, pos, type Point, type Look } from "./content"
+import { day, ticksUntilDawn, T, dist, label, look as appearanceSchema, pos, type Point, type Look } from "./content"
 import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
 import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError, exportDeviceWorldCopy, importDeviceWorldCopy } from "./store"
@@ -333,6 +334,33 @@ if (startupUnavailable) {
   }
   return
 }
+let accountLook:Look|undefined
+let firstTime=false
+let endStudio:(()=>void)|undefined
+async function profile(next?:Look){
+ if(!player){
+   if(next)localStorage.setItem(prefix+"lb-avatar-v1",JSON.stringify(next))
+   const saved=localStorage.getItem(prefix+"lb-avatar-v1")
+   return {pending:!saved&&!personalExists&&!import.meta.env.DEV,look:saved?JSON.parse(saved):null}
+ }
+ const r=await fetch("/access/appearance",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({player,look:next}),cache:"no-store"})
+ if(!r.ok)throw Error("Appearance unavailable")
+ return r.json()
+}
+try{
+ const result=await profile()
+ if(result.look)accountLook=appearanceSchema.parse(result.look)
+ firstTime=result.pending===true&&!personalExists&&!recovery
+ if(result.pending===true&&personalExists)await profile(s.p.look)
+ if(firstTime){
+   startPending=true;localStarted=false
+   document.body.classList.add("choosing-world")
+ }else if(accountLook&&slot==="normal")s.p.look={...accountLook}
+}catch{
+ aside.innerHTML="<h1>Couldn’t check your look</h1><p>Reconnect and try again. Your saves are untouched.</p><button>Retry</button>"
+ aside.querySelector("button")!.onclick=()=>location.reload()
+ return
+}
 let practiceExists = slot === "practice" || recovery || !!(await store.load("practice").catch(() => true))
 aside.hidden = true
 aside.replaceChildren()
@@ -466,6 +494,7 @@ async function switchWorld(to: Slot, reset = false) {
     localStorage[streamPrefix + prefix + "lbSlot"] = slot
     track = -1
     s = g.s = loaded || fresh(to)
+    if(accountLook&&to==='normal')s.p.look={...accountLook}
     worldLoading=false
     if(to==="normal")personalExists=!!loaded
     localStarted=true
@@ -497,7 +526,19 @@ async function switchWorld(to: Slot, reset = false) {
   }
   }finally{worldChanging=false;worldLoading=false}
 }
+function onboard():Promise<boolean>{
+ if(!firstTime)return Promise.resolve(true)
+ if(endStudio)return Promise.resolve(false)
+ return new Promise(resolve=>{
+  endStudio=creator(view.style,s.p.look,true,async l=>{
+    await profile(l)
+    accountLook={...l};s.p.look={...l};firstTime=false;endStudio=undefined;resolve(true)
+  },()=>{endStudio=undefined;sessionStorage.removeItem("lb-enter-shared");open("start");resolve(false)})
+ })
+}
 async function selectPersonal(){
+  if(!await onboard())return
+  sessionStorage.removeItem("lb-enter-shared")
   if(!startPending)return switchWorld("normal")
   localStarted=true
   markStarted()
@@ -512,6 +553,8 @@ async function enterShared(id:string){
   worldChanging=true
   try{
   if(!player||!sharedEnabled||recovery||!(/^[A-Z2-9]{26}$/.test(id)))return
+  if(firstTime)sessionStorage.setItem("lb-enter-shared",id)
+  if(!await onboard())return
   if(sharedClient?.id===id){close();return}
   if(sharedClient&&!(await sharedClient.finishActions()))return say("Reconnect to finish your actions before switching.")
   if(!(await save()))return
@@ -524,7 +567,7 @@ async function enterShared(id:string){
   const stablePanels=["username","account","worlds","look","menu","install","transfer","start"]
   const client=new RoomClient(id,player,message=>{
     if(sharedClient!==client)return
-    if(!entered){entered=true;markStarted();sessionStorage.setItem(sharedKey,id)}
+    if(!entered){entered=true;sessionStorage.removeItem("lb-enter-shared");markStarted();sessionStorage.setItem(sharedKey,id)}
     if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
     view.remotePlayers=message.players
     s.roomPlayers=message.players.map(({id,x,z,f,dead})=>({id,x,z,f,dead}))
@@ -602,6 +645,7 @@ function close(resume = true) {
   if(houseRender){houseRender=undefined;housePreview=undefined;view.focus=null;view.zoom=gameplaySpan;view.init=true}
   pendingSharedPanel=""
   if (panel === "look") {
+    endStudio?.();endStudio=undefined
     view.preview = null
     view.focus = null
     view.zoom = zoomBefore
@@ -609,13 +653,6 @@ function close(resume = true) {
   panel = ""
   aside.hidden = true
   if (s.paused && resume) cmd({ type: "resume" })
-}
-const fields: Record<string, string[]> = {
-  accessory: ["None", "Berry bow", "Explorer cap", "Bear ears", "Flower crown"],
-  hair: ["Fringe", "Curls", "Long", "Buns"],
-  top: ["Cozy knit", "Star sweater", "Stripes"],
-  bottom: ["Jeans", "Shorts", "Skirt"],
-  shoe: ["Trainers", "Boots", "Sparkles"],
 }
 let pick = 1,
   track = -1
@@ -718,36 +755,18 @@ function stairButtons(){
  return flightAt(s,p.f).map(a=>btn("stairs-"+a.id,stairName(p.f===a.low?a.high:a.low),"House",s.carry?"primary":"")).join("")
 }
 function renderPanel() {
-  const p = s.p,
-    l = view.preview || p.look
-  const choices = (field: keyof Look, title: string) => {
-    const value = fields[field][l[field] ?? 0]
-    return row(
-      title + " · " + value,
-      btn("cycle-" + field, "Next " + title + " · " + value, "ChevronRight", "", "Next"),
-    )
+  const p = s.p
+  if(panel==="look"){
+    aside.hidden=true
+    if(!endStudio)endStudio=creator(view.style,s.p.look,false,async l=>{
+      const studio=endStudio
+      if(sharedClient||slot==="normal"){await profile(l);accountLook={...l}}
+      if(!studio||studio!==endStudio)return
+      endStudio=undefined
+      cmd({type:"equip",look:l});close();say("Outfit saved!")
+    },()=>{endStudio=undefined;close()})
+    return
   }
-  const swatches = (field: keyof Look, cs: string[]) =>
-    '<div class="swatches">' +
-    cs
-      .map(
-        (c, j) =>
-          '<button aria-label="' +
-          field +
-          " color " +
-          (j + 1) +
-          '" data-do="set-' +
-          field +
-          "-" +
-          j +
-          '" style="--c:' +
-          c +
-          '" class="' +
-          (j === l[field] ? "chosen" : "") +
-          '"></button>',
-      )
-      .join("") +
-    "</div>"
   const heading = (title: string) =>
     "<header><h1>" + title + "</h1>" + square("close", "Close", "X") + "</header>"
   let html = ""
@@ -828,50 +847,6 @@ function renderPanel() {
       btn("backup", "Previous save") + btn("import", "Import") +
       btn("reload-world", "Reload") +
       (player ? btn("account", "Player account", "House") : "")
-  if (panel === "look")
-    html =
-      heading("Wardrobe") +
-      (sharedClient?"<p>Your movement is paused. Friends keep playing.</p>":"<p>Paused</p>")+"<strong>Skin tone</strong>" +
-      swatches("skin", skins) +
-      choices("hair", "Hair") +
-      swatches("dye", hairColors) +
-      choices("accessory", "Extra") +
-      choices("top", "Top") +
-      swatches("shirt", colors) +
-      choices("bottom", "Bottom") +
-      swatches("pants", colors) +
-      choices("shoe", "Shoes") +
-      swatches("feet", colors) +
-      "<strong>Mix &amp; match</strong><div class='extras'>" +
-      [
-        "Plaid jacket",
-        "Cuffed shorts",
-        "Rain boots",
-        "Twin braids",
-        "Round glasses",
-        "Mint scarf",
-        "Pine sweater",
-        "Sunset tee",
-        "Cargo pants",
-        "Silver high-tops",
-      ]
-        .map((name, j) =>
-          btn(
-            "detail-" + j,
-            name,
-            undefined,
-            (l.details ?? 0) & (1 << j) ? "primary" : "",
-            ["Plaid", "Cuffs", "Boots", "Braids", "Glasses", "Scarf", "Pine", "Sunset", "Cargo", "Hightops"][
-              j
-            ],
-          ),
-        )
-        .join("") +
-      "</div>" +
-      "<footer>" +
-      square("turn", "Turn preview", "RotateCw") +
-      btn("wear", "Wear it", "Star", "primary") +
-      "</footer>"
   if (panel === "room")
     html =
       heading(sharedClient?"Shared room":"My room") +
@@ -1203,7 +1178,6 @@ async function buildHouse(){
 function doAction(key: string) {
   if(houseBusy||worldLoading)return
   const p = s.p,
-    l = view.preview,
     parts = key.split("-"),
     field = parts[1] as keyof Look
   if(parts[0]==="stairs"&&parts[1]){const a=findFlight(s,parts[1]);if(a&&(a.low===p.f||a.high===p.f)){ghost=null;close();use(p.f===a.low?a.lowId:a.highId)}return}
@@ -1314,24 +1288,6 @@ function doAction(key: string) {
     cmd({ type: "furnish", id: parts[1] as "chair" | "table" })
     return
   }
-  if (parts[0] === "detail" && l) {
-    const bit = 1 << Number(parts[1])
-    const group = bit & (1 | 64 | 128) ? 193 : bit & (2 | 256) ? 258 : bit & (4 | 512) ? 516 : bit
-    const prior = l.details ?? 0
-    l.details = (prior & ~group) | (prior & bit ? 0 : bit)
-    renderPanel()
-    return
-  }
-  if (parts[0] === "cycle" && l) {
-    l[field] = ((l[field] ?? 0) + 1) % fields[field].length
-    renderPanel()
-    return
-  }
-  if (parts[0] === "set" && l) {
-    l[field] = Number(parts[2])
-    renderPanel()
-    return
-  }
   if (parts[0] === "toggle") {
     cmd({ type: "toggle", id: field })
     renderPanel()
@@ -1437,16 +1393,6 @@ function doAction(key: string) {
         .load(slot, true)
         .then(restore)
         .catch(() => say("Backup unavailable"))
-      break
-    case "wear":
-      if (l) {
-        cmd({ type: "equip", look: l })
-        close()
-        say("Outfit saved!")
-      }
-      break
-    case "turn":
-      view.turn += Math.PI / 2
       break
     case "undo":
       cmd({ type: "undo" })
@@ -2389,14 +2335,13 @@ guardPlayer(async () => {
   else resume()
 })
 const invitedWorld=explicitInvite||(!startPending?sessionStorage.getItem(sharedKey):null)
-sessionStorage.removeItem("lb-enter-shared")
 const openAccount=location.hash==="#account"
 if(openAccount)history.replaceState(null,"",location.pathname)
 if(invitedWorld&&!sharedEnabled&&!localStarted){startPending=true;document.body.classList.add("choosing-world")}
 if(sharedEnabled&&invitedWorld&&!recovery&&!openAccount)void enterShared(invitedWorld)
 if (recovery) open("recovery")
 else if(openAccount&&player)open("account")
-else if(startPending)open("start")
+else if(startPending&&!endStudio)open("start")
 else if (s.paused) open("room")
 if (streaming) {
   const info = document.createElement("div")
