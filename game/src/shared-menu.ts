@@ -18,7 +18,7 @@ export async function worldRequest<T>(task:string,data:object={}):Promise<T>{
  if(!response.ok)throw new WorldRequestError(response.status,response.status===409?"World full or unavailable.":response.status===403?"You don't have permission for this action.":response.status===410?"Invitation expired, used or revoked.":response.status===429?"Too many tries. Try again later.":response.status===426?"Reload to update Lantern Bend.":"World unavailable. Please try again.")
  return response.json() as Promise<T>
 }
-type Options={mode:"account"|"worlds";current:string;copy:()=>Promise<State>;enter:(id:string)=>void;account:()=>void;personal:()=>void}
+type Options={initialInvite?:boolean;initialCreate?:boolean;mode:"account"|"worlds";current:string;copy:()=>Promise<State>;enter:(id:string)=>void;account:()=>void;personal:()=>void}
 export async function sharedMenu(box:HTMLElement,opts:Options){
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,value?:string)=>{const node=document.createElement(tag);if(value)node.textContent=value;return node}
  const find=(label:string)=>Array.from(box.querySelectorAll("button")).find(b=>b.textContent===label)
@@ -144,6 +144,15 @@ export async function sharedMenu(box:HTMLElement,opts:Options){
   const requested=revision
   const worlds=[...list.worlds].sort((a,b)=>Number(b.id===list.lastWorld)-Number(a.id===list.lastWorld))
   if(opts.mode==="worlds"&&!management){
+    if(opts.initialInvite){
+      opts.initialInvite=false
+      const own=list.worlds.find(w=>w.id===opts.current&&w.role==="owner")
+      if(own&&list.host)return access(own)
+    }
+    if(opts.initialCreate){
+      opts.initialCreate=false
+      if(list.host)return creation(false)
+    }
     const create=button("Create a World",()=>creation(false));create.disabled=!list.host
     create.prepend(createElement(Plus))
     const join=button("Join a World",()=>{adding=true;void draw(list)})

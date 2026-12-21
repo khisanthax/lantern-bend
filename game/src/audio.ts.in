@@ -20,6 +20,11 @@ import { streamPrefix } from "./district"
   }
   private loop?: number
   private quiet = localStorage[streamPrefix + "lbQuiet"] === "1"
+  duck(speech:boolean){
+    const b=this.bus
+    if(b)b.gain.setTargetAtTime(speech?.16:.72,b.context.currentTime,.08)
+  }
+  get context(){return this.audio}
   get silent() {
     return this.quiet
   }

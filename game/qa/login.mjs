@@ -146,7 +146,7 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
     serviceBindings: {
       ASSETS: async (r) => {
         const file = new URL(r.url).pathname
-        if (!/^\/(illustrated\/(?:[1-9]|1\d|20)\.webp|index\.html|manifest\.webmanifest|app-icon-(180|192|512)\.png|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
+        if (!/^\/(opening\/[a-z0-9-]+\.(?:webp|mp3|mp4|wav)|illustrated\/(?:[1-9]|1\d|20)\.webp|index\.html|manifest\.webmanifest|app-icon-(180|192|512)\.png|assets\/[a-zA-Z0-9_.-]+)$/.test(file))
           return new LocalResponse(null, { status: 404 })
         const type = {
           js: "application/javascript",
@@ -155,6 +155,7 @@ const settings = (stage,sharedMode=multiplayer||installation||simplified?"enable
           html: "text/html",
           woff: "font/woff",
           woff2: "font/woff2",
+          mp4:"video/mp4",wav:"audio/wav",mp3:"audio/mpeg",
           webp:"image/webp",png: "image/png",
           webmanifest: "application/manifest+json",
         }[file.split(".").pop()]
@@ -177,6 +178,7 @@ async function newPlayer(identity = "fixture",standalone=false) {
     hasTouch: true,
     isMobile: mode === "webkit",
   })
+  if(!process.argv.includes("opening"))await c.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
   if(standalone)await c.addInitScript(()=>Object.defineProperty(navigator,"standalone",{get:()=>true,configurable:true}))
   if(endurance)await c.addInitScript(instrumentRoom)
   if(process.argv.includes("moans"))await c.addInitScript(()=>{
@@ -280,6 +282,12 @@ async function newPlayer(identity = "fixture",standalone=false) {
 }
 const click = async (p, text) => p.locator('[aria-label="'+text+'"]').or(p.getByText(text, {exact:true})).first().click()
 const button = (p, cmd) => p.locator('[data-do="' + cmd + '"]:visible'+(cmd==='stairs'?', [data-do="stairs-main"]:visible':'')).first()
+async function drawer(p,key){
+  const shared=await p.locator("aside h1").filter({hasText:"Shared World"}).count()
+  const paths={worlds:[2,3],save:[2,9],quiet:[5,7],practice:[2,4],return:[2,15],transfer:shared?[2]:[2,9,10],import:[2,9,10],install:[]}
+  for(const page of paths[key])await button(p,"drawer"+page).click()
+  if(key==="install")await button(p,"account").click()
+}
 const signed = async (p) => {
   const choice=button(p,"single-player")
   await button(p,"look").or(choice).first().waitFor()
@@ -325,7 +333,7 @@ try {
     await button(p, "look").click()
     await button(p, "cycle-top").click()
     await button(p, "wear").click()
-    await button(p, "menu").click()
+    await button(p,"menu").click();await drawer(p,"save")
     await button(p, "save").click()
     await p.locator(".menu small").filter({ hasText: "Saved" }).waitFor()
     await p.goto(origin + "/players")
@@ -378,7 +386,7 @@ try {
       if(previous!==undefined)await p.waitForFunction(old=>{const id=document.querySelector('meta[name="lb-player"]')?.content,world=id&&sessionStorage.getItem(id+":lb-active-shared");return !!world&&world!==old},previous,{timeout:30000})
       await p.getByText("Connected",{exact:true}).waitFor({state:"attached",timeout:30000})
     }
-    const openMultiplayer=async p=>{await button(p,"menu").click();await button(p,"worlds").click()}
+    const openMultiplayer=async p=>{await button(p,"menu").click();await drawer(p,"worlds");await button(p,"worlds").click()}
     const create=async(p,name,copy=false)=>{
       const previous=await activeWorld(p)
       await p.getByRole("button",{name:"Create a World",exact:true}).click()
@@ -507,7 +515,7 @@ try {
         assert.deepEqual(errors,[])
       }else await runEndurance(clients,errors)
     }else{
-    await button(a,"menu").click();await button(a,"worlds").click()
+    await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click()
     await a.getByRole("button",{name:"Single Player",exact:true}).click()
     await button(a,"look").waitFor()
     if(await button(a,"close").isVisible())await button(a,"close").click()
@@ -552,7 +560,7 @@ try {
     assert.equal((await child.locator("code").first().textContent()).split(" ").length,3)
     await click(child,"Play");await connected(child,null)
     await a.locator(".remote-player-tag").filter({hasText:"Code Friend"}).waitFor({state:"attached"})
-    await button(child,"menu").click();await button(child,"transfer").click()
+    await button(child,"menu").click();await drawer(child,"transfer");await button(child,"transfer").click()
     await button(child,"transfer-export").click()
     await child.getByText("No saved worlds in this copy.",{exact:true}).waitFor()
     await child.locator('aside [data-do="menu"]').click();await button(child,"close").click()
@@ -579,7 +587,7 @@ try {
     assert.equal(await former.getByRole("button").count(),0)
     await b.getByRole("button",{name:"Play Second Neighborhood",exact:true}).click()
     await connected(b)
-    await button(a,"menu").click();await button(a,"worlds").click()
+    await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click()
     await a.getByRole("button",{name:"Single Player",exact:true}).click()
     await button(a,"look").click();assert.match(await a.locator(".portrait-studio article [aria-pressed=true]").innerText(),/star/i)
     await button(a,"close").click()
@@ -605,17 +613,17 @@ try {
       assert.deepEqual([png.width,png.height],[size,size])
     }
     assert.equal(await a.locator('meta[name="apple-mobile-web-app-capable"]').getAttribute("content"),"yes")
-    await button(a,"menu").click();await button(a,"install").click()
+    await button(a,"menu").click();await drawer(a,"install");await button(a,"install").click()
     await a.getByText("Add to Home Screen",{exact:true}).first().waitFor()
     assert.equal(await a.locator(".install-steps li").count(),3)
     await a.screenshot({path:"evidence/install-instructions-"+mode+".png"})
     await a.locator('aside [data-do="menu"]').click();await button(a,"close").click()
     await button(a,"look").click();await button(a,"cycle-top").click();await button(a,"wear").click()
-    await button(a,"menu").click();await button(a,"practice").click()
+    await button(a,"menu").click();await drawer(a,"practice");await button(a,"practice").click()
     await readyLocal(a,true)
     await button(a,"look").click();await button(a,"cycle-top").click();await button(a,"cycle-top").click();await button(a,"wear").click()
-    await button(a,"menu").click();await button(a,"return").click();await readyLocal(a)
-    await button(a,"menu").click();await button(a,"transfer").click()
+    await button(a,"menu").click();await drawer(a,"return");await button(a,"return").click();await readyLocal(a)
+    await button(a,"menu").click();await drawer(a,"transfer");await button(a,"transfer").click()
     const download=a.waitForEvent("download")
     await button(a,"transfer-export").click()
     const copyPath=join(".work","installation-world-copy-"+mode+".private.json")
@@ -640,8 +648,8 @@ try {
     await button(b,"look").click()
     assert.match(await b.locator(".portrait-studio article [aria-pressed=true]").innerText(),/stripes/i)
     await button(b,"close").click()
-    await button(b,"menu").click();await button(b,"return").click();await readyLocal(b)
-    await button(b,"menu").click();await button(b,"transfer").click()
+    await button(b,"menu").click();await drawer(b,"return");await button(b,"return").click();await readyLocal(b)
+    await button(b,"menu").click();await drawer(b,"transfer");await button(b,"transfer").click()
     await b.locator("#world-copy-file").setInputFiles(copyPath)
     await b.getByText("That world already has a save on this device.",{exact:false}).waitFor()
     await b.locator('aside [data-do="menu"]').click();await button(b,"close").click()
@@ -677,8 +685,8 @@ try {
     await different.getByText("This world copy belongs to a different account.",{exact:true}).waitFor()
     await different.context().close()
     await button(b,"look").click();await button(b,"cycle-top").click();await button(b,"wear").click()
-    await button(b,"menu").click();await button(b,"save").click()
-    await button(b,"menu").click();await button(b,"worlds").click()
+    await button(b,"menu").click();await drawer(b,"save");await button(b,"save").click()
+    await button(b,"menu").click();await drawer(b,"worlds");await button(b,"worlds").click()
     await b.getByRole("button",{name:"Create a World",exact:true}).click()
     await b.getByRole("textbox",{name:"Shared world name"}).fill("Installed Home")
     await b.getByRole("button",{name:"Create",exact:true}).click()
@@ -696,12 +704,12 @@ try {
     await button(b,"look").click();assert.match(await b.locator(".portrait-studio article [aria-pressed=true]").innerText(),/stripes/i)
     await button(b,"close").click()
     await b.context().close()
-    await button(a,"menu").click();await button(a,"worlds").click()
+    await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click()
     await a.getByRole("button",{name:"Single Player",exact:true}).click()
     await readyLocal(a)
     await button(a,"look").click();assert.match(await a.locator(".portrait-studio article [aria-pressed=true]").innerText(),/star/i)
     await button(a,"close").click()
-    await button(a,"menu").click();await button(a,"worlds").click()
+    await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click()
     await a.getByRole("button",{name:"Play Installed Home",exact:true}).click()
     await a.waitForFunction(id=>sessionStorage.getItem(document.querySelector('meta[name="lb-player"]').content+":lb-active-shared")===id,installedWorld)
     await button(a,"menu").click();await button(a,"account").click()
@@ -782,7 +790,7 @@ try {
         if(switchSafety)fixture.p.bag.fiber=2
         fixture.work.quick[6]="crossbow"
       }
-      await button(a,"menu").click()
+      await button(a,"menu").click();await drawer(a,"import")
       const chooser=a.waitForEvent("filechooser")
       await button(a,"import").click()
       await (await chooser).setFiles({name:"fixture-world.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))})
@@ -792,7 +800,7 @@ try {
       await button(a,"cycle-top").click()
       await button(a,"wear").click()
     }
-    await button(a,"menu").click()
+    await button(a,"menu").click();await drawer(a,"save")
     await button(a,"save").click()
     await a.locator(".menu small").filter({hasText:"Saved"}).waitFor()
     await button(a,"menu").click()
@@ -848,7 +856,7 @@ try {
       await click(a,"Done")
       if(i<3)await click(a,"Managed player invitation")
     }
-    await button(a,"menu").click();await button(a,"worlds").click();await a.locator(".world-list-card button").first().click()
+    await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click();await a.locator(".world-list-card button").first().click()
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
@@ -862,12 +870,26 @@ try {
       await Promise.all(clients.map(p=>p.waitForFunction(()=>voices.impacts>=2,null,{timeout:60000})))
       console.log(mode,"four active wave listeners",await Promise.all(clients.map(p=>p.evaluate(()=>voices))))
       assert.deepEqual(errors,[])
+    }else if(process.argv.includes("radio-test")){
+      await Promise.all(clients.map(p=>p.locator(".table-radio").waitFor()))
+      await Promise.all(clients.slice(0,2).map(p=>p.locator(".table-radio").click()))
+      await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.quest_radio===1),"two pickups",15000)
+      for(const p of clients.slice(2))assert(!actions.get(p).state.p.xp.quest_radio)
+      await Promise.all(clients.map(p=>button(p,"stairs").click()))
+      await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"four upstairs",45000)
+      for(const [i,p] of clients.entries()){
+        assert.equal(!!actions.get(p).state.p.xp.radio_warned,i>=2)
+        if(i>=2)await p.locator(".radio-line").filter({hasText:"Pick up the radio downstairs"}).waitFor()
+        await p.screenshot({path:".work/four-radio-"+i+".png"})
+      }
+      console.log(mode,"four signed radio listeners, two collected, two warned")
+      assert.deepEqual(errors,[])
     }else if(process.argv.includes("moans")){
       await Promise.all(clients.map(p=>button(p,"stairs").click()))
       await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"all upstairs",45000)
       await Promise.all(clients.map(p=>p.waitForFunction(()=>voices.played>=2)))
       for(const p of clients)assert((await p.evaluate(()=>voices.peak))<=2)
-      await button(a,"menu").click()
+      await button(a,"menu").click();await drawer(a,"quiet")
       await button(a,"quiet").click()
       const muted=await a.evaluate(()=>voices.played)
       const peer=await clients[1].evaluate(()=>voices.played)
@@ -1013,14 +1035,14 @@ try {
       if(switchSafety){
         const original=state(a).id
         const joinAgain=async()=>{
-          await button(a,"menu").click();await button(a,"worlds").click()
+          await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click()
           await a.getByRole("button",{name:"Single Player",exact:true}).click()
           await a.waitForFunction(()=>{
             const id=document.querySelector('meta[name="lb-player"]')?.content,aside=document.querySelector("aside")
             return !sessionStorage.getItem(id+":lb-active-shared")&&(aside?.hidden||aside?.dataset.panel==="room")
           })
           if(await a.locator('aside[data-panel="room"]:not([hidden]) [data-do="close"]').isVisible())await button(a,"close").click()
-          await button(a,"menu").click();await button(a,"worlds").click()
+          await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click()
           await a.locator(".world-list-card button").first().click()
           await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
           await until(()=>state(a).id===original,"same authoritative world after switch")
@@ -1184,13 +1206,13 @@ try {
     await button(a,"confirm").click()
     await until(()=>actions.get(a).state.carry===""&&actions.get(a).state.items.find(i=>i.id==="shelf").f===0,"actual shared furniture placement")
     await until(()=>actions.get(clients[1]).state.items.find(i=>i.id==="shelf").f===0,"bookcase placement synchronized")
-    await button(a,"menu").click();await button(a,"worlds").click();await a.getByRole("button",{name:"Single Player",exact:true}).click()
+    await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click();await a.getByRole("button",{name:"Single Player",exact:true}).click()
     await a.locator(".slot").getByText("Shared World",{exact:true}).waitFor({state:"hidden"})
     await button(a,"look").click()
     assert.match(await a.locator(".portrait-studio article [aria-pressed=true]").innerText(),/star/i)
     await button(a,"close").click()
     await until(()=>actions.get(clients[1]).players.length===2,"owner may leave while friends remain")
-    await button(a,"menu").click();await button(a,"worlds").click();await a.locator(".world-list-card button").first().click()
+    await button(a,"menu").click();await drawer(a,"worlds");await button(a,"worlds").click();await a.locator(".world-list-card button").first().click()
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     const guest=clients[1],id=actions.get(guest).state.p.id
     await guest.reload()
@@ -1269,7 +1291,7 @@ try {
   await a.waitForFunction(() => / [0-9]+$/.test(document.querySelector("#player-tag")?.textContent))
   const originalName = await tag.textContent()
   const menu = await button(a, "menu").elementHandle()
-  await button(a,"menu").click()
+  await button(a,"menu").click();await drawer(a,"save")
   await button(a, "save").click()
   await a.locator(".menu small").filter({ hasText: "Saved" }).waitFor()
   assert(await menu.evaluate(el => el.isConnected), "saving must preserve the Menu button")

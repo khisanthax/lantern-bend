@@ -6,8 +6,8 @@ import {readWorld,packWorld} from "../src/townSave"
 import {maximum,alignment,layers,repairDefense,repairInfo} from "../src/defense"
 import {prop,dist} from "../src/content"
 
-test("30 distinct quests and exact 775 XP",()=>{
- assert.equal(quests.length,30);assert.equal(new Set(quests.map(q=>q.id)).size,30);assert.equal(questTotal,775)
+test("50 distinct quests with legacy kill credit and exact 775 XP",()=>{
+ assert.equal(quests.length,50);assert.equal(new Set(quests.map(q=>q.id)).size,50);assert.equal(questTotal,775)
 })
 for(const q of quests)test("journal receipts "+q.id,()=>{
  const s=fresh("normal")
@@ -27,12 +27,12 @@ for(const q of quests)test("journal receipts "+q.id,()=>{
 test("all rewards once, out of order and distinct stations",()=>{
  const s=fresh("normal")
  for(const q of [...quests].reverse())for(const [key,n] of Object.entries(q.requirements))record(s,key,n)
- award(s);assert.equal(s.p.xp.survivor,775)
+ record(s,"kill",3);award(s);assert.equal(s.p.xp.survivor,775)
  award(s);assert.equal(s.p.xp.survivor,775)
  const other=fresh("normal")
  stationCredit(other,"stove");stationCredit(other,"stove");stationCredit(other,"forge")
  assert.equal(other.p.xp.quest_station_types,2)
- stationCredit(other,"workbench");award(other);assert.equal(other.p.xp.done_trade,1)
+ stationCredit(other,"workbench");assert.equal(other.p.xp.quest_station_types,3);record(other,"nails");award(other);assert.equal(other.p.xp.done_trade,1)
 })
 test("tracking stays within three and prioritizes defense during waves",()=>{
  const s=fresh("normal")

@@ -1137,7 +1137,7 @@ export function model(i: Item, style: Style, day: number, distant=false) {
       for (const side of [-1, 1]) b(dark, 0 + side * 0.772, 0.225, 0, 0.15, 0.452, 0.852)
       for (let i = 0; i < 3; i++)
         b(["#bb5156", "#f8c55f", "#338d89"][i], -0.48, 0.511 + i * 0.081, 0, 0.421, 0.066, 0.53, 0, 0.14 * i)
-      a.plant(0.4, 0.502, -3.49)
+      // The personal radio occupies the coffee table.
 
       break
     }

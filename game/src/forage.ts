@@ -74,6 +74,9 @@ export function gather(s: State, i: Item) {
   if (!fits(b, k, amount, capacity(s))) return "Store items to free bag space"
   b[k] = (b[k] || 0) + amount
   if(!tool && (k==="wood"||k==="fiber"))record(s,k+"_hand",amount)
+  if(tool==="pick")record(s,"mine")
+  if(k==="scrap")record(s,"scrap",amount)
+  if(i.id.includes("residential_gardens"))record(s,"garden")
   if(k==="stone")record(s,k,amount)
   if(k==="berry")record(s,"berries",amount)
   if(k==="raw_water")record(s,"water",amount)

@@ -386,7 +386,7 @@ const rows = [
   ],
 ] as const
 const shortObjectives=["Explore the rooms","Inspect your bag","Equip the bat","Practice with sling","Eat and drink","Choose your look","Find a bed","Use the stairs","Move furniture","Barricade glass","Use a station","Inspect a defense","Gather wood and fiber","Gather stone","Visit the forest","Fell trees","Gather berries","Collect water","Craft by hand","Craft a weapon","Boil water","Cook a meal","Craft at 3 stations","Upgrade a station","Barricade a door","Craft and set trap","Practice from cover","Defeat zombies","Survive a wave","Repair or inspect"]
-export const quests: Quest[] = rows.map(
+export const legacy: Quest[] = rows.map(
   ([id, title, location, objective, guidance, icon, requirements, reward], order) => ({
     id,
     short:shortObjectives[order],
@@ -415,14 +415,82 @@ export const quests: Quest[] = rows.map(
       )[id] || [],
   }),
 )
-const limits: Record<string, number> = {}
-for (const q of quests)
-  for (const [key, n] of Object.entries(q.requirements)) limits[key] = Math.max(limits[key] || 0, n)
+// Save receipts keep their original identifiers. Retired kill credit stays in XP.
+const tips:Record<string,string>={
+ camera:"Rotate and zoom, or choose Skip camera.",radio:"Tap the radio on the table beside the green chair.",bag:"Open Bag and tap an item.",cupboard:"Near the stove on the west side.",store:"Store one spare meal.",inspect:"Check the west kitchen window.",workshop:"Look in the southeast workshop.",aim:"Equip the sling. Fire into open space downstairs.",target:"Hit one upstairs target. If clear, practice downstairs.",welcome:"Visit both bedrooms and the office.",move:"Take a heavy piece downstairs.",window:"Carry it close to the kitchen window and choose Barricade.",exit:"Go to the south exit or use another clear door.",gather:"Collect four loose wood in the yard.",hand:"Craft by hand with 2 wood and 3 stone.",pine:"Chop the pine in the yard three times.",berries:"Gather three. Try the garden or forest if short.",water:"Use your cup at the yard well.",cook:"Use three berries and one clean water.",trap:"Use two wood and one fiber. Place near an entrance.",door:"Leave another way out.",scrap:"Check cars, school or library grounds.",trade:"Make three nails from one scrap.",upgrade:"Use three wood and one nail at the bench.",sewing:"Use six wood and two scrap at the bench.",mine:"Bring a pick to the rocky forest.",cover:"Shoot outward through an open or barred gap.",wave:"Every third night. Keep exploring until then."
+}
+const route: [string,string,Record<string,number>][] = [
+  ["walk","Walk across the lounge",{"walk":1}],
+  ["camera","Look around",{"rotate":1,"zoom":1}],
+  ["radio","Take your radio",{"radio":1}],
+  ["bag","Check your bag",{"bag":1,"inspect":1}],
+  ["journal","Open Journal",{"journal":1}],
+  ["cupboard","Open the cupboard",{"cupboard":1}],
+  ["store","Store one spare item",{"stored":1}],
+  ["stove","Look at the stove",{"stove":1}],
+  ["inspect","Check the kitchen window",{"glass":1}],
+  ["workshop","Look at the workbench",{"bench":1}],
+  ["bat","Equip your bat",{"bat":1}],
+  ["swing","Swing once",{"swing":1}],
+  ["aim","Try the slingshot",{"practice_shot":1}],
+  ["stairs","Walk upstairs",{"upstairs":1}],
+  ["target","Try a practice target",{"target":1}],
+  ["welcome","Check the other rooms",{"west":1,"east":1,"office":1}],
+  ["rest","Find a bed",{"bed":1}],
+  ["sleep","Learn when to sleep",{"bed":1}],
+  ["look","Check your outfit",{"dress":1}],
+  ["move","Carry the bookcase downstairs",{"carried_down":1}],
+  ["window","Move furniture to the window",{"window":1}],
+  ["map","Find Home on the map",{"map":1}],
+  ["exit","Find the back door",{"exit":1}],
+  ["gather","Pick up loose wood",{"wood_hand":4}],
+  ["fiber","Gather fiber",{"fiber_hand":1}],
+  ["stone","Gather 3 stone",{"stone":3}],
+  ["hand","Make a stone pick",{"pick":1}],
+  ["axe","Select your axe",{"axe":1}],
+  ["pine","Chop one pine",{"tree":1}],
+  ["berries","Pick berries",{"berries":3}],
+  ["water","Fill your cup",{"water":1}],
+  ["boil","Boil water",{"boil":1}],
+  ["cook","Make a meal",{"cook":1}],
+  ["care","Eat and drink",{"eat":1,"drink":1}],
+  ["trap","Make and place a slow mat",{"mat":1,"trap_place":1}],
+  ["weapon","Make a spare bat",{"spare_bat":1}],
+  ["door","Secure one doorway",{"door":1}],
+  ["neighbor","Find a neighboring house",{"neighbor":1}],
+  ["garden","Search a residential garden",{"garden":1}],
+  ["scrap","Collect scrap",{"scrap":1}],
+  ["landmark","Discover a landmark",{"landmark":1}],
+  ["trade","Make nails at home",{"nails":1}],
+  ["upgrade","Upgrade the workbench",{"rack":1}],
+  ["sewing","Build a sewing table",{"sewing":1}],
+  ["forest","Reach the forest",{"forest":1}],
+  ["timber","Fell 3 trees in total",{"tree":3}],
+  ["mine","Mine a rocky deposit",{"mine":1}],
+  ["cover","Fire from cover",{"cover":1}],
+  ["wave","Survive a wave",{"wave":1}],
+  ["repair","Check the house afterward",{"repair":1}]
+]
+export const quests:Quest[]=route.map(([id,title,requirements],order)=>{
+  const prior=legacy.find(q=>q.id===id)
+  const location:QuestLocation=order<13?"Downstairs":order<20?"Upstairs":order<23?"House":order<31?"Yard":order<37?"House":order<41?"Outdoors":order<44?"Downstairs":order<47?"Forest":"House"
+  return {id,title,short:title,objective:title,location,order,requirements,chapter:1+[13,21,30,37,44].filter(n=>order>=n).length,
+    icon:prior?.icon||"Star",reward:prior?.reward??0,prerequisites:({boil:["water"],cook:["boil"],upgrade:["trade"],repair:["wave"]} as Record<string,string[]>)[id]||[],
+    guidance:tips[id]||title}
+})
+const kill=legacy.find(q=>q.id==="kill")!
+const all=[...quests,kill]
+function caps(list:Quest[]){
+ const limits:Record<string,number>={}
+ for(const q of list)for(const [key,n] of Object.entries(q.requirements))limits[key]=Math.max(limits[key]||0,n)
+ return limits
+}
+const limits=caps([...all,...legacy]),practiceLimits=caps(legacy)
 const revisions = new WeakMap<State["p"]["xp"], number>()
 const awarded = new WeakMap<State["p"]["xp"], number>()
 export const journalRevision = (s: State) => revisions.get(s.p.xp) || 0
 const touch = (s: State) => revisions.set(s.p.xp, journalRevision(s) + 1)
-export const questTotal = quests.reduce((sum, q) => sum + q.reward, 0)
+export const questTotal = all.reduce((sum, q) => sum + q.reward, 0)
 export const completed = (s: State, q: Quest) => !!s.p.xp["done_" + q.id]
 const value = (s: State, key: string) => s.p.xp["quest_" + key] || 0
 export function progress(s: State, q: Quest) {
@@ -435,20 +503,20 @@ export function award(s: State, notify: (message: string) => void = () => {}) {
   const revision = journalRevision(s)
   if (awarded.get(s.p.xp) === revision) return
   let granted = false
-  for (const q of quests) {
+  for (const q of s.slot==="practice"?legacy:all) {
     if (completed(s, q)) continue
     const p = progress(s, q)
     if (p.done < p.total) continue
     s.p.xp["done_" + q.id] = 1
     s.p.xp.survivor = (s.p.xp.survivor || 0) + q.reward
-    notify(q.title + " · +" + q.reward + " XP")
+    if(q.reward)notify(q.title + " · +" + q.reward + " XP")
     granted = true
   }
   if (granted) touch(s)
   awarded.set(s.p.xp, journalRevision(s))
 }
 export function record(s: State, key: string, n = 1) {
-  const limit = limits[key]
+  const limit = (s.slot==="practice"?practiceLimits:limits)[key]
   if (!limit) return
   const before = value(s, key),
     after = Math.min(limit, before + n)
@@ -480,12 +548,13 @@ export function recommended(s: State) {
         : q.location === "House" || q.location === "Anywhere"
           ? 1
           : 2
-  const tracked = quests.filter((q) => s.p.xp["track_" + q.id] && !completed(s, q) && unlocked(s, q))
+  const eligible=(q:Quest)=>q.id!=="cover"||s.items.some(i=>i.f===0&&i.on&&(i.kind==="window"&&!i.hp||["bars","steel_bars","iron_grille"].includes(i.kind)))
+  const tracked = quests.filter((q) => s.p.xp["track_" + q.id] && !completed(s, q) && unlocked(s, q)&&eligible(q))
   const available = quests
-    .filter((q) => !completed(s, q) && unlocked(s, q) && !tracked.includes(q))
-    .sort((a, b) => priority(a) - priority(b) || a.order - b.order)
+    .filter((q) => !completed(s, q) && unlocked(s, q) && !tracked.includes(q)&&eligible(q))
+    .sort((a, b) => a.order - b.order)
   return (
-    s.wave ? [...tracked, ...available].sort((a, b) => priority(a) - priority(b)) : [...tracked, ...available]
+    s.wave ? [...tracked, ...available].sort((a, b) => priority(a) - priority(b)) : [...new Set([quests.find(q=>!completed(s,q)&&unlocked(s,q)&&eligible(q)&&!["look","weapon","landmark","sewing","cover"].includes(q.id)),...tracked,...available].filter((q):q is Quest=>!!q))]
   ).slice(0, 3)
 }
 export function toggleTrack(s: State, q: Quest) {
