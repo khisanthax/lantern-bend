@@ -74,6 +74,7 @@ try {
   assert.equal(await p.locator("#frame-rate").isVisible(), false)
   await tap("look")
   await tap("cycle-top")
+  await p.getByRole("button",{name:"Top tint",exact:true}).tap()
   await tap("set-shirt-4")
   if (phone || engine === "webkit") await snap(engine + "-wardrobe")
   await tap("wear")

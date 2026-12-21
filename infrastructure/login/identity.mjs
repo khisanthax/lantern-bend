@@ -71,6 +71,7 @@ export async function googleClaims(credential, client, nonce, source = keys) {
   return p
 }
 const schema = [
+  "CREATE TABLE IF NOT EXISTS lb_avatars(person TEXT PRIMARY KEY, appearance TEXT)",
   "CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY,subject TEXT UNIQUE,permit TEXT UNIQUE,manager TEXT,alias TEXT UNIQUE,words TEXT UNIQUE,paused INTEGER DEFAULT 0,backup TEXT UNIQUE)",
   "CREATE TABLE IF NOT EXISTS retired(digest TEXT PRIMARY KEY)",
   "CREATE TABLE IF NOT EXISTS passes(person TEXT PRIMARY KEY,digest TEXT UNIQUE,expires INTEGER)",
@@ -130,6 +131,19 @@ export async function act(db, env, input, source = keys) {
     const p = current()
     return out({ id: p?.id || null, previewImport: !!(p?.permit || p?.manager) })
   }
+  if(task==="appearance")return atomic(()=>{
+    const p=signed()
+    requireTrue(a.player===p.id,409)
+    const limits={skin:5,hair:3,dye:7,top:2,shirt:7,bottom:2,pants:7,shoe:2,feet:7,accessory:4,details:1023,face:2,eyes:2,iris:4,brow:2,browTint:7,nose:2,mouth:2,lip:3,spots:1,locks:5,cut:5}
+    const l=a.look
+    if(l!==undefined){
+      requireTrue(l&&typeof l==="object"&&!Array.isArray(l)&&Object.keys(limits).slice(0,10).every(k=>Object.hasOwn(l,k))&&
+        Object.entries(l).every(([k,v])=>Object.hasOwn(limits,k)&&Number.isInteger(v)&&v>=0&&v<=limits[k]),400)
+      sql("INSERT INTO lb_avatars(person,appearance) VALUES(?,?) ON CONFLICT(person) DO UPDATE SET appearance=excluded.appearance",p.id,JSON.stringify(l))
+    }
+    const row=one("SELECT appearance FROM lb_avatars WHERE person=?",p.id)
+    return out({pending:row?.appearance===null,look:row?.appearance?JSON.parse(row.appearance):null})
+  })
   if (task === "nickname") {
     // Only the active session can update its own display name. Managed aliases
     // remain manager-assigned. Numbered names reserve a separate namespace.
@@ -345,6 +359,7 @@ export async function act(db, env, input, source = keys) {
         }
         const id = random(26)
         sql("INSERT INTO people(id,subject,permit) VALUES(?,?,?)", id, subject, openPlayers ? null : permit)
+        sql("INSERT INTO lb_avatars(person) VALUES(?)",id)
         person = one("SELECT * FROM people WHERE id=?", id)
       }
       requireTrue(matches(person))
@@ -446,6 +461,7 @@ export async function act(db, env, input, source = keys) {
       requireTrue(aliases.includes(a.alias) && a.confirm === true)
       requireTrue(!one("SELECT 1 FROM people WHERE lower(alias)=lower(?)", a.alias), 409)
       sql("INSERT INTO people(id,manager,alias) VALUES(?,?,?)", id, self.id, a.alias)
+      sql("INSERT INTO lb_avatars(person) VALUES(?)",id)
     }
     const p = one("SELECT * FROM people WHERE id=?", id)
     requireTrue(p&&!p.subject&&(manages(self,p)||(task==="pass"&&self.id===id&&(!!p.manager||ownGuest))||(task==="replace"&&ownGuest)))

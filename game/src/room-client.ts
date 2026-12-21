@@ -15,6 +15,7 @@ export class RoomClient {
   private delay=500
   private attempts=0
   private timer?:ReturnType<typeof setTimeout>
+  private wardrobe?:{seq:number,finish:(accepted:boolean)=>void}
   private seq=0
   private number=0
   private pending:Command[]=[]
@@ -62,6 +63,7 @@ export class RoomClient {
           if(m.players)this.players=m.players
           this.update({...m,state:this.state,players:this.players})
         }else if(message.type==="ack"){
+          if(this.wardrobe&&message.seq===this.wardrobe.seq)this.wardrobe.finish(message.accepted===true)
           if(Number.isSafeInteger(message.seq))this.pending=this.pending.filter(c=>c.seq>message.seq)
         }else if(message.type==="error")this.status("Action rejected")
       }catch{
@@ -119,6 +121,14 @@ export class RoomClient {
     this.flushActions()
     return true
   }
+  equip(look:State["p"]["look"]):Promise<boolean>{
+    if(this.wardrobe||!this.action({type:"equip",look}))return Promise.resolve(false)
+    return new Promise(resolve=>{
+      const timer=setTimeout(()=>finish(false),6000)
+      const finish=(ok:boolean)=>{clearTimeout(timer);this.wardrobe=undefined;resolve(ok)}
+      this.wardrobe={seq:this.seq,finish}
+    })
+  }
   async finishActions(){
     const deadline=performance.now()+4000
     while(this.pending.length&&this.connected&&performance.now()<deadline)
@@ -167,6 +177,7 @@ export class RoomClient {
     },Math.ceil(remaining))
   }
   private resetTransport(){
+    this.wardrobe?.finish(false)
     clearTimeout(this.inputTimer)
     clearTimeout(this.actionTimer)
     this.inputTimer=this.actionTimer=undefined

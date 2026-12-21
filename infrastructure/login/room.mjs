@@ -1,3 +1,4 @@
+import {pendingAppearance,restoreAppearance} from "../../game/src/avatar-continuity.ts"
 import { SharedGame, createArchive, worldId, playerId, roomRole, roomMessage } from "../../game/src/room.ts"
 import { compactView,diffView } from "../../game/src/room-wire.ts"
 import { RoomStore,seedDigest } from "./room-store.mjs"
@@ -48,6 +49,7 @@ export class SharedRoom {
    try{a=await authority(this.env,info)}catch{ws.close(1012,"Reconnect");continue}
    if(!a){ws.close(4003,"Access changed");continue}
    this.game.connect(a.id,a.name,a.role)
+   restoreAppearance(this.game.archive.people[a.id].p,a.look)
    this.sockets.set(a.id,{ws,info,lastCheck:Date.now(),window:0,hits:0})
    this.sendSnapshot(a.id)
   }
@@ -106,6 +108,7 @@ export class SharedRoom {
     this.ctx.acceptWebSocket(server)
     server.serializeAttachment(info)
     this.game.connect(a.id,a.name,a.role)
+    restoreAppearance(this.game.archive.people[a.id].p,a.look)
     this.sockets.set(a.id,{ws:server,info,lastCheck:Date.now(),window:0,hits:0})
     try{await this.persist()}catch{this.fail();return reply(503)}
     this.sendSnapshot(a.id)
@@ -181,7 +184,7 @@ export class SharedRoom {
    if(!this.sockets.size)this.stop()
    return false
   }
-  this.game.updateMember(id,a.name,a.role);c.lastCheck=Date.now()
+  this.game.updateMember(id,a.name,a.role);c.lastCheck=Date.now();c.accountLook=a.look
   return true
  }
  start(){
@@ -258,6 +261,8 @@ export class SharedRoom {
     if(!await this.check(id))return
     const previous=this.game.archive.people[id].ack
     const receipt=this.game.receive(id,msg,now)
+    if(receipt.accepted&&msg.action?.type==="equip"&&this.game.archive.people[id].ack!==previous)
+      pendingAppearance(this.game.archive.people[id].p,this.sockets.get(id)?.accountLook)
     if(this.game.archive.people[id].ack!==previous)await this.persist({person:id,seq:receipt.seq,accepted:receipt.accepted})
     this.send(id,{type:"ack",...receipt})
     this.broadcast()

@@ -865,3 +865,23 @@ test("legacy invitations and existing account acceptance confer no new reset aut
  await existing.world("redeem",{token:offered.token,claim:"B".repeat(52),confirm:true,existing:true});assert.equal((await existing.call("profile")).id,existingId)
  assert.equal((await host.call("profile")).children.length,0)
 })
+
+test("avatar enrollment, immutable ownership, legacy fallback and cross-device cosmetics",async()=>{
+ const {device,sql}=await fixture(),a=device(),b=device(),other=device()
+ await a.call("appearance",{},401)
+ await a.google("manager");await b.google("manager");await other.google("player")
+ const player=(await a.call("profile")).id
+ const look={skin:2,hair:1,dye:3,top:0,shirt:1,bottom:2,pants:4,shoe:2,feet:6,accessory:3,iris:4,cut:5,locks:5,spots:1}
+ assert.equal((await a.call("appearance",{player})).pending,true)
+ await other.call("appearance",{player,look},409)
+ for(const bad of [{...look,iris:5},{...look,skin:-1},{...look,gear:"shield"},{...look,dye:.1},{}])
+   await a.call("appearance",{player,look:bad},400)
+ await a.call("appearance",{player,look})
+ assert.deepEqual((await b.call("appearance",{player})).look,look)
+ const legacy=(await other.call("profile")).id
+ sql("DELETE FROM lb_avatars WHERE person=?",legacy)
+ const previous=await other.call("appearance",{player:legacy})
+ assert.equal(previous.pending,false);assert.equal(previous.look,null)
+ await other.call("appearance",{player:legacy,look:{...look,cut:1}})
+ assert.equal((await a.call("appearance",{player})).look.cut,5)
+})

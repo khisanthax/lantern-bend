@@ -48,6 +48,7 @@ export class PlayerDirectory {
 const actions = new Set([
   "profile",
   "nickname",
+  "appearance",
   "start",
   "google",
   "words",
