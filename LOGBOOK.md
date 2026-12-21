@@ -1262,3 +1262,7 @@ D4 VERIFIED on development. PR #35 main 796f846 independently APPROVED and repro
 ## 2026-12-20 20:21:40 -05:00 · Practice combat correction started
 
 codex/practice-combat from 9bc52cc. C1 IN PROGRESS render-only targets and upper floor ranged early return confirmed. C2 hit/death audio, C3 world persistence and shared verification, C4 intent rule and C5 release checks pending. Reuse prior environmental wave baseline 102.6 FPS p95 10.6 ms. No login, save or live changes. Active 1783a10d rollback 8ea1285d.
+
+## 2026-12-20 20:25:33 -05:00 · Upstairs practice combat and interpretation rule implemented
+
+C1–C4 codex/practice-combat. Applied owner intent rule. Shared normal attack, range, cover, cooldown and damage calculation. Optional world health, no new payout, separate AI. Directional hit and fall audio and closed entrance filtering. Eight upstairs and four moan checks passed after moving old listening fixture off an interior wall and adding explicit wall and doorway checks. Production build passed. Chromium solo UI bat and sling hits confirmed so far. Full regression, browser persistence and C5 review pending. 1783a10d remains active and intended rollback. No login changes.
