@@ -170,7 +170,7 @@ test("installation manifest and three icon sizes are public, protected game asse
   assert.match(response.headers.get("Cache-Control"),/no-store/)
  }
  assert.equal((await anonymous.request("/assets/index-game.js")).status,401)
- for(const name of ["intro.mp4","static.wav","stairs.mp3","contact.wav",...Array.from({length:7},(_,i)=>"cue"+(i+2)+".wav"),"main0.webp","action14-1.webp","paper.webp","title16.webp","leaf.webp","compact.webp","craft-art.webp"]){
+ for(const name of ["intro.mp4","static.wav","stairs.mp3","contact.wav",...Array.from({length:7},(_,i)=>"cue"+(i+2)+".wav"),"main0.webp","action14-1.webp","paper.webp","title16.webp","leaf.webp","compact.webp","craft-art.webp",...Array.from({length:5},(_,i)=>"item-art-"+i+".webp")]){
    assert.equal((await anonymous.request("/opening/"+name)).status,401)
  }
  assert.equal((await anonymous.request("/app-icon-999.png")).status,401)

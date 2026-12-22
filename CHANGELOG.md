@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-21 · Item illustrations (candidate)
+
+303 individually reviewed new item illustrations across the existing crafting, inventory, equipment, storage, furnishing and journal interfaces. Ten unsuitable source drawings keep previous icons. Five protected private WebP atlases; no gameplay, item identity, save or login changes.
+
 - Milestone A: restrict floating interaction circles to functional storage and crafting stations. Other object interactions and independent quest and radio indicators are preserved.
 
 - Milestone A: repair missing starter slingshots in personal saves and existing shared members, use approved slingshot artwork and clear unlimited-ammunition labeling, audit all 50 introductory objectives, and allow distinct non-overlapping slow mats for each shared player.

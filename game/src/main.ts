@@ -158,6 +158,7 @@ import "./minimal.css"
 import "./workshop.css"
 import { radialControls } from "./radial-controls"
 import { picture } from "./pictures"
+import { furnitureArtKey, itemArtSlot, itemArtwork } from "./item-art"
 const actionWords: Record<string, string> = {
   wear: "Wear",
   move: "Move",
@@ -254,7 +255,28 @@ function brief(msg: string) {
   if (msg.startsWith("Bonk!")) return msg.slice(6)
   return shortAlerts.find(([key]) => msg.startsWith(key))?.[1] ?? msg
 }
-const say = (msg: string) => {
+const itemNotificationNames = new Map<string,string>()
+for(const r of [...available,...upgrades]) { itemNotificationNames.set(r.name.toLowerCase(),r.output); itemNotificationNames.set(friendly(r.output),r.output) }
+for(const key of Object.keys(materialGuide.Sources))itemNotificationNames.set(friendly(key),key)
+for(const option of furnishings)itemNotificationNames.set(option.name.toLowerCase(),option.kind)
+for(const [key,title] of Object.entries(label))if(itemArtSlot(key)!==undefined)itemNotificationNames.set(title.toLowerCase(),key)
+const beanbagNames:Record<string,string>={bag0:"Plum beanbag",bag1:"Honey beanbag",bag2:"Blue beanbag",bag3:"Rose beanbag"}
+function furnitureDisplayName(i:import("./content").Item|{id:string;kind:string}){
+  const key=furnitureArtKey(i)
+  return beanbagNames[key]||furnitureName(i,key==="chair"?"Chair":key==="seat"?"Cushion":label[i.kind]||friendly(i.kind))
+}
+function notificationArt(message:string,item?:{id:string;kind:string}){
+  if(item)return itemArtwork(furnitureArtKey(item))
+  if(message.startsWith("Mat ready!"))return itemArtwork("slow_mat")
+  const names=message.split(/\s*·\s*/).map(part=>part.match(/^\+\d+ (.+)$/)?.[1]||part.match(/^(?:Took |Stored |Making |Placed |Carrying |Walking with )(.+?)(?:…)?$/)?.[1]||part.match(/^(.+?) (?:ready!|equipped|linked|used|removed)$/)?.[1]).filter((name):name is string=>!!name)
+  return [...new Set(names.map(name=>itemNotificationNames.get(name.toLowerCase())||""))].slice(0,2).map(itemArtwork).join("")
+}
+const say = (msg: string,item?:{id:string;kind:string}) => {
+  if(item&&/^(?:Placed|Carrying|Walking with) /.test(msg)){
+    const prefix=msg.match(/^(?:Placed|Carrying|Walking with) /)![0]
+    const suffix=msg.includes(" · ")?msg.slice(msg.indexOf(" · ")):""
+    msg=prefix+furnitureDisplayName(item)+suffix
+  }
   if (!toast.hidden && toast.classList.contains("reason") && /^(Knock|Ouch)/.test(msg)) return
   if (
     msg.startsWith("+7 My Gold") ||
@@ -267,6 +289,8 @@ const say = (msg: string) => {
   const carryingNotice=document.body.classList.contains("mobile-radial")&&msg.startsWith("Walking with ")
   toast.setAttribute("aria-label", msg)
   toast.textContent = carryingNotice?"Carrying":brief(msg)
+  const artwork=notificationArt(msg,item)
+  if(artwork)toast.insertAdjacentHTML("afterbegin",artwork)
   toast.hidden = false
   clearTimeout(timeout)
   timeout = window.setTimeout(() => (toast.hidden = true), carryingNotice?1100:3200)
@@ -285,7 +309,7 @@ let timeout = 0,
   rot = 0,
   ghost: Point | null = null
 toast.hidden = true
-import {trackButton,headingArt,setting,topic,phonograph,pages,tile} from "./compact"
+import {trackButton,headingArt,setting,topic,phonograph,pages,tile, questItemArtwork} from "./compact"
 import {drawMenuArt} from "./drawer"
 import {Radio} from "./radio"
 import "./radio.css"
@@ -442,7 +466,7 @@ function events() {
       if(earned){questRewards.push(ev.text);if(!view.reduced){journalTracker.classList.remove("quest-celebrate");requestAnimationFrame(()=>journalTracker.classList.add("quest-celebrate"))}}
       if (streaming && ev.text.includes("discovered") && ev.text.startsWith(stops[track]?.name ?? "—"))
         track = -1
-      if(!earned)say(ev.text)
+      if(!earned)say(ev.text,ev.item)
       radio.hint(ev.text,s)
       sound.effect(ev.text)
       if (
@@ -599,7 +623,7 @@ async function enterShared(id:string){
     if(changed&&pendingSharedPanel&&!s.paused)pendingSharedPanel=""
     panelReceipt=message.ack
     if(s.carry&&!previousCarry&&(panel==="move"||panel==="catalog")){
-      rot=get(s,s.carry).rot;ghost=null;close(false);say("Tap a spot, rotate, then Place")
+      rot=get(s,s.carry).rot;ghost=null;close(false);say("Tap a spot, rotate, then Place",get(s,s.carry))
     }
     if(previousCarry&&!s.carry){ghost=null;if(s.paused&&panel!=="look")open("room")}
     previousCarry=s.carry
@@ -709,7 +733,7 @@ function questRequirements(id:string){
  const checklist=steps?`<div class="quest-steps">${Object.entries(steps).map(([key,name])=>`<p>${s.p.xp["quest_"+key]?"✓":"○"} ${name}</p>`).join("")}</div>`:""
  return radioFirst+checklist+available+(requiredTool?`<p>Bring ${requiredTool}</p>`:"")+(r?`<p>${friendly(r.station)} · ${Object.entries(r.inputs).map(([key,n])=>itemSourceCount(key,n)).join(" · ")}</p>`:"")
 }
-function itemSourceCount(key:string,n:number){return `${friendly(key)} ${ingredientCount(s,key)}/${n}`}
+function itemSourceCount(key:string,n:number){return `${itemArtwork(key)} ${friendly(key)} ${ingredientCount(s,key)}/${n}`}
 let journalSelected=""
 let journalTab="Active"
 function open(name: string) {
@@ -779,6 +803,7 @@ const iconsByRecipe:Record<string,Icon>={
     jam:"Cherry",soup:"Soup",herb_tea:"GlassWater",porridge:"CookingPot",pie:"Apple",stew:"Soup",fruit_salad:"Apple",toast:"Sandwich",trail_mix:"Cookie",iced_tea:"GlassWater",baked_potato:"Circle",family_feast:"Utensils",hearty_stew:"Soup",energy_bar:"Cookie",field_rations:"Package",medicinal_broth:"Soup",apple_tart:"Apple",spiced_tea:"GlassWater",berry_porridge:"Cherry",night_snack:"Moon",thread:"Scissors",rope:"RotateCw",nails:"Hammer",spring:"RotateCw",hinge:"Settings",wire:"RotateCw",metal_plate:"Square",work_gloves:"Hand",hide_gloves:"Hand",guard_gloves:"Hand",trip_bell:"Bell",motion_alarm:"Bell",sound_lure:"Volume2",alarm_network:"Bell",clamp_trap:"Magnet",repulsor:"Zap",healing_salve:"Bandage",medical_kit:"Heart",trauma_kit:"Heart",splint:"Bandage",stamina_potion:"FlaskConical",antidote:"Pill"
 }
 function recipeIllustration(key:string){
+  if(itemArtSlot(key)!==undefined)return picture(key,"")
   const position=craftArtSlots[key]
   if(position!==undefined)return '<span class="craft-art" aria-hidden="true" style="background-position:'+(position%5*25)+'% '+(Math.floor(position/5)*100)+'%"></span>'
   return picture(key,ico(iconsByRecipe[key]||supplyIcon(key)))
@@ -844,7 +869,7 @@ function renderPanel() {
     const slice=group.slice(gridPage*6,gridPage*6+6)
     const selected=(detailOpen?quests:slice).find(q=>q.id===journalSelected)||slice[0]
     html=headingArt(0,detailOpen?"jgrid":"journalback")
-    if(detailOpen&&selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${s.slot==="normal"&&!completed(s,selected)&&canDefer(selected.id)?btn("later-"+selected.id,p.xp["later_"+selected.id]?"Resume objective":"Do later"):""}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
+    if(detailOpen&&selected){const counts=progress(s,selected);html+=`<section class="quest-detail"><h2>${questItemArtwork(selected.id)||ico((selected.icon in icons?selected.icon:"Star") as Icon)} ${selected.title}</h2><p>${selected.location} · ${selected.reward} XP · ${counts.done}/${counts.total}</p><progress max="${counts.total}" value="${counts.done}"></progress><p>${selected.objective}</p><p>${selected.guidance}</p>${questRequirements(selected.id)}${s.slot==="normal"&&!completed(s,selected)&&canDefer(selected.id)?btn("later-"+selected.id,p.xp["later_"+selected.id]?"Resume objective":"Do later"):""}${selected.prerequisites.filter(id=>!s.p.xp["done_"+id]).map(id=>"<p>First: "+quests.find(q=>q.id===id)?.title+"</p>").join("")}${!completed(s,selected)&&unlocked(s,selected)?btn("jtrack-"+selected.id,s.p.xp["track_"+selected.id]?"Untrack":"Track"): ""}${selected.location!=="Anywhere"?btn("jlocate-"+selected.id,"Locate","Map"):""}</section>`}
     else{
       html+='<div class="journal-tabs">'+["Active","Upcoming","Completed"].map(tab=>btn("jtab-"+tab,tab,undefined,tab===journalTab?"primary":"")).join("")+'</div>'
       html+='<div class="tiles-six">'+slice.map(q=>{
@@ -923,7 +948,7 @@ function renderPanel() {
       ["moon", "stars", "lamp", "rug"]
         .map((id) =>
           row(
-            label[id],
+            (itemArtwork(id)||"")+label[id],
             btn(
               "toggle-" + id,
               (get(s, id).on ? "Hide " : "Add ") + label[id],
@@ -958,26 +983,26 @@ function renderPanel() {
       '<div class="furnishing-categories" aria-label="Furniture categories">'+furnitureCategories.map((name,index)=>btn("fcat-"+index,name,undefined,category===name?"primary":"")).join("")+'</div>'+
       '<div class="furnishing-grid">'+furnishings.filter(i=>i.category===category).map(i=>
         '<button type="button" data-do="freepick-'+i.id+'" aria-label="Place '+i.name+' free" class="furnishing-card" style="--furniture-color:'+i.color+';--furniture-trim:'+i.trim+'">'+
-        furnitureIcon(i.shape)+'<span>'+i.name+'</span><small>Free'+(i.outdoor?' · Garden':'')+'</small></button>').join("")+'</div>'
+        (itemArtwork(i.kind)||furnitureIcon(i.shape))+'<span>'+i.name+'</span><small>Free'+(i.outdoor?' · Garden':'')+'</small></button>').join("")+'</div>'
   }
   if (panel === "move") {
     const items=s.items.filter(i=>(ordinaryFurniture(i.kind)||deployable(i.kind)||stations.has(i.kind))&&(i.f===p.f||i.gone===storedFurniture)&&!s.roomCarried?.includes(i.id)&&(i.gone===storedFurniture||i.gone<0&&(i.on||!i.hp||["moon","stars","lamp","rug"].includes(i.kind))))
     const selected=items.find(i=>i.id===managedFurniture)
-    html=heading(selected?furnitureName(selected,label[selected.kind]||friendly(selected.kind)):"Move or manage") + btn(selected?"manage-back":"room",selected?"Back to furniture":"Back to Room","Armchair")
+    html=heading(selected?furnitureDisplayName(selected):"Move or manage") + btn(selected?"manage-back":"room",selected?"Back to furniture":"Back to Room","Armchair")
     if(selected){
-      const title=furnitureName(selected,label[selected.kind]||friendly(selected.kind))
+      const title=furnitureDisplayName(selected)
       const stored=selected.gone===storedFurniture, canCarry=stored||!!selected.hp&&(selected.on||["moon","stars","lamp","rug"].includes(selected.kind))
       const closeEnough=stored||dist(p,selected)<=range(selected)
       const canManage=!sharedClient||closeEnough
-      html+= '<div class="furniture-detail">'+picture(selected.kind,ico("Armchair"))+'<p>'+ (stored?"Stored safely":selected.hp?"Condition "+selected.hp+" / "+(maximum(selected.kind)||selected.hp):"Broken · Restore with Repair")+'</p>'+
+      html+= '<div class="furniture-detail">'+picture(furnitureArtKey(selected),ico("Armchair"))+'<p>'+ (stored?"Stored safely":selected.hp?"Condition "+selected.hp+" / "+(maximum(selected.kind)||selected.hp):"Broken · Restore with Repair")+'</p>'+
         (stored&&selected.id.startsWith("free_")?btn("fdiscard-"+selected.id,"Discard stored free "+title,"X","","Discard"):"")+
         (canCarry&&canManage?btn("move-"+selected.id,(stored?"Restore ":"Move ")+title,"Footprints","primary",stored?"Restore":"Move"):"")+
         (!stored&&ordinaryFurniture(selected.kind)&&canManage?btn("fstore-"+selected.id,"Store "+title,"Package","","Store")+
          (selected.hp?btn("fbreak-"+selected.id,"Break "+title,"Hammer","","Break"):btn("frepair-"+selected.id,"Repair "+title,"Hammer","","Repair")):"")+
         (!closeEnough?btn("fapproach-"+selected.id,"Approach "+title,"Footprints","","Approach")+"<p>Walk closer before handling or repairing this furniture.</p>":"")+"</div>"
     }else html+=items.map(i=>{
-      const title=furnitureName(i,i.id.startsWith("bag")?["Plum beanbag","Honey beanbag","Blue beanbag","Rose beanbag"][Number(i.id.at(-1))]:i.kind==="seat"?"Cushion":label[i.kind]||friendly(i.kind))
-      return row(picture(i.kind,ico("Armchair"))+title+(i.gone===storedFurniture?" · Stored":!i.hp?" · Broken":""),btn("manage-"+i.id,"Manage "+title,undefined,"","Manage")+((i.on||["moon","stars","lamp","rug"].includes(i.kind))&&i.hp||i.gone===storedFurniture?btn("move-"+i.id,"Move "+title,undefined,"",i.gone===storedFurniture?"Restore":"Move"):""))
+      const title=furnitureDisplayName(i)
+      return row(picture(furnitureArtKey(i),ico("Armchair"))+title+(i.gone===storedFurniture?" · Stored":!i.hp?" · Broken":""),btn("manage-"+i.id,"Manage "+title,undefined,"","Manage")+((i.on||["moon","stars","lamp","rug"].includes(i.kind))&&i.hp||i.gone===storedFurniture?btn("move-"+i.id,"Move "+title,undefined,"",i.gone===storedFurniture?"Restore":"Move"):""))
     }).join("")
   }
 
@@ -1114,7 +1139,7 @@ function renderPanel() {
     html=heading('<span class="station-name">'+title+'</span>'+(station==="hands"?"":'<small class="station-level">'+(rank?"Level "+rank:"Approach station")+'</small>'))
     if(site){
       html+='<section class="craft-upgrade" aria-label="Station upgrade">'+(up?
-        '<div class="craft-upgrade-title"><strong>'+up.name+'</strong><small>Level '+rank+' → '+(rank+1)+'</small></div>'+
+        '<div class="craft-upgrade-title"><strong>'+itemArtwork(up.output)+up.name+'</strong><small>Level '+rank+' → '+(rank+1)+'</small></div>'+
         '<div class="craft-upgrade-row">'+materials(up)+action("upgrade-"+up.output,"Upgrade",!!missing(up),"ArrowUpFromLine")+'</div>'+
         blocker(up)+'<details><summary>Upgrade benefits</summary><p>Unlocks level '+(rank+1)+' recipes.</p><ul>'+
         list.filter(r=>r.level===rank+1).map(r=>'<li>'+r.name+" · "+r.effect+'</li>').join("")+'</ul>'+radio.requirements(s,up.inputs,up.output,site)+'</details>'
@@ -1279,7 +1304,7 @@ function doAction(key: string) {
   if(parts[0]==="stairs"&&parts[1]){const a=findFlight(s,parts[1]);if(a&&(a.low===p.f||a.high===p.f)){ghost=null;close();use(p.f===a.low?a.lowId:a.highId)}return}
   if(key==="barricade"){
     const i=get(s,s.carry)
-    if(i){const candidates=openings(s).filter(open=>!exteriorKinds.has(i.kind)||(/door|gate/.test(i.kind)===(open.kind==="door"))).sort((a,b)=>dist(a,p)-dist(b,p));const target=candidates.find(open=>dist(open,p)<4)||(i.kind==="bookcase"?candidates.find(open=>open.kind==="window"):candidates[0]);if(target){const fit=g.barricadeFit(target);if(!fit){say("Clear space beside this opening or choose another");return}const {q,stand}=fit;ghost=q;rot=q.rot;if(stand){if(dist(p,stand)>.22)cmd({type:"walk",to:stand});say("Barricade · "+i.hp+" HP · Tap Place")}else say("Clear space beside this opening or choose another")}}
+    if(i){const candidates=openings(s).filter(open=>!exteriorKinds.has(i.kind)||(/door|gate/.test(i.kind)===(open.kind==="door"))).sort((a,b)=>dist(a,p)-dist(b,p));const target=candidates.find(open=>dist(open,p)<4)||(i.kind==="bookcase"?candidates.find(open=>open.kind==="window"):candidates[0]);if(target){const fit=g.barricadeFit(target);if(!fit){say("Clear space beside this opening or choose another");return}const {q,stand}=fit;ghost=q;rot=q.rot;if(stand){if(dist(p,stand)>.22)cmd({type:"walk",to:stand});say("Barricade · "+i.hp+" HP · Tap Place",i)}else say("Clear space beside this opening or choose another")}}
     return
   }
   if(key==="house"){open("house");return}
@@ -1416,7 +1441,7 @@ function doAction(key: string) {
       rot = get(s, s.carry).rot
       ghost = null
       close(false)
-      say("Tap a spot, rotate, then Place")
+      say("Tap a spot, rotate, then Place",get(s,s.carry))
     }
     return
   }
@@ -1449,7 +1474,7 @@ function doAction(key: string) {
     case "carryOut":
       close()
       ghost = null
-      say("Walk to another room or use the stairs")
+      say("Walk to another room or use the stairs",get(s,s.carry))
       break
     case "return":
       switchWorld("normal")
@@ -1641,7 +1666,7 @@ function doAction(key: string) {
           if (s.paused) open("room")
           else close()
         }
-      } else say("Tap a spot first")
+      } else say("Tap a spot first",get(s,s.carry))
       break
     case "homeView":
       followPlayer()
@@ -1849,11 +1874,12 @@ function worldTap(e: PointerEvent, start: number) {
     if (!s.paused && dist(s.p, to) > 3) {
       ghost = null
       cmd({ type: "walk", to })
-      say("Walking with " + label[get(s, s.carry).kind])
+      const item=get(s,s.carry)
+      say("Walking with " + furnitureDisplayName(item),item)
       return
     }
     ghost = to
-    say("Confirm spot")
+    say("Confirm spot",get(s,s.carry))
     return
   }
   if (id === "hero") {
@@ -2061,7 +2087,7 @@ function update() {
             btn("cancel", "Cancel", "X")
           : s.craft
             ? '<span class="making">' +
-              ico(iconFor[s.order] || "Hammer") +
+              (itemArtwork(s.order)||ico(iconFor[s.order] || "Hammer")) +
               '<time></time><progress aria-label="Crafting"></progress></span>' +
               btn("cancel", "Cancel")
             : damaged

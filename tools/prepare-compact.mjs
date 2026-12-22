@@ -95,7 +95,7 @@ const stationArt=await sharp({create:{width:480,height:192,channels:4,background
 const craftName="craft-art.webp"
 write("game/public/opening/"+craftName,stationArt)
 const name="compact.webp",file=".work/opening.private.json"
-const receipt=JSON.parse(read(file)).filter(e=>e.name!==name&&e.name!=="leaf.webp"&&e.name!==craftName)
+const receipt=JSON.parse(read(file)).filter(e=>e.name!==name&&e.name!=="leaf.webp"&&e.name!==craftName&&!/^item-art-[0-4]\.webp$/.test(e.name))
 assert.equal(receipt.length,78)
 write("game/public/opening/"+name,data)
 write("game/public/opening/leaf.webp",paper)

@@ -54,3 +54,5 @@ Approved 2026-12-21 · [Independent accounts and My Worlds](../architecture/acco
 ## Milestone A · Radio and yard
 
 Owner-approved radio-first guidance with five-second stationary activation, repeated calls, contextual private broadcasts and shared renewable starter resources. Preserve quest keys, early credits and later exploration. [Availability and QA](../playtesting/radio-yard.md). Deployment tracked separately in the progress log.
+
+Approved 2026-12-21. Owner authorizes the private 313-item illustration package for Milestone A through a reviewed, centralized item-art mapping. Preserve item IDs, gameplay, menu layouts and floating marker restrictions. Withhold misleading or questionable source drawings, retain working existing icons and document the gap for owner review. Keep originals, optimized art and visual evidence private. Verified integration and existing private development deployment authorized.
