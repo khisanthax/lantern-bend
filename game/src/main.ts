@@ -698,7 +698,7 @@ function questRequirements(id:string){
   const touch=navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches
   return `<div class="quest-steps"><p>${s.p.xp.quest_rotate||s.p.xp.done_camera?"✓":"○"} Rotate — ${touch?"Drag the view with one finger.":"Drag with the mouse to orbit."}</p><p>${s.p.xp.quest_zoom||s.p.xp.done_camera?"✓":"○"} Zoom — ${touch?"Pinch with two fingers or tap + / −.":"Scroll the wheel or use + / −."}</p></div>`
  }
- const recipeId=({hand:"pick",weapon:"bat",trade:"nails",sewing:"sewing_table",boil:"clean_water",cook:"meal",trap:"slow_mat"} as Record<string,string>)[id]
+ const recipeId=({hand:"pick",weapon:"bat",trade:"nails",sewing:"sewing_table",boil:"clean_water",cook:"meal",trap:"slow_mat",aim:s.p.bag.sling?"":"sling"} as Record<string,string>)[id]
  const material=({gather:"wood",stone:"stone",fiber:"fiber",berries:"berry",garden:"berry",water:"raw_water",scrap:"scrap",mine:"iron"} as Record<string,string>)[id]
  const source=nearestSupply(s,id)
  const available=source?"<p>Available near ("+Math.round(source.x)+", "+Math.round(source.z)+") · "+Math.round(dist(source,s.p))+" m</p>":material?"<p>Check another area or choose another task while supplies return.</p>":""
@@ -984,7 +984,7 @@ function renderPanel() {
   if (panel === "bag") {
     const id = chosen,
       equipped = kit(s).weapon||p.held||"bat"
-    const items = Object.entries(p.bag).filter(([, n]) => n > 0)
+    const items = Object.entries(p.bag).filter(([, n]) => n > 0).sort(([a],[b])=>Number(b==="sling")-Number(a==="sling"))
     const pageCount=Math.max(1,Math.ceil(items.length/24))
     bagPage=Math.min(bagPage,pageCount-1)
     const facts: Record<string, string> = {
@@ -1041,11 +1041,11 @@ function renderPanel() {
           itemIcon(id) +
           "<strong>" +
           friendly(id) +
-          "</strong>" +
+          "</strong>" + (id==="sling"?'<p>∞ Unlimited shots</p>':"") +
           (tool(id) && id !== "cup"
             ? ico("Swords") + "12 · 2 m" + (equipped !== "cup" && equipped !== id ? " =" : "")
             : "") +
-          '<details><summary>Shortcuts</summary><div class="bindings">'+kit(s).quick.map((k,i)=>btn("link-"+i,"Link to slot "+((i+1)%10),undefined,k===id?"primary":"",'<b data-count="'+((i+1)%10)+'"></b>')).join("")+(kit(s).quick.includes(id)?btn("unlink","Clear"):"")+'</div></details>'+
+          '<details'+(id==="sling"&&!kit(s).quick.includes(id)?" open":"")+'><summary>'+((id==="sling"&&!kit(s).quick.includes(id))?"Add to hotbar":"Shortcuts")+'</summary><div class="bindings">'+kit(s).quick.map((k,i)=>btn("link-"+i,"Link to slot "+((i+1)%10),undefined,k===id?"primary":"",'<b data-count="'+((i+1)%10)+'"></b>')).join("")+(kit(s).quick.includes(id)?btn("unlink","Clear"):"")+'</div></details>'+
           (id==="raw_water"?"Boil first to avoid an upset stomach "+btn("usegear-raw_water","Drink"):deployable(id)?btn("furnish-"+id,"Place"):
            !tool(id)&&id!=="meal"&&id!=="clean_water"&&id!=="slow_mat"&&recipeFor(id)&&!["thread","cloth","rope","nails","spring","metal_plate","wire","hinge"].includes(id)?
            btn("usegear-"+id,kit(s).pack===id||Object.values(kit(s).wear).includes(id)?"Remove":weapon(id)||gearSlot(id)||packs[id]?"Equip":"Use"):

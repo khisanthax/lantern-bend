@@ -61,7 +61,7 @@ const rows = [
     "Take Aim",
     "Upstairs",
     "Equip and fire your slingshot.",
-    "Select the sling. Tap Attack to practice. Shots are unlimited.",
+    "Select the slingshot in Bag or the hotbar. Tap Attack to practice. Shots are unlimited.",
     "Target",
     {
       sling: 1,
@@ -418,7 +418,7 @@ export const legacy: Quest[] = rows.map(
 )
 // Save receipts keep their original identifiers. Retired kill credit stays in XP.
 const tips:Record<string,string>={
- camera:"Rotate and zoom, or choose Skip camera.",radio:"Tap the radio on the table beside the green chair.",bag:"Open Bag and tap an item.",cupboard:"Near the stove on the west side.",store:"Store one spare meal.",inspect:"Check the west kitchen window.",workshop:"Look in the southeast workshop.",aim:"Equip the sling. Fire into open space downstairs.",target:"Hit one upstairs target. If clear, practice downstairs.",welcome:"Visit both bedrooms and the office.",move:"Take a heavy piece downstairs.",window:"Carry it close to the kitchen window and choose Barricade.",exit:"Go to the south exit or use another clear door.",gather:"Follow the gold ring to loose branches beside the back door.",hand:"Craft by hand with 2 wood and 3 stone.",pine:"Chop the backyard pine three times or follow the ring to another tree.",berries:"Pick three berries in the backyard. More grow in gardens and the forest.",water:"Use your cup at the yard well.",cook:"Use three berries and one clean water.",trap:"Use two wood and one fiber. Place near an entrance.",door:"Leave another way out.",scrap:"Search the scrap piles beside the backyard. Try cars or salvage piles farther out.",trade:"Make three nails from one scrap.",upgrade:"Use three wood and one nail at the bench.",sewing:"Use six wood and two scrap at the bench.",mine:"Bring a pick to the rocky forest.",cover:"Shoot outward through an open or barred gap.",wave:"Every third night. Keep exploring until then."
+ camera:"Rotate and zoom, or choose Skip camera.",radio:"Tap the radio on the table beside the green chair.",bag:"Open Bag and tap an item.",cupboard:"Near the stove on the west side.",store:"Store one spare meal.",inspect:"Check the west kitchen window.",workshop:"Look in the southeast workshop.",aim:"Equip the slingshot. Fire into open space downstairs.",target:"Hit one upstairs target. If clear, practice downstairs.",welcome:"Visit both bedrooms and the office.",move:"Take a heavy piece downstairs.",window:"Carry it close to the kitchen window and choose Barricade.",exit:"Go to the south exit or use another clear door.",gather:"Follow the gold ring to loose branches beside the back door.",hand:"Craft by hand with 2 wood and 3 stone.",pine:"Chop the backyard pine three times or follow the ring to another tree.",berries:"Pick three berries in the backyard. More grow in gardens and the forest.",water:"Use your cup at the yard well.",cook:"Use three berries and one clean water.",trap:"Use two wood and one fiber. Place near an entrance.",door:"Leave another way out.",scrap:"Search the scrap piles beside the backyard. Try cars or salvage piles farther out.",trade:"Make three nails from one scrap.",upgrade:"Use three wood and one nail at the bench.",sewing:"Use six wood and two scrap at the bench.",mine:"Bring a pick to the rocky forest.",cover:"Shoot outward through an open or barred gap.",wave:"Every third night. Keep exploring until then."
 }
 const exactGuidance:Record<string,string>={
  radio:"Tap the downstairs radio on the table beside the green chair. Walk to it to collect it.",
@@ -426,14 +426,14 @@ const exactGuidance:Record<string,string>={
  camera:"Rotate the view and change the zoom. Both checkmarks are needed, or use Skip camera.",
  bag:"Open Bag, then select an item you own.",
  journal:"Open Journal.",
- cupboard:"Tap the kitchen cupboard near the stove and walk to it.",
- store:"Open a storage container and store one spare item.",
- stove:"Tap the stove and walk close enough to open its crafting panel.",
+ cupboard:"Tap the kitchen cupboard near the stove and walk to it. If it was removed, craft and place a cupboard at a workbench.",
+ store:"Open a storage container and store one spare item. If it is full, take an item first.",
+ stove:"Tap the stove and walk close enough to open its crafting panel. If it is missing, make one at a workbench.",
  inspect:"Tap the kitchen window on the west side to check its glass.",
- workshop:"Tap the workbench in the southeast workshop and open its crafting panel.",
- bat:"Select the bat from your hotbar or Bag.",
+ workshop:"Tap the workbench in the southeast workshop and open its crafting panel. If it is missing, craft one by hand with 5 wood and 1 stone.",
+ bat:"Select the bat from your hotbar or Bag. If missing, craft one by hand with 3 wood.",
  swing:"With a melee weapon equipped, press Attack once.",
- aim:"Equip the slingshot and fire at least 1.5 meters into open space downstairs, inside the house.",
+ aim:"Equip the slingshot from Bag or your hotbar. Aim into open space downstairs and press Attack (at least 1.5 meters). Shots are unlimited. If missing, make one at the workbench with 2 wood and 2 fiber.",
  stairs:"Walk all the way up the stairs to the upper floor.",
  target:"Hit one upstairs practice zombie. If teammates defeated them all, fire a practice slingshot shot downstairs.",
  welcome:"Walk into the west bedroom, east bedroom and upstairs office.",
@@ -448,14 +448,14 @@ const exactGuidance:Record<string,string>={
  fiber:"Gather loose fiber near the house.",
  stone:"Pick up at least three stones near the house.",
  hand:"Open Craft, select Stone pick and make it with two wood and three stone.",
- axe:"Select the axe from your hotbar or Bag.",
+ axe:"Select the axe from your hotbar or Bag. If missing, craft one by hand with 2 wood and 2 stone.",
  pine:"Chop one tree until it falls. Bring your axe.",
  berries:"Collect at least three berries from the yard or another berry source.",
- water:"Take your cup or bucket to the well and fill it.",
+ water:"Take your cup or bucket to the well and fill it. If missing, craft a cup by hand with 1 wood.",
  boil:"Use the stove to craft clean water from raw water.",
  cook:"Use the stove to make a meal using three berries and one clean water.",
  care:"Use a meal and clean water from Bag or your hotbar.",
- trap:"Craft a slow mat, then place it near an entrance.",
+ trap:"Craft a slow mat, then use Place near a clear ground-floor door or window. Existing mats stay in place.",
  weapon:"Craft another bat by hand.",
  door:"Carry heavy furniture to a doorway, choose Barricade and confirm.",
  neighbor:"Walk near a locked neighboring house on the street.",
@@ -468,7 +468,7 @@ const exactGuidance:Record<string,string>={
  forest:"Walk into the forest area.",
  timber:"Chop three trees until they fall. Earlier trees count.",
  mine:"Bring a pick and gather at a rocky forest deposit.",
- cover:"Equip a slingshot or crossbow and fire from inside the house through an open or barred gap.",
+ cover:"Equip a slingshot or crossbow and fire from inside through an open or barred gap. You can break the kitchen window with a bat first.",
  wave:"Stay alive through the end of a scheduled zombie wave, every third night.",
  repair:"After surviving a wave, repair a damaged defense. If the house stayed undamaged or your teammates already repaired it, tap a door or window to inspect it."
 }

@@ -56,13 +56,16 @@ test("stationary sprint preserves stamina, diagonal sprint has same speed", () =
   g.tick({ ...movement(0.25, 0.25, Math.PI / 3), sprint: true })
   assert.ok(Math.abs(dist(start, s.p) * T - 4.8) < 1e-6)
 })
-test("starter entitlement remains once across compatible save views", () => {
+test("legacy starter entitlement is repaired once across compatible save views", () => {
   const s = fresh("normal")
   assert.equal(s.p.bag.sling, 1)
   delete s.p.bag.sling
-  delete s.p.xp.starter_sling
+  delete s.p.xp.starter_sling_checked
+  // Earlier builds could record the receipt even when no sling was present.
+  assert.equal(s.p.xp.starter_sling,1)
   const next = validate(s, "normal")
   assert.equal(next.p.bag.sling, 1)
+  assert.equal(readWorld(packWorld(next), "normal").p.bag.sling, 1)
   next.p.bag.sling = 0
   assert.equal(readWorld(packWorld(next), "normal").p.bag.sling, 0)
 })

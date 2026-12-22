@@ -236,8 +236,14 @@ test("seeded replay with both art adapters, switch mid-wave then reload", () => 
           avatar(style, g.s.p.look).geometry.dispose()
         }
         const checkpoint=legacy?laneView(g.s):g.s
-        // The replay ends before dawn. Normalize only the saved night
-        // coordinate to compare all other simulation fields to the approved replay.
+        // Preserve the previous canonical gameplay hashes. The new slingshot
+        // migration receipt is save metadata, covered independently by recovery
+        // tests; the current replay hashes still include it across reloads.
+        if(legacy){
+          assert.equal(checkpoint.p.xp.starter_sling_checked,1)
+          delete checkpoint.p.xp.starter_sling_checked
+        }
+        // Normalize the saved night coordinate to compare to the approved replay.
         hashes.push(hash(legacy&&checkpoint.time>=day?{...checkpoint,time:day+(checkpoint.time-day)/nightClockRate}:checkpoint))
       }
       g.tick()

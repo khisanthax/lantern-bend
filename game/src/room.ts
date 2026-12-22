@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { zombieHit, Game, action, fresh, downstairsStart, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
+import { zombieHit, Game, action, fresh, downstairsStart, restoreStarterSlingshot, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
 import { type Floor, type Box, type Item, pos, near, dist, day, bounds } from "./content"
 import { kit, newKit, workshop } from "./workshop"
 import { furnishing,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
@@ -240,6 +240,7 @@ export class SharedGame {
       Object.assign(seed.p,point)
       this.archive.people[id]=takePersonal(seed)
     }
+    this.withPlayer(id,()=>restoreStarterSlingshot(this.game.s))
     const p=this.archive.people[id].p
     this.game.clearRoomRoute(id)
     p.path=[];p.intent=""
