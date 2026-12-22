@@ -190,7 +190,7 @@ async function newPlayer(identity = "fixture",standalone=false) {
   if(standalone)await c.addInitScript(()=>Object.defineProperty(navigator,"standalone",{get:()=>true,configurable:true}))
   if(process.argv.includes("radio-test"))await c.addInitScript(()=>{
     window.Audio=class extends Audio{
-      constructor(){super();this.addEventListener("playing",()=>{
+      constructor(){super();window.radioMedia=this;this.addEventListener("playing",()=>{
         if(this.src.endsWith("/stairs.mp3"))console.info("Landing warning playing")
       })}
     }
@@ -1012,6 +1012,9 @@ try {
       await Promise.all(clients.slice(0,2).map(p=>p.locator(".table-radio").click()))
       await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.quest_radio===1),"two pickups",15000)
       for(const p of clients.slice(2))assert(!actions.get(p).state.p.xp.quest_radio)
+      // Pickups during the table call must finish before approaching the landing.
+      await Promise.all(clients.slice(0,2).map(p=>p.waitForFunction(()=>radioMedia.paused&&document.querySelector(".radio-line").hidden)))
+      await a.waitForTimeout(3600)
       const starts=new Map()
       const heard=clients.map(p=>{
         p.on("console",m=>{
@@ -1033,6 +1036,7 @@ try {
         ...clients.map(p=>button(p,"stairs").click())
       ])
       await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"four upstairs",45000)
+      await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.radio_b),"both broadcasts finished",20000)
       for(const [i,p] of clients.entries()){
         assert.equal(!!actions.get(p).state.p.xp.radio_warned,i>=2)
         assert.deepEqual(starts.get(p),i>=2?[0,false]:undefined)

@@ -1,5 +1,7 @@
 # Gameplay and usability refinements
 
+> Historical checkpoint. See [current acceptance and release status](completeness.md) before using any pending status or rollback instruction.
+
 Baseline 68f6586, active e1a1c36f. Owner authorized the following changes for private development only. Prior rollback is 598f37c9. Current release is proposed rollback. Numbered acceptance matrix (update with evidence before release).
 
 | ID | Expected behavior | Baseline / status | Verification |
