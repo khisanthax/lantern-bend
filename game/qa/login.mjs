@@ -403,9 +403,30 @@ try {
   }
   if(process.argv.includes("menu-logout")){
     await button(a,"menu").click()
-    if(process.argv.includes("opening")){
+    if(process.argv.includes("opening")||process.argv.includes("inspector")){
       await button(a,"account").click()
       await button(a,"username").waitFor()
+      if(process.argv.includes("inspector")){
+        const originalName=await a.locator("#player-tag").textContent()
+        await button(a,"support-code").click()
+        const display=a.locator("#support-info")
+        await display.filter({hasText:/LB-[A-Z2-9]{10}/}).waitFor({timeout:8000})
+        const code=(await display.textContent()).match(/LB-([A-Z2-9]{10})/)[1]
+        const at=Math.floor(Date.now()/1000)
+        const signature=createHmac("sha256",key).update(JSON.stringify(["support-read-v1",host,code,at])).digest("hex")
+        const body=JSON.stringify({code,at,signature})
+        const response=await mf.dispatchFetch(origin+"/access/support-inspect",{
+          method:"POST",headers:{Origin:origin,"Content-Type":"application/json","Content-Length":String(body.length)},body
+        })
+        assert.equal(response.status,200)
+        const report=await response.json()
+        assert.equal(report.name,originalName)
+        assert.equal(report.method,"google")
+        assert.equal(report.label,"match")
+        assert.equal(report.mismatch,false)
+        assert.equal(report.mode,"solo")
+        console.log(mode,"private support code resolved correct disposable Google session")
+      }
       await button(a,"close").click()
       await button(a,"menu").click()
       if(multiplayer){

@@ -89,6 +89,8 @@ export function initialize(sql, atomic) {
   })
 }
 
+// One bounded, transient cache per directory instance. Never serialized.
+const supportCache = new WeakMap()
 // SQLite calls inside a critical section are synchronous. Never hold a transaction
 // over network I/O. Recheck the caller and target immediately before each mutation.
 export async function act(db, env, input, source = keys) {
@@ -129,6 +131,53 @@ export async function act(db, env, input, source = keys) {
   }
   const out = (body = {}, set = []) => ({ body, set })
   const manages=(parent,child)=>!!child&&!child.subject&&((role(parent)==="manager"&&child.manager===parent.id)||(openPlayers&&!!parent.subject&&delegatedTo(one,child,parent.id)))
+  // Ephemeral only. Eviction invalidates codes. Neither route runs auth cleanup,
+  // writes session rows, issues cookies, nor grants any player capability.
+  if (task === "support-code" || task === "support-inspect") {
+    requireTrue(openPlayers,404)
+    let cache=supportCache.get(db)
+    if(!cache){cache=new Map();supportCache.set(db,cache)}
+    if(task==="support-code"){
+      const p=signed()
+      requireTrue(a.player===p.id,409)
+      const mode=["solo","practice","shared","menu"].includes(a.mode)?a.mode:"unknown"
+      const label=typeof a.label==="string"&&a.label.length<=24&&a.label!=="Player"
+        ? (a.label===p.alias?"match":"mismatch"):"unknown"
+      const projection=mode!=="shared"?"not applicable":!a.actor?"unavailable":
+        a.actor===p.id?"match":"mismatch"
+      const issue=label==="mismatch"||projection==="mismatch"||a.rejected===true
+      let code
+      for(const [key,item] of cache){
+        if(item.until<=now())cache.delete(key)
+        else if(item.session===sid)code=key
+      }
+      if(!code){
+        requireTrue(cache.size<512,429)
+        do{code=random(10)}while(cache.has(code))
+      }
+      const until=cache.get(code)?.until??now()+300
+      cache.set(code,{session:sid,until,reported:now(),mode,label,projection,issue})
+      return out({code,seconds:until-now(),issue})
+    }
+    // Owner Windows operator signs exactly one lookup. No browser role,
+    // including manager or world owner, authorizes this endpoint.
+    const {code,at,signature}=a
+    requireTrue(typeof code==="string"&&/^[A-Z2-9]{10}$/.test(code)&&
+      Number.isSafeInteger(at)&&Math.abs(now()-at)<=30&&
+      typeof signature==="string"&&/^[0-9a-f]{64}$/.test(signature))
+    const key=await crypto.subtle.importKey("raw",bytes.encode(env.LB_LOGIN_KEY),
+      {name:"HMAC",hash:"SHA-256"},false,["verify"])
+    const message=JSON.stringify(["support-read-v1",env.LB_PREVIEW_HOST,code,at])
+    requireTrue(await crypto.subtle.verify("HMAC",key,
+      Uint8Array.from(signature.match(/../g),v=>parseInt(v,16)),bytes.encode(message)))
+    const item=cache.get(code)
+    requireTrue(item&&item.until>now(),404)
+    const p=one("SELECT p.*,s.kind,s.issued FROM sessions s JOIN people p ON p.id=s.person WHERE s.digest=? AND s.expires>?",item.session,now())
+    requireTrue(active(p),404)
+    return out({name:p.alias,method:p.kind,managed:!!p.manager||guest(sql,p.id),
+      signedIn:p.issued,reported:item.reported,mode:item.mode,label:item.label,
+      projection:item.projection,mismatch:item.issue})
+  }
   if (task === "check") {
     const p = current()
     return out({ id: p?.id || null, previewImport: !!(p?.permit || p?.manager) })

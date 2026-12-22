@@ -12,6 +12,7 @@ export class RoomClient {
   private socket?:WebSocket
   private stopped=false
   private connected=false
+  identityMismatch=false
   private delay=500
   private attempts=0
   private timer?:ReturnType<typeof setTimeout>
@@ -44,7 +45,7 @@ export class RoomClient {
         if((message.type==="snapshot"||message.type==="delta")&&message.wire!==sharedWire){this.close();this.status("Shared world updated. Reload the game to connect.",true);return}
         if(message.type==="snapshot"){
           const m=message as Snapshot
-          if(m.state.id!==this.id||m.state.p.id!==this.player)throw Error("Wrong room")
+          if(m.state.id!==this.id||m.state.p.id!==this.player){this.identityMismatch=true;throw Error("Wrong room")}
           this.state=m.state
           this.players=m.players
           if(!this.connected){
@@ -59,7 +60,7 @@ export class RoomClient {
           this.update(m)
         }else if(message.type==="delta"&&this.state){
           const m=message as Delta
-          applyRoomDelta(this.state,m.patch)
+          if(this.state.id!==this.id||this.state.p.id!==this.player||!applyRoomDelta(this.state,m.patch)){this.identityMismatch=true;throw Error("Wrong room")}
           if(m.players)this.players=m.players
           this.update({...m,state:this.state,players:this.players})
         }else if(message.type==="ack"){

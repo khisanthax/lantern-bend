@@ -23,6 +23,27 @@ badge.textContent = name;
 badge.hidden = true;
 document.body.append(badge);
 let last = "";
+let mismatch=false
+export function identityAlert(){return mismatch||badge.textContent!==name}
+export async function supportCode(box:HTMLElement,mode:string,actor?:string,rejected=false){
+  if(!player||box.dataset.busy)return
+  box.dataset.busy="1"
+  box.textContent="Checking…"
+  try{
+    const r=await fetch("/access/support-code",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({player,mode,actor,label:badge.textContent,rejected:rejected||identityAlert()}),
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)
+    })
+    if(r.status===409){box.textContent="Account changed. Check your sign-in.";return}
+    if(!r.ok)throw Error()
+    const {code,seconds,issue}=await r.json()
+    if(!/^[A-Z2-9]{10}$/.test(code)||!Number.isInteger(seconds))throw Error()
+    box.textContent=(issue?"Identity mismatch · ":"")+"LB-"+code+" · valid for "+seconds+" seconds. Only share with the game owner."
+    setTimeout(()=>{if(box.isConnected&&box.textContent?.includes(code))box.textContent="Code expired."},seconds*1000)
+  }catch{box.textContent="Could not check this session. Try again."}
+  finally{delete box.dataset.busy}
+}
 export function placeName(view: View, dead: boolean) {
   const hide = dead || !!view.preview || view.span > 50;
   if (hide) {
@@ -69,9 +90,12 @@ async function sync(custom?: string) {
       redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
+    if(r.status===409&&!custom)mismatch=true
     if (!r.ok) throw Error();
     const result = await r.json();
     if (!valid(result.name)) throw Error();
+    // A successful same-player refresh can reflect a legitimate rename on another device.
+    mismatch=false
     show(result.name);
   } finally {
     loading = false;
