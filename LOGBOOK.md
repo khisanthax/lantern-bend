@@ -1616,3 +1616,7 @@ Release authorized for inspector only. PR #53 merged using exact approved 909540
 ## 2026-12-22 08:31:01 -05:00 · Session inspector
 
 Fresh main 948557b matches all 398 reviewed output files. Clean install, audit zero vulnerabilities, TypeScript/build and 2053 tests passed with no skips. Dedicated development target verified enabled, Free plan, previous version 85dd567c and paired fingerprint match. Prior remembered disposable managed session, shared membership and personal slot verified. Final independent deployment review pending. No traffic changes.
+
+## 2026-12-22 08:40:06 -05:00 · Session inspector
+
+Independent review APPROVED exact 948557b candidate and operator. Pinned rollback 85dd567c-bde5-423b-a11c-c8b3fa029217, verified prior asset/login gate, staged and activated development 7382ac64-01cb-4f76-8925-480afbc3fa80. Active receipt and candidate hash confirmed. First hosted button wait timed out, retry found control and unsigned denial passed. Windows lookup HTTP 403 due to original operator encoding raw protected bytes as lowercase hexadecimal for the binding. Isolated workstation correction in review; no live credentials rotated or disclosed. Hosted verification ongoing.
