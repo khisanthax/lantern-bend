@@ -1592,3 +1592,7 @@ Final live verification COMPLETE for main 0e7a7a5 / PR #51 and active developmen
 ## 2026-12-22 06:58:12 -05:00 · Completeness audit
 
 codex/completeness-audit from 0e7a7a5. A1 pickup stops speech, A2 receipt precedes play success, A3 music crossfade replaces ducked bus, A4 per-objective and A5 artwork evidence reconciliation pending. A6 BLOCKED approved hints introduction absent from Opening v2, Radio 02-08 and standalone Dropbox audio. No new deployment or performance claim. Last verified development 85dd567c, rollback a1574e22. Identity and saves unchanged.
+
+## 2026-12-22 07:08:59 -05:00 · Completeness audit
+
+A01–05 development checks on codex/completeness-audit. Initial build and 2052 checks passed, all 50 credits in four command runs, Chrome Q01–14 player controls. Journal detail sweeps passed 5 sizes each after WebKit rerun interrupted by local reload. Chrome and simulated WebKit repeat pickup finished naturally. Four Chrome players passed independent warnings, pickups, reconnect and compatible room recovery after allowing pickup dialogue to finish before approaching landing. Real seven-file playback, captions, replay and silent suppression passed both engines after correcting event observer. Chrome game mix gain held 0.22 across score switches, WebKit lacks meter. Review requested persisted replay, mute and delayed gesture corrections. Further tests running including revised shared quest hints. Recovery operator verified 85dd567c unchanged, prior a1574e22. No merge or deployment. Missing hints audio still blocks final review.
