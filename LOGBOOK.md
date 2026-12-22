@@ -1492,3 +1492,7 @@ PR #48 merged at 948220a after independent APPROVED of 685955e. Reviewer caught 
 ## 2026-12-21 19:00:13 -05:00 · Crafting permissions
 
 Deployment review APPROVED exact merged main 948220a, tree 463401f, after fresh checkout, npm ci, audit 0 vulnerabilities, build and 393 byte-identical runtime assets. All 2,038 automated checks passed (63 + 1,975); Chromium/WebKit gameplay and isolated login verification, Edge independent signup/join/recovery passed (corrected initial fixture-mode invocation). Authenticated prior disposable returning session retained identity, membership and personal slot; prior version and app fingerprints verified, free tier confirmed. No live change yet. Preparing guarded candidate stage; rollback f57a38d8-0027-4829-b838-98b6a6660b7b.
+
+## 2026-12-21 19:05:10 -05:00 · Crafting permissions
+
+Cloudflare previous app was pinned and all prior anonymous protected assets/login gate verified. Exact approved candidate was staged and provider reports active e4949f67-3272-4cc1-a9cc-c7c39567d42a. No migrations, account binding or secret changes; rollback f57a38d8-0027-4829-b838-98b6a6660b7b. Post-activation checks in progress; functionality is not yet declared live-verified.
