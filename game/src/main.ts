@@ -78,7 +78,7 @@ import { day, ticksUntilDawn, T, dist, label, look as appearanceSchema, pos, typ
 import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
 import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError, exportDeviceWorldCopy, importDeviceWorldCopy } from "./store"
-import { placeName, initName, displayName, editName } from "./username"
+import { placeName, initName, displayName, editName, supportCode, identityAlert } from "./username"
 import { RoomClient } from "./room-client"
 import { sharedMenu,worldRequest } from "./shared-menu"
 import { guardPlayer, player, prefix } from "./player"
@@ -890,7 +890,7 @@ function renderPanel() {
     html='<h1>Lantern Bend</h1>'+btn("single-player","Single Player","House","primary","Single Player")+btn("worlds","Multiplayer","UsersRound","","Multiplayer")
     if(!personalExists||!practiceExists)html+=btn("transfer","Copy Safari Saves","Package","","Copy Saves")
   }
-  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Multiplayer")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players"):"")+(sharedEnabled?'<section class="shared-world-settings"></section>':panel==="worlds"?'<p>Multiplayer is temporarily unavailable.</p>'+btn("single-player","Single Player","House"):"")+(startPending?btn("back-start","Back"):btn("returnDrawer","Back"))
+  if(panel==="account"||panel==="worlds")html=heading(panel==="account"?"Account":"Multiplayer")+(panel==="account"?row("<span data-name-label></span>",btn("username","Username","Star"))+btn("signin-settings","Players & sign-in","House","","Players")+(player?btn("support-code","Support Code","House")+'<p id="support-info" role="status">'+(identityAlert()||sharedClient?.identityMismatch?"Check player identity.":"")+'</p>':""):"")+(sharedEnabled?'<section class="shared-world-settings"></section>':panel==="worlds"?'<p>Multiplayer is temporarily unavailable.</p>'+btn("single-player","Single Player","House"):"")+(startPending?btn("back-start","Back"):btn("returnDrawer","Back"))
   if(panel==="install")
     html=heading("Add to Home Screen")+
       '<img class="install-icon" src="/app-icon-180.png" width="86" height="86" alt="Lantern Bend app icon">'+
@@ -1287,6 +1287,12 @@ async function buildHouse(){
  finally{houseBusy=false}
 }
 function doAction(key: string) {
+  if(key==="support-code"){
+    const box=aside.querySelector<HTMLElement>("#support-info")
+    if(box)void supportCode(box,sharedClient?"shared":startPending?"menu":s.slot==="practice"?"practice":"solo",
+      sharedClient?.state?.p.id,sharedClient?.identityMismatch)
+    return
+  }
   const quests=s.slot==="practice"?legacy:routeQuests
   if(key==="menu")drawer=1
   if(key==="backup"&&sharedClient)return

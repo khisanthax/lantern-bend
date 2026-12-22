@@ -48,6 +48,7 @@ export class PlayerDirectory {
 const actions = new Set([
   "profile",
   "nickname",
+  "support-code", "support-inspect",
   "appearance","password-name","password-create","password-login","password-recover","password-link",
   "start",
   "google",

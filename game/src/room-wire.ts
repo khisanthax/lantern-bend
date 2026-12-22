@@ -60,9 +60,15 @@ function applyRecords<T extends ID>(rows:T[],delta:RecordDelta<T>){
  return [...result,...delta.insert]
 }
 export function applyRoomDelta(state:State,delta:RoomDelta){
+ // A room delta never transfers world or player ownership. Check before
+ // changing even one field of the projection already held by the renderer.
+ const {fields,player}=delta
+ if("id" in fields.set||"p" in fields.set||fields.remove.includes("id")||fields.remove.includes("p")||
+    "id" in player.set||player.remove.includes("id"))return false
  apply(state,delta.fields)
  apply(state.p,delta.player)
  apply(state.work!,delta.work)
  if(delta.items.insert.length||delta.items.update.length||delta.items.remove.length)state.items=applyRecords(state.items,delta.items)
  if(delta.units.insert.length||delta.units.update.length||delta.units.remove.length)state.units=applyRecords(state.units,delta.units)
+ return true
 }

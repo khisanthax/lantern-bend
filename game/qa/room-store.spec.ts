@@ -61,7 +61,17 @@ test("wire deletion and incremental updates preserve exact player projection",()
  to.state.items[0].rot=(to.state.items[0].rot+1)%4
  to.state.items.push({...to.state.items[0],id:"fixture_new"})
  const wire=JSON.parse(JSON.stringify(diffView(from,to)))
- applyRoomDelta(from.state,wire)
+ const original=structuredClone(from.state)
+ for(const [part,key] of [["fields","id"],["fields","p"],["player","id"]]){
+   for(const remove of [false,true]){
+     const wrong=structuredClone(wire)
+     if(remove)wrong[part].remove.push(key)
+     else wrong[part].set[key]="another"
+     assert.equal(applyRoomDelta(from.state,wrong),false)
+     assert.deepEqual(from.state,original)
+   }
+ }
+ assert.equal(applyRoomDelta(from.state,wire),true)
  assert.equal(from.state.p.stair,undefined);assert.equal(from.state.p.gold,13)
  assert.deepEqual(from.state.items,to.state.items)
 })
