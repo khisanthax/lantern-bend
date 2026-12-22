@@ -1568,3 +1568,7 @@ Corrected candidate 8033a8b pushed to codex/item-artwork, draft PR #51, full out
 ## 2026-12-21 20:53:43 -05:00 · Item artwork
 
 Renewed independent review explicitly APPROVED exact candidate 8033a8b, tree 1df8f95e, after independent Chrome/WebKit four-size square checks, private catalog recheck, notification and room metadata verification, full 2,052 pass and corrected four-player browser checks. Merged permitted code only in PR #51 to main 0e7a7a525a6a7678937052c8033ab0a72ae3c24d; verified merged tree exactly matches approved candidate. Fresh clean-main private asset reconstruction, installation, audit, output comparison and test suite underway. Candidate artifact 2fe2c9fb09...; prior rollback a1574e22 still active. No deployment yet.
+
+## 2026-12-21 20:57:10 -05:00 · Item artwork
+
+Final activation review APPROVED exact merged main 0e7a7a5, tree 1df8f95e, independently rebuilt and verified 398/398 candidate output hashes, unchanged 393-file rollback, Worker and operator fingerprints. Clean install/build/audit, fresh 2,052 tests with no failures or skips, remembered disposable account/personal slot/shared membership continuity preflight and verified Free plan. Approval limited to exact dedicated Cloudflare development target and matching artifact. Guarded prior/bridge smoke underway, then stage/activate and verify hosted assets, item UI and concurrent authenticated players. No activation yet.
