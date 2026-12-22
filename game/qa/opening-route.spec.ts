@@ -5,9 +5,11 @@ import test from "node:test"
 import assert from "node:assert/strict"
 
 import {SharedGame,createArchive,readArchive} from "../src/room"
-for(const shared of [false,true])test((shared?"depleted shared":"fresh solo")+" character earns all 50 credits through normal commands, including out-of-order cover and survival",()=>{
+for(const shared of [false,true])for(const returning of [false,true])test((returning?"returning missing slingshot ":"fresh ")+(shared?"depleted shared":"solo")+" character earns all 50 credits through normal commands, including out-of-order cover and survival",()=>{
 const owner="A".repeat(26),other="B".repeat(26)
-const room=shared?new SharedGame(createArchive("W".repeat(26),owner)):null
+const initial=fresh("normal",shared?"W".repeat(26):"normal",shared?owner:"local")
+if(returning){delete initial.p.bag.sling;delete initial.p.xp.starter_sling_checked;initial.work!.quick[6]=""}
+const room=shared?new SharedGame(createArchive("W".repeat(26),owner,initial)):null
 if(room){
  room.connect(other,"Gatherer","helper")
  room.receive(other,{type:"action",seq:1,action:{type:"walk",to:{x:0,z:7.8}}})
@@ -19,7 +21,9 @@ if(room){
  room.connect(owner,"Owner","owner")
  room.step()
 }
-const g=room?.game??new Game(fresh("normal")),s=g.s,p=s.p
+const g=room?.game??new Game(returning?validate(initial,"normal"):initial),s=g.s,p=s.p
+assert.equal(p.bag.sling,1)
+assert(s.work?.quick.includes("sling"))
 const tick=(n=1)=>{for(let i=0;i<n;i++)room?room.step():g.tick()}
 const cmd=(a:Action,n=1)=>{
  g.events=[]
@@ -46,7 +50,7 @@ walk(0,7.8)
 const supply=(location:string,k:string)=>use("supply_"+location+"_"+k)
 for(const k of ["wood","fiber","stone"])supply(shared&&k==="wood"?"residential_gardens":"starter_yard",k)
 make("pick");cmd({type:"hold",tool:"axe"})
-use("cupboard");for(const key of ["stone","sling","fiber","pick"])cmd({type:"transfer",key,take:false})
+use("cupboard");for(const key of ["stone","fiber","pick"])cmd({type:"transfer",key,take:false})
 for(let i=0;i<3;i++)use("pine")
 use("berries");supply("residential_gardens","berry");use("stream")
 use("stove");make("clean_water","stove");make("meal","stove");cmd({type:"eat"});cmd({type:"drink"})
@@ -54,12 +58,12 @@ make("slow_mat");use("window");cmd({type:"mat"});make("bat");tick(25)
 use("sofa");use("front")
 use("cupboard")
 for(const key of ["berry","resin","fiber","meal"])cmd({type:"transfer",key,take:false})
-for(const key of ["sling","pick"])cmd({type:"transfer",key,take:true})
+for(const key of ["pick"])cmd({type:"transfer",key,take:true})
 supply(shared?"forest_edge":"residential_gardens","wood")
 walk(26,8);walk(36,8)
 supply("abandoned_cars","scrap");supply("residential_salvage","scrap")
 use("bench");make("nails","bench");cmd({type:"upgrade",id:"tool_rack",station:"bench"})
-use("cupboard");for(const key of ["sling","nails","fiber","clean_water"])cmd({type:"transfer",key,take:false})
+use("cupboard");for(const key of ["nails","fiber","clean_water"])cmd({type:"transfer",key,take:false})
 walk(0,46);walk(16,62)
 for(const id of s.items.filter(i=>i.kind==="tree"&&dist(i,p)<35).slice(0,2).map(i=>i.id))for(let j=0;j<3;j++)use(id)
 supply("rocky_forest","iron")

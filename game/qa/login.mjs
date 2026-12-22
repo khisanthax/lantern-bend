@@ -90,8 +90,14 @@ const furniture = multiplayer&&process.argv.includes("furniture")
 const housing=multiplayer&&process.argv.includes("housing")
 const accountExpansion=multiplayer&&process.argv.includes("account-expansion")
 const bridge=accountExpansion&&process.argv.includes('bridge')
+const starterRecovery=multiplayer&&process.argv.includes('starter-recovery')
 let assetDirectory=process.env.LB_QA_ASSETS||'game/dist',workerCode=outputFiles[0].text
 const rollbackAssets=process.env.LB_QA_ROLLBACK_ASSETS,rollbackSource=process.env.LB_QA_ROLLBACK_SOURCE
+if(starterRecovery){
+ assert(rollbackAssets&&existsSync(join(rollbackAssets,'index.html'))&&rollbackSource&&existsSync(join(rollbackSource,'infrastructure/login/worker.mjs')),'verified local preceding build required')
+ workerCode=(await build({entryPoints:[join(rollbackSource,'infrastructure/login/worker.mjs')],bundle:true,format:'esm',target:'es2022',write:false})).outputFiles[0].text
+ assetDirectory=rollbackAssets
+}
 if(bridge)assert(rollbackAssets&&existsSync(join(rollbackAssets,'index.html'))&&rollbackSource&&existsSync(join(rollbackSource,'infrastructure/login/room.mjs')),'verified local rollback assets and source required')
 const bridgeCode=bridge?await bundleLoginWorker(process.cwd(),rollbackSource):null
 if(bridge){assert.notEqual(bridgeCode,workerCode);assert(!bridgeCode.includes('Land first, then try again'));assert(bridgeCode.includes('manager-starting-receipt'))}
@@ -900,7 +906,45 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
-    if(process.argv.includes("yard-test")){
+    if(starterRecovery){
+      const state=p=>actions.get(p).state, missing=clients.slice(1,3), holder=clients[3]
+      const storage=async p=>{
+        if(state(p).p.f!==0){await button(p,"stairs-main").click();await until(()=>state(p).p.f===0&&!state(p).p.stair,"downstairs",45000)}
+        await button(p,"map").click();await button(p,"nearby").click();await button(p,"cupboard").click()
+        await p.locator('aside[data-panel="storage"]:visible').waitFor()
+      }
+      for(const p of missing){
+        await storage(p);await button(p,"store-sling").click()
+        await until(()=>!state(p).p.bag.sling,"preceding build stored last slingshot")
+        await button(p,"close").click()
+      }
+      await storage(holder);await button(holder,"take-sling").click()
+      await until(()=>state(holder).p.bag.sling===2&&state(holder).storage.sling===1,"existing slingshots moved into shared stock and another legitimate bag")
+      await button(holder,"close").click()
+      const bagCopies=clients.map(p=>structuredClone(state(p).p.bag)),id=state(a).id
+      assetDirectory="game/dist";workerCode=outputFiles[0].text
+      await mf.setOptions(settings("players","enabled"))
+      for(const p of clients){await p.reload();await signed(p);await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})}
+      await until(()=>clients.every((p,i)=>state(p).id===id&&state(p).p.bag.sling===(i===3?2:1)&&state(p).storage.sling===0),"both missing existing players recovered with shared stock first",45000)
+      for(const [i,p] of clients.entries())assert.deepEqual(state(p).p.bag,{...bagCopies[i],sling:i===3?2:1})
+      for(const p of missing){
+        await button(p,"bag").click();await button(p,"item-sling").click()
+        assert.match(await p.locator("aside .focus-card").innerText(),/slingshot.*Unlimited shots/is)
+        await button(p,"close").click()
+        await button(p,"quick-6").click()
+        await until(()=>state(p).work.weapon==="sling","equipped restored slingshot via hotbar")
+        const stones=state(p).p.bag.stone
+        await button(p,"swing").click();await until(()=>state(p).p.cool>0,"actual authoritative slingshot shot")
+        assert.equal(state(p).p.bag.stone,stones);assert.equal(state(p).p.bag.sling,1)
+        await p.reload();await signed(p);await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})
+        await until(()=>state(p).p.bag.sling===1&&state(p).p.xp.starter_sling_checked===1,"durable returning receipt and recovered bag")
+      }
+      assert.equal(state(holder).p.bag.sling,2)
+      assert.equal(state(a).p.bag.sling,1)
+      await missing[0].screenshot({path:"evidence/starter-multiplayer-"+mode+".png"})
+      console.log(mode,"four existing shared accounts upgraded; both missing slingshots recovered, approved bag art/hotbar, unlimited shot, reconnection and individual inventory counts passed")
+      assert.deepEqual(errors,[])
+    }else if(process.argv.includes("yard-test")){
       const all=task=>Promise.all(clients.map(task))
       const visit=async key=>all(async p=>{
         await button(p,"map").click()
@@ -931,7 +975,7 @@ try {
       })
       console.log("Four signed players gathered at renewable sites and crafted picks via UI")
     }
-    if(process.argv.includes("yard-test"))assert.deepEqual(errors,[])
+    if(starterRecovery||process.argv.includes("yard-test"))assert.deepEqual(errors,[])
     else if(process.argv.includes("moans")&&combat){
       // Invitation navigation creates a new document. Unlock each listener by playing.
       await Promise.all(clients.map(p=>button(p,"jump").click()))
@@ -1010,7 +1054,7 @@ try {
       await Promise.all(climbing.map(p=>button(p,"stairs").click()))
       await until(()=>climbing.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"upstairs from first floor",45000)
     }
-    if(process.argv.includes("moans")||process.argv.includes("yard-test"))assert.equal(clients.length,4)
+    if(starterRecovery||process.argv.includes("moans")||process.argv.includes("yard-test"))assert.equal(clients.length,4)
     else if(accountExpansion){
       const state=p=>actions.get(p).state
       for(const jumper of clients){

@@ -1,5 +1,7 @@
 # Changelog
 
+- Milestone A: repair missing starter slingshots in personal saves and existing shared members, use approved slingshot artwork and clear unlimited-ammunition labeling, audit all 50 introductory objectives, and allow distinct non-overlapping slow mats for each shared player.
+
 Milestone A: compact crafting station panels with direct illustrated recipe selection, one Craft button, material availability and upgrade controls. All admitted shared-world members may build, upgrade, craft and edit shared-house furnishings. Administrative ownership remains separate.
 
 Milestone A gameplay refinements: radio-first journal guidance and camera steps, cinematic transition, device-specific control defaults, unlimited bags with paged item views, shared house stock recipe inputs and current-floor functional furniture indicators.

@@ -11,7 +11,7 @@ export function transfer(s: State, key: string, take: boolean) {
   const from = take ? s.storage : s.p.bag,
     to = take ? s.p.bag : s.storage
   if (!Object.hasOwn(from, key) || !from[key]) return "Nothing left"
-  if (!take && ["bat", "axe", "cup"].includes(key) && from[key] === 1) return "Keep your last tool handy"
+  if (!take && ["bat", "axe", "cup", "sling"].includes(key) && from[key] === 1) return "Keep your last tool handy"
   if(!take&&from[key]===1&&[kit(s).pack,kit(s).weapon,...Object.values(kit(s).wear)].includes(key))return "Unequip this first"
   if (!take && !fits(to, key, 1, B.house.storageSlots[0]+s.items.reduce((n,i)=>n+(i.on?({crate:6,large_crate:12,storage_wall:24,repair_post:4} as Record<string,number>)[i.kind]||0:0),0))) return "No room here"
   from[key]--

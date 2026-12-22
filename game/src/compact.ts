@@ -7,6 +7,7 @@ export function headingArt(index:number,back:string){
  return '<header><button aria-label="Back" data-do="'+back+'">'+sprite(32,34,70,57)+'</button><h1 aria-label="'+["Journal","Equipment","Display","Audio","Controls","Help"][index]+'">'+sprite(index%3*512+104,Math.floor(index/3)*512+32,323,67)+'</h1><button aria-label="Close" data-do="close">'+sprite(435,18,47,48)+'</button></header>'
 }
 export const phonograph=sprite(37,604,437,245,"","phonograph")
+export const slingshotArt=sprite(701,111,136,137)
 export function topic(i:number,title:string){
  return '<button class="topic" data-do="help'+i+'" aria-label="'+title+'">'+sprite(1064,[631,744,860][i],431,108)+'</button>'
 }

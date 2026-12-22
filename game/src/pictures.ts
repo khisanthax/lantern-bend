@@ -1,3 +1,5 @@
+import { slingshotArt } from "./compact"
+
 // Hand-drawn at 48 units. Artwork is decorative; each control supplies its own name.
 const drawings: Record<string, string> = {
   bat: '<path fill="#c97b39" d="M7 39l3-4L31 6Q37 0 43 7Q46 11 40 17L15 39L13 43Z"/><path stroke="#ffdc8a" d="M21 26L36 10"/><path stroke="#633331" stroke-width="5" d="M11 37l7-7"/><path stroke="#dab790" d="M12 33l3 3m0-6 3 3"/>',
@@ -19,7 +21,7 @@ export function picture(id: string, fallback: string) {
     '<span aria-hidden="true" class="pic pic-' +
     id +
     '">' +
-    (drawings[id] ? '<svg class="art" viewBox="0 0 48 48">' + drawings[id] + "</svg>" : fallback) +
+    (id === "sling" ? slingshotArt : drawings[id] ? '<svg class="art" viewBox="0 0 48 48">' + drawings[id] + "</svg>" : fallback) +
     "</span>"
   )
 }

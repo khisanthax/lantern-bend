@@ -277,7 +277,7 @@ export const freshLegacy = (slot: Slot, id: string = slot, playerId = "local"): 
         berry: 0,
         raw_water: 0,
       },
-      xp: { starter_sling: 1,journal_started:1 },
+      xp: { starter_sling: 1,starter_sling_checked:1,journal_started:1 },
       gold: 0,
       seat: "",
       shield: 0,
@@ -409,19 +409,35 @@ export function validate(data: unknown, slot: Slot) {
     award(s)
     s.p.xp.journal_started=1
   }
-  if (!s.p.xp.starter_sling) {
-    // The receipt also survives older clients because XP keys are retained.
-    if (!s.p.bag.sling && !s.storage.sling) {
-      const target = s.p.bag
-      target.sling = 1
-      if (target === s.p.bag && !kit(s).quick.includes("sling")) {
-        const slot = kit(s).quick.indexOf("")
-        if (slot >= 0) kit(s).quick[slot] = "sling"
-      }
-    }
-    s.p.xp.starter_sling = 1
-  }
+  restoreStarterSlingshot(s)
   return s
+}
+// Repair pre-fix player records once, even if the old entitlement receipt
+// was written without a usable slingshot. Recover existing shared stock
+// first; the new receipt is retained by older save readers as an XP key.
+export function restoreStarterSlingshot(s: State) {
+  const {p,storage}=s
+  const firstCheck=!p.xp.starter_sling_checked
+  let recovered=false
+  if(!p.bag.sling){
+    if(storage.sling>0){
+      storage.sling--
+      p.bag.sling=1
+      recovered=true
+    }else if(firstCheck){
+      p.bag.sling=1
+      recovered=true
+    }
+  }
+  p.xp.starter_sling=1
+  p.xp.starter_sling_checked=1
+  if((firstCheck||recovered)&&p.bag.sling){
+    const quick=kit(s).quick
+    if(!quick.includes("sling")){
+      const slot=quick.indexOf("")
+      if(slot>=0)quick[slot]="sling"
+    }
+  }
 }
 export const deployed = (s: State) =>
   s.items.filter(
@@ -950,21 +966,33 @@ export class Game {
       case "craft":
         this.note(startOrder(s, "slow_mat"))
         break
-      case "mat":
-        if (
-          p.bag.slow_mat &&
-          !p.f &&
-          dist(p, approach) < 4.6 &&
-          !s.items.some((i) => i.kind === "slow_mat")
-        ) {
-          const i = prop("mat" + s.seq, "slow_mat", 0, approach.x, approach.z)
-          i.charges = 10
-          s.items.push(i)
-          p.bag.slow_mat--
-          this.learn("trap_place")
-          this.note("Mat placed outside the kitchen window")
-        } else this.note("Stand by the kitchen window with a new mat")
+      case "mat": {
+        if(!p.bag.slow_mat||p.f!==0||s.items.length>=1000)return this.note("Bring a slow mat to a ground-floor entrance")
+        const mats=s.items.filter(i=>i.kind==="slow_mat"&&i.f===0&&i.on&&i.gone<0)
+        // Keep the fixed Night 3 practice setup. In a normal house every player
+        // can place a distinct mat outside a nearby entrance, without stacking.
+        let site:Point|undefined
+        if(s.slot==="practice"){
+          if(!s.items.some(i=>i.kind==="slow_mat")&&dist(p,approach)<4.6)site=approach
+        }else{
+          const sites=[
+            approach,...openings(s).flatMap(i=>[0,-2.5,2.5].map(offset=>i.kind==="window"
+              ?pos(i.x-1.5,i.z+offset):pos(i.x+offset,i.z+Math.sign(i.z)*1.5))),
+          ]
+          const boxes=obstacles(s,0)
+          site=sites.filter(q=>dist(p,q)<4.6&&
+            !insideHouse(s,{...q,f:0})&&valid(0,q,boxes)&&mats.every(i=>dist(i,q)>=2.2))
+            .sort((a,b)=>dist(p,a)-dist(p,b))[0]
+        }
+        if(!site)return this.note(s.slot==="practice"?"Stand by the kitchen window with a new mat":"Find a clear spot near another door or window")
+        const i=prop("mat"+s.seq,"slow_mat",0,site.x,site.z)
+        i.charges=10
+        s.items.push(i)
+        p.bag.slow_mat--
+        this.learn("trap_place")
+        this.note(s.slot==="practice"?"Mat placed outside the kitchen window":"Slow mat placed near an entrance")
         break
+      }
       case "eat":
         if (p.bag.meal) {
           p.bag.meal--

@@ -35,7 +35,7 @@ export const stations = new Set(upgrades.map((a) => a.station));
 export const storageKinds = ["cabinet","chest","cupboard","crate","large_crate","storage_wall","repair_post"];
 export const available = catalog.filter((a) => !a.opens);
 export const recipeFor = (k: string) => catalog.find((a) => a.output === k);
-export const friendly = (id: string) => id.replaceAll("_", " ");
+export const friendly = (id: string) => id === "sling" ? "slingshot" : id.replaceAll("_", " ");
 export const packs: Record<string, number> = {
   small_pack: 16,
   medium_pack: 24,
