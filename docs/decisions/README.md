@@ -2,6 +2,8 @@
 
 These decisions record the owner's setup requirements.
 
+On 2026-12-21 the owner restricted permanent circular floating interaction icons to functional storage containers and physical crafting stations. Identify eligibility using the simulation's storage and station categories. All other objects keep their normal direct interactions, and quest, radio, resource, travel and temporary indicators remain independent. This supersedes the broader functional-furniture marker direction. See [marker acceptance](../playtesting/storage-station-markers.md).
+
 On 2026-12-21 the owner required an available starter slingshot, unlimited shots and safe recovery of missing items, and an audit of the 50 starter objectives. Use the same last-starter-tool protection as bat, axe and cup, preserve existing quantities and shortcut assignments, recover from stock before a one-time correction, retain the original replacement recipe. Permit distinct normal-world slow mats at eligible entrances so shared players can individually satisfy the actual placement objective. See [starter progression](../playtesting/starter-progression.md).
 
 On 2026-12-21 the owner authorized the compact Stove-derived universal crafting interface, direct tile selection as a permanent standard, and normal gameplay permissions for all admitted shared-world members. See [shared worlds](shared-worlds.md) and [crafting permissions](../playtesting/crafting-permissions.md).

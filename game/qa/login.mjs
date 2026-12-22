@@ -91,6 +91,7 @@ const housing=multiplayer&&process.argv.includes("housing")
 const accountExpansion=multiplayer&&process.argv.includes("account-expansion")
 const bridge=accountExpansion&&process.argv.includes('bridge')
 const starterRecovery=multiplayer&&process.argv.includes('starter-recovery')
+const markerTest=multiplayer&&process.argv.includes('storage-markers')
 let assetDirectory=process.env.LB_QA_ASSETS||'game/dist',workerCode=outputFiles[0].text
 const rollbackAssets=process.env.LB_QA_ROLLBACK_ASSETS,rollbackSource=process.env.LB_QA_ROLLBACK_SOURCE
 if(starterRecovery){
@@ -823,7 +824,7 @@ try {
     observe(a)
     await a.waitForFunction(()=>document.querySelector("#player-tag")?.textContent!=="Player")
     a.on("dialog",d=>d.accept())
-    if(combat||furniture||process.argv.includes("permissions")){
+    if(combat||furniture||markerTest||process.argv.includes("permissions")){
       const fixtureModule=await build({entryPoints:["game/src/sim.ts"],bundle:true,format:"esm",platform:"node",target:"node24",write:false})
       const {fresh}=await import("data:text/javascript;base64,"+Buffer.from(fixtureModule.outputFiles[0].contents).toString("base64"))
       const fixture=fresh("normal")
@@ -906,7 +907,27 @@ try {
     await a.getByText("Connected",{exact:true}).waitFor({state:"attached"})
     for(const p of clients)await p.waitForFunction(()=>document.querySelectorAll(".remote-player-tag").length===3)
     assert.equal(new Set(clients.map(p=>actions.get(p).state.p.id)).size,4)
-    if(starterRecovery){
+    if(markerTest){
+      const allowed=new Set(['workbench','stove','sewing_table','forge','engineering_table','apothecary_table','cupboard','chest','cabinet','crate','large_crate','storage_wall','repair_post'])
+      const state=p=>actions.get(p).state
+      for(const p of clients){
+        if(state(p).p.f!==0){await button(p,'stairs-main').click();await until(()=>state(p).p.f===0&&!state(p).p.stair,'marker test downstairs',45000)}
+        const visible=p.locator('.interaction-marker:visible')
+        await visible.first().waitFor({timeout:20000})
+        const ids=await visible.evaluateAll(nodes=>nodes.map(n=>n.dataset.object))
+        assert(ids.every(id=>allowed.has(state(p).items.find(i=>i.id===id)?.kind)))
+        const id=ids[0],kind=state(p).items.find(i=>i.id===id).kind
+        await visible.first().click()
+        const expected=['workbench','stove','sewing_table','forge','engineering_table','apothecary_table'].includes(kind)?kind:'storage'
+        await p.locator('aside[data-panel="'+expected+'"]:visible').waitFor({timeout:25000})
+        assert.equal(await visible.count(),0)
+        await button(p,'close').click()
+        console.log(mode,'authenticated player marker categories and opened',expected)
+      }
+      assert.equal(new Set(clients.map(p=>state(p).id)).size,1)
+      assert.deepEqual(errors,[])
+      console.log(mode,'four independent players verified exclusive markers and shared interactions')
+    }else if(starterRecovery){
       const state=p=>actions.get(p).state, missing=clients.slice(1,3), holder=clients[3]
       const storage=async p=>{
         if(state(p).p.f!==0){await button(p,"stairs-main").click();await until(()=>state(p).p.f===0&&!state(p).p.stair,"downstairs",45000)}
@@ -975,7 +996,7 @@ try {
       })
       console.log("Four signed players gathered at renewable sites and crafted picks via UI")
     }
-    if(starterRecovery||process.argv.includes("yard-test"))assert.deepEqual(errors,[])
+    if(markerTest||starterRecovery||process.argv.includes("yard-test"))assert.deepEqual(errors,[])
     else if(process.argv.includes("moans")&&combat){
       // Invitation navigation creates a new document. Unlock each listener by playing.
       await Promise.all(clients.map(p=>button(p,"jump").click()))
@@ -1054,7 +1075,7 @@ try {
       await Promise.all(climbing.map(p=>button(p,"stairs").click()))
       await until(()=>climbing.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"upstairs from first floor",45000)
     }
-    if(starterRecovery||process.argv.includes("moans")||process.argv.includes("yard-test"))assert.equal(clients.length,4)
+    if(markerTest||starterRecovery||process.argv.includes("moans")||process.argv.includes("yard-test"))assert.equal(clients.length,4)
     else if(accountExpansion){
       const state=p=>actions.get(p).state
       for(const jumper of clients){

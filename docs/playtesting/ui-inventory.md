@@ -10,6 +10,7 @@
 | Equipment and backpack | Illustrated tiles, quantity, equipped check, selection details, real healing values, contextual actions | Available tools only, immediate hotbar, no new equipment stats |
 | Craft, stove and workbench | Product, seconds and readiness. Selected ingredients and counts, gathering links, progress and cancellation | Reservations, refunds, station range, existing recipes |
 | Storage and gathering | Take or Store beside each item stack, contextual gathering and chop count | Limits, depletion, regrowth and transfer |
+| Floating interaction icons | Circular icons only for functional storage and physical crafting stations. Tap icon or actual object. Preserve direct interaction with all other objects, independent quest/radio indicators and short-range visibility. | All six station kinds and seven storage kinds, all floors, legacy and expanded houses, placed/stored/damaged/carried status, multiplayer, phone/tablet/desktop |
 | Room and building | Decor state, furniture rows, preview, orientation and validity via shared placement rules, undo | Paths, stairs, shelf socket, repairs, placement and carried objects |
 | Town and nearby | Selection, symbol, distance, Walk, Track, Travel, Nearby and Center | Locked, dangerous and safe destinations, persistent discovery |
 | Combat and survival | Directional offscreen threat, damage, enemy and structure bars, countdown and brief alerts | Wave timing, combat inputs, death, respawn and rewards |

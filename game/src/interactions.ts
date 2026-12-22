@@ -1,24 +1,20 @@
 import "./interactions.css"
 import {dist,label,type Item} from "./content"
-import {furnishing,furnitureName} from "./furniture"
+import {furnitureName} from "./furniture"
 import {stations,storageKinds,friendly} from "./workshop"
-import {device} from "./mechanisms"
-import {openableDefense} from "./defense"
 import {radioPosition,type State} from "./sim"
 import type {View} from "./view"
 
 export const interactionSymbols:Record<string,string>={
   workbench:"Hammer",forge:"Anvil",stove:"CookingPot",sewing_table:"Scissors",
   engineering_table:"Settings",apothecary_table:"FlaskConical",
-  bed:"BedDouble",wardrobe:"Shirt",seat:"Armchair",armchair:"Armchair",
-  well:"Droplet",sink:"Droplet",water_filter:"Droplet",reading_lamp:"Lamp",
-  remote_switch:"Zap",door:"DoorClosed",gate:"DoorClosed",stairs:"Footprints",window:"Square",
 }
 export function interactionSymbol(i:Item){
+  // Use the same functional categories as Game.arrive, not furniture
+  // appearance, labels, IDs, or general-purpose object picking.
   if(storageKinds.includes(i.kind))return "Box"
-  const shape=furnishing(i.kind)?.shape
-  if(shape==="bed"||shape==="wardrobe")return interactionSymbols[shape]
-  return interactionSymbols[i.kind]||(stations.has(i.kind)?"Hammer":openableDefense(i.kind)?"Shield":device(i.kind)?"Zap":undefined)
+  if(stations.has(i.kind))return interactionSymbols[i.kind]||"Hammer"
+  return undefined
 }
 
 export class InteractionMarkers {
@@ -28,7 +24,7 @@ export class InteractionMarkers {
   private world=""
   constructor(private icon:(name:string)=>string,private use:(id:string)=>void){
     this.root.className="interaction-markers"
-    this.root.setAttribute("aria-label","Nearby interactive objects")
+    this.root.setAttribute("aria-label","Nearby storage and crafting stations")
     document.body.append(this.root)
   }
   update(s:State,view:View,hidden:boolean,now:number){
@@ -51,7 +47,7 @@ export class InteractionMarkers {
     const actor=view.screen(s.p,1.5)
     if(s.slot==="normal"&&!s.p.f&&!s.p.xp.quest_radio)points.push(view.screen(radioPosition(s),.8-view.height))
     for(const i of nearby){
-      const point=view.screen(i, i.kind==="stairs"?1:i.kind==="door"||i.kind==="window"?2.6:1.7)
+      const point=view.screen(i,1.7)
       if(point.x<28||point.y<75||point.x>innerWidth-28||point.y>innerHeight-100)continue
       if(reserved.some(box=>point.x+18>box.left&&point.x-18<box.right&&point.y+18>box.top&&point.y-18<box.bottom))continue
       if(Math.hypot(point.x-actor.x,point.y-actor.y)<47||points.some(p=>Math.hypot(p.x-point.x,p.y-point.y)<49))continue
