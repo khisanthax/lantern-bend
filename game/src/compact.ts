@@ -1,4 +1,5 @@
 import "./compact.css"
+import { itemArtwork } from "./item-art"
 
 function sprite(x:number,y:number,w:number,h:number,body="",css=""){
  return '<span aria-hidden="true" class="cut '+css+'" style="aspect-ratio:'+w+'/'+h+';background-size:'+153600/w+'% '+102400/h+'%;background-position:'+100*x/(1536-w)+'% '+100*y/(1024-h)+'%">'+body+'</span>'
@@ -28,10 +29,13 @@ const art:Record<string,number>={walk:0,welcome:0,stairs:1,gather:2,stone:6,boil
 export function trackButton(id:string,tracked:boolean){
  return '<button class="gold-track" aria-label="'+(tracked?"Untrack":"Track")+'" data-do="jtrack-'+id+'">'+(tracked?"Untrack":sprite(320,415,157,60))+'</button>'
 }
+const questItems: Record<string,string> = {cupboard:"cupboard",stove:"stove",workshop:"workbench",bat:"bat",aim:"sling",rest:"bed",sleep:"bed",gather:"wood",fiber:"fiber",stone:"stone",axe:"axe",berries:"berry",water:"raw_water",boil:"clean_water",cook:"meal",trap:"slow_mat",weapon:"bat",scrap:"scrap",trade:"nails",upgrade:"tool_rack",sewing:"sewing_table",timber:"axe",mine:"pick",cover:"sling"}
+export function questItemArtwork(key:string) { return itemArtwork(questItems[key] || "") }
 export function tile(id:string,title:string,key:string,icon:string,selected:boolean,done:boolean,count:string){
- const i=Object.hasOwn(art,key)?art[key]:-1
+ const illustration = id.startsWith("selectgear-") ? itemArtwork(key) : questItemArtwork(key)
+ const i=illustration ? -1 : Object.hasOwn(art,key)?art[key]:-1
  const short:Record<string,string>={radio:"Radio",camera:"Look",journal:"Journal",cupboard:"Cupboard",store:"Store",stove:"Stove",inspect:"Window",workshop:"Bench",bat:"Bat",swing:"Swing",target:"Practice",rest:"Bed",sleep:"Sleep",look:"Outfit",move:"Move",window:"Barricade",map:"Map",exit:"Exit",fiber:"Fiber",hand:"Pick",pine:"Pine",berries:"Berries",water:"Water",care:"Eat",trap:"Mat",weapon:"Spare bat",door:"Door",neighbor:"Neighbor",garden:"Garden",scrap:"Scrap",landmark:"Landmark",trade:"Nails",upgrade:"Upgrade",sewing:"Sewing",forest:"Forest",timber:"Timber",mine:"Mine",cover:"Cover",wave:"Wave",repair:"Repair"}
- const img=i<0?icon:sprite([40,189,335,552,701,844][i%6],i<6?111:257,[142,139,140,143,136,142][i%6],137)
+ const img=illustration||(i<0?icon:sprite([40,189,335,552,701,844][i%6],i<6?111:257,[142,139,140,143,136,142][i%6],137))
  return '<button class="panel-tile" data-do="'+id+'" aria-pressed="'+selected+'" aria-label="'+title+(done?' ✓':' '+count)+'">'+img+(i<0?'<small>'+(id.startsWith('jdetail-')?short[key]||title:title)+'</small>':'')+(done?sprite(22,425,48,46,"","tick"):'<b>'+count+'</b>')+'</button>'
 }
 export function pages(n:number,total:number){

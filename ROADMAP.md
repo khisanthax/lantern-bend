@@ -1,5 +1,7 @@
 # Roadmap
 
+Milestone A item artwork acceptance is tracked in the [item artwork matrix](docs/playtesting/item-artwork.md). Corrected replacements for ten withheld source drawings and physical-device acceptance remain outstanding.
+
 Milestone A compact interface acceptance follows the [reference matrix](docs/playtesting/compact-menus.md). Preserve existing illustrations where item-specific art is unavailable.
 
 ## 2026-12-21 · PR #41

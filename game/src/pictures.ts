@@ -1,4 +1,5 @@
 import { slingshotArt } from "./compact"
+import { itemArtwork } from "./item-art"
 
 // Hand-drawn at 48 units. Artwork is decorative; each control supplies its own name.
 const drawings: Record<string, string> = {
@@ -21,7 +22,7 @@ export function picture(id: string, fallback: string) {
     '<span aria-hidden="true" class="pic pic-' +
     id +
     '">' +
-    (id === "sling" ? slingshotArt : drawings[id] ? '<svg class="art" viewBox="0 0 48 48">' + drawings[id] + "</svg>" : fallback) +
+    (itemArtwork(id) || (id === "sling" ? slingshotArt : drawings[id] ? '<svg class="art" viewBox="0 0 48 48">' + drawings[id] + "</svg>" : fallback)) +
     "</span>"
   )
 }
