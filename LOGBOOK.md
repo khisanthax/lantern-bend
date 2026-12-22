@@ -1536,3 +1536,7 @@ PR #50 candidate 875ceb8 independently APPROVED for integration. Floor/lifecycle
 ## 2026-12-21 20:04:01 -05:00 · Storage and station markers
 
 PR #50 merged main c16dbb9. Fresh npm ci, audit 0, build and full 2,049 checks passed; 393 byte-identical rebuilt files, seven canonical checkpoints unchanged. Exact release independently APPROVED. Verified dedicated private dev active/rollback 39de38f6, binding and free plan, prior returning managed profile, shared membership and personal save slot. Guarded staging in progress. Owner-approved Dropbox folder created and four before/after desktop/phone screenshots confirmed uploaded; seven QA records will follow live verification.
+
+## 2026-12-21 20:08:15 -05:00 · Storage and station markers
+
+Cloudflare pinned prior rollback 39de38f6-08a9-43fa-b9e3-d42767c51a5a and verified all previous protected asset paths and login gate. Exact candidate staged and provider reports active a1574e22-0e4b-4a54-b9db-830da1ca5f95. Existing development account, binding, origin, credentials and save namespaces retained under free plan. Postactivation protected assets, remembered profile and authenticated shared marker smoke underway. No live gameplay verification claimed yet.
