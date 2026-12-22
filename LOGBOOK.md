@@ -1580,3 +1580,7 @@ Guarded prior/bridge smoke verified existing protected assets and login gate for
 ## 2026-12-21 21:02:42 -05:00 · Item artwork
 
 Guarded activation returned verified active candidate 85dd567c-bde5-423b-a11c-c8b3fa029217 on the existing development host for merged main 0e7a7a5. Compatible prior a1574e22 preserved. Live status/receipt recheck and remembered disposable profile plus concurrent owner/guest artwork/crafting/reconnect smoke running. The application has been activated; release completion remains pending live checks.
+
+## 2026-12-21 21:04:20 -05:00 · Item artwork
+
+Live activation and exact receipt recheck succeeded for 85dd567c. Remembered disposable managed identity, shared membership and personal slot passed, and 86 protected media files plus paired JS/CSS matched approved hashes with anonymous denial. Two actual hosted players saw correct Bag and stove artwork, retained exclusive storage/station markers, reconnected in the same world, crafted one clean water from shared stock (2→1), and guest furniture selection emitted only its actor-scoped artwork notice. Existing later housing smoke timed out because shared snapshots remounted the visible Garden studio preview button during Playwright's stability wait. No login/save or item-art regression observed. Private smoke runner now clicks visible controls via actual pointer without requiring the transient DOM node to remain stable, and checks the resulting UI. Rerun in disposable world in progress. Rollback remains a1574e22.
