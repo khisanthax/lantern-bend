@@ -5,6 +5,8 @@ import {furnishings} from "../src/furniture"
 import {itemArtSlot,itemArtwork,furnitureArtKey} from "../src/item-art"
 import materials from "../src/workshop.private.json"
 import indexes from "../src/item-art-map.json"
+import {SharedGame,createArchive} from "../src/room"
+import {fresh} from "../src/sim"
 
 const base=["bathtub","bed","bag2","board","coffee","sofa","dresser","bag1","moon","nightstand","plant","planter","bag0","bag3","cabinet","chest","toilet","stars","wardrobe","sink","rug","desk"]
 const withheld=["bolt_launcher","field_rations","push_plate","repulsor","runner_boots","steel_bars","windup_lure","free_bookcase_berry","free_bookcase_fern","free_mirror_moon"]
@@ -34,4 +36,16 @@ test("existing beanbag identities keep their colors without reclassifying ordina
  assert.equal(furnitureArtKey({id:"bath",kind:"sink"}),"sink")
  assert.equal(furnitureArtKey({id:"mh_upper_27",kind:"bathtub"}),"bathtub")
  for(const key of ["constructor","__proto__","radio","seat","door","window"])assert.equal(itemArtwork(key),"")
+})
+
+test("room item notices carry only the selected identity to the acting player without persisting it",()=>{
+ const owner="A".repeat(26),guest="B".repeat(26),world="W".repeat(26)
+ const room=new SharedGame(createArchive(world,owner,fresh("normal",world,owner)))
+ room.connect(owner,"Owner","owner");room.connect(guest,"Guest","builder")
+ room.receive(owner,{type:"action",seq:1,action:{type:"free-furnish",id:"bed_amber"}})
+ const view=room.view(owner)
+ const notice=view.events.find(e=>e.text.startsWith("Free ·"))
+ assert.deepEqual(notice?.item,{id:view.state.carry,kind:"free_bed_amber"})
+ assert.equal(room.view(guest).events.some(e=>e.item?.id===view.state.carry),false)
+ assert(!JSON.stringify(room.snapshot()).includes('"item":{"id"'))
 })

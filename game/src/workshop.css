@@ -168,7 +168,7 @@ aside.crafting-panel .recipe-grid{flex-shrink:1;min-height:72px}
 .item-art { display:block; width:100%; height:100%; aspect-ratio:1; background-size:800% 800%; background-repeat:no-repeat; }
 .pic > .item-art { max-width:100%; max-height:100%; }
 .furnishing-card > .item-art { width:44px; height:44px; }
-aside.compact .panel-tile > .item-art { width:54%; height:54%; }
+aside.compact .panel-tile > .item-art { width:54%; max-width:12dvh; height:auto; aspect-ratio:1; flex:none; }
 .craft-upgrade-title strong { display:flex; align-items:center; gap:5px; min-width:0; }
 .craft-upgrade-title .item-art,.making > .item-art { width:25px; height:25px; flex:none; }
 

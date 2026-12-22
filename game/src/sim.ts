@@ -476,10 +476,10 @@ export class Game {
   }
   playerKit(id: string) { return this.room?.playerKit(id) ?? kit(this.s) }
   deviceOwner(id: string) { return this.room ? this.room.itemOwner(id) : this.s.p.id }
-  events: { text: string; panel?: string; hit?:ZombieHit }[] = []
+  events: { text: string; panel?: string; hit?:ZombieHit; item?:Pick<Item,"id"|"kind"> }[] = []
   changed = false
-  note(text: string, panel?: string) {
-    this.events.push({ text, panel })
+  note(text: string, panel?: string, item?:Pick<Item,"id"|"kind">) {
+    this.events.push({ text, panel, ...(item?{item:{id:item.id,kind:item.kind}}:{}) })
   }
   learn(key:string,amount=1){record(this.s,key,amount);award(this.s,message=>this.note(message));this.changed=true}
   random() {
@@ -863,7 +863,7 @@ export class Game {
         p.intent = ""
         s.carry = i.id
         if(["bookcase","sofa","wardrobe","dresser","cabinet","table","chest","crate","large_crate"].includes(i.kind))this.learn("carry")
-        this.note("Carrying " + furnitureName(i,label[i.kind]||i.kind.replaceAll("_"," ")) + " · Tap a spot or use stairs")
+        this.note("Carrying " + furnitureName(i,label[i.kind]||i.kind.replaceAll("_"," ")) + " · Tap a spot or use stairs",undefined,i)
         break
       }
       case "place":
@@ -890,7 +890,7 @@ export class Game {
         const i=prop("free_"+s.seq,option.kind,p.f,p.x,p.z,option.w,option.d,0,maximum(option.kind))
         if(s.paused)this.remember()
         i.on=false;i.gone=pendingFree;s.items.push(i);s.carry=i.id
-        this.note("Free · Tap a spot, then Place")
+        this.note("Free · Tap a spot, then Place",undefined,i)
         break
       }
       case "furniture-approach": {
@@ -911,11 +911,11 @@ export class Game {
         const i=get(s,a.id)
         if(!i||!ordinaryFurniture(i.kind)||i.f!==p.f||i.gone===storedFurniture||i.gone>=0||carriedByAnyone(s,i.id)||i.owner||s.craft||s.carry||restriction(s,false)||((this.room||!s.paused)&&dist(p,i)>range(i)))return this.note("Move closer to unused furniture in safety")
         if(a.type==="furniture-repair"){
-          const result=repairDefense(s,i);this.note(result);break
+          const result=repairDefense(s,i);this.note(result,undefined,i);break
         }
         if(s.paused)this.remember()
         if(a.type==="furniture-remove"){
-          i.on=false;i.gone=storedFurniture;this.note("Stored safely · Restore from Room")
+          i.on=false;i.gone=storedFurniture;this.note("Stored safely · Restore from Room",undefined,i)
         }else{
           const held=p.held??"bat"
           if(held==="cup"||!p.bag[held])return this.note("Equip a bat or axe to break furniture")
@@ -923,7 +923,7 @@ export class Game {
           i.hp=a.destroy?0:Math.max(0,i.hp-100)
           if(!i.hp)i.on=false
           this.sound(combatRules.hearing.construction,p)
-          this.note(i.hp?"Damaged · "+i.hp+" HP":"Broken · Repair or store it")
+          this.note(i.hp?"Damaged · "+i.hp+" HP":"Broken · Repair or store it",undefined,i)
         }
         break
       }
@@ -946,7 +946,7 @@ export class Game {
         s.items.push(i)
         p.bag[a.id]--
         s.carry = i.id
-        this.note("Tap a spot, then Place")
+        this.note("Tap a spot, then Place",undefined,i)
         break
       }
       case "sleep":
@@ -1148,7 +1148,7 @@ export class Game {
     if(snap)this.learn(snap.kind==="window"?"window":"door")
     if(["slow_mat","spike_board","spike_strip","snare_mat","dart_trap"].includes(i.kind))this.learn("trap_place")
     this.sound(combatRules.hearing.construction,p)
-    this.note(snap ? (label[snap.kind]||snap.kind)+" barricaded · " + i.hp + " HP" : "Placed " + (label[i.kind]||i.kind.replaceAll("_"," ")))
+    this.note(snap ? (label[snap.kind]||snap.kind)+" barricaded · " + i.hp + " HP" : "Placed " + (label[i.kind]||i.kind.replaceAll("_"," ")),undefined,i)
   }
   healSleep() {
     const s=this.s

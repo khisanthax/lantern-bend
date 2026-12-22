@@ -8,6 +8,17 @@ try{
  const errors=[];p.on("pageerror",e=>errors.push(e.message))
  await p.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
  await p.goto(origin);await p.waitForFunction(()=>window.lb&&!lb.view.init)
+ const squareAtSizes=async (selector,screen)=>{
+  for(const [width,height] of [[1366,768],[1024,768],[390,844],[844,390]]){
+   await p.setViewportSize({width,height})
+   const bounds=await p.locator(selector).evaluateAll(els=>els.map(e=>{const b=e.getBoundingClientRect(),parent=e.parentElement.getBoundingClientRect();return [b.width,b.height,b.left>=parent.left-1&&b.right<=parent.right+1&&b.top>=parent.top-1&&b.bottom<=parent.bottom+1]}))
+   assert(bounds.length&&bounds.every(([w,h,inside])=>w>10&&Math.abs(w-h)<1&&inside),selector+" "+width+" "+JSON.stringify(bounds))
+   const labels=await p.locator(selector).evaluateAll(els=>els.map(e=>{const s=e.parentElement.querySelector("small"),parent=e.parentElement.getBoundingClientRect();const r=s?.getBoundingClientRect();return !r||r.bottom<=parent.bottom+1}))
+   assert(labels.every(Boolean),screen+" labels clipped at "+width)
+   await p.screenshot({path:out+"-"+screen+"-tile-"+width+".png"})
+  }
+  await p.setViewportSize({width:390,height:844})
+ }
  const tap=key=>p.locator('[data-do="'+key+'"]:visible').first().tap()
  await p.evaluate(()=>{const s=lb.g.s;const keys=["sling","bat","axe","wood","berry","meal","cup","rope","stone","pick"];keys.forEach(k=>s.p.bag[k]=5);s.work.quick=keys})
  await p.locator(".equipped-launch:visible").waitFor()
@@ -26,12 +37,21 @@ try{
  for(let page=0;page<15;page++){
   const tiles=await p.locator('aside [data-do^="jdetail-"].panel-tile').evaluateAll(els=>els.map(e=>[e.dataset.do.slice(8),e.querySelector("[data-item-art]")?.dataset.itemArt]))
   for(const [key,art] of tiles){if(key in wanted){if(!baseline)assert.equal(art,wanted[key],key);seen.add(key)}}
-  if(tiles.find(([key])=>key==="bat"))await p.screenshot({path:out+"-journal-items.png"})
+  if(tiles.find(([key])=>key==="bat")){
+   if(!baseline)await squareAtSizes("aside .panel-tile > [data-item-art]","journal")
+   await p.screenshot({path:out+"-journal-items.png"})
+  }
   const next=p.locator('aside [data-do="nextpage"]')
   if(!await next.isEnabled())break
   await next.tap()
  }
  assert(seen.size>=20)
+ await tap("close")
+ await p.locator(".touch-launch[data-wheel=main]:visible").tap()
+ await p.locator('[data-radial-action="bag"]:visible').tap()
+ await tap("equipmentGrid")
+ if(!baseline)await squareAtSizes("aside .panel-tile > [data-item-art]","equipment")
+ await p.screenshot({path:out+"-equipment-tiles.png"})
  await tap("close")
  await p.evaluate(async()=>{const {prop}=await import("/src/content.ts"),s=lb.g.s;s.storage.wood=3;const box=prop("art_extra_chest","chest",s.p.f,s.p.x+1.2,s.p.z,1,.8);s.items.push(box);lb.cmd({type:"use",id:box.id})})
  await p.locator('aside[data-panel="storage"]:visible').waitFor()

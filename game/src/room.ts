@@ -17,7 +17,7 @@ export const roomMessage = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("resync") }),
 ])
 export type RoomMessage = z.infer<typeof roomMessage>
-const event = z.object({hit:zombieHit.optional(),text:z.string(),panel:z.string().optional()})
+const event = z.object({hit:zombieHit.optional(),text:z.string(),panel:z.string().optional(),item:z.object({id:z.string(),kind:z.string()}).optional()})
 type Event = z.infer<typeof event>
 const personalSchema = z.object({
   p: player,
@@ -140,10 +140,10 @@ export class SharedGame {
       authorize:a=>this.authorize(a),
     }
     g.entryVisible=q=>this.players().some(p=>!p.f&&!p.dead&&dist(q,p)<16)
-    g.note=(text,panel)=>{
+    g.note=(text,panel,item)=>{
       for(const [id,c] of this.online){
         if(this.audience&&this.audience!==id)continue
-        c.events.push({text,panel})
+        c.events.push({text,panel,...(item?{item:{id:item.id,kind:item.kind}}:{})})
         if(c.events.length>64)c.events.shift()
       }
     }
