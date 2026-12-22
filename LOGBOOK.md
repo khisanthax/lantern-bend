@@ -1488,3 +1488,7 @@ All 185 local actions and 370 shared owner/invitee action cases verified; 2,038 
 ## 2026-12-21 18:56:30 -05:00 · Crafting permissions
 
 PR #48 merged at 948220a after independent APPROVED of 685955e. Reviewer caught a narrow ingredient icon overlap; constrained SVG dimensions, added geometry assertions and repeated Chrome/WebKit Stove layouts (passed). WebKit four-client invited crafting with shared stock, station upgrade, crafted station placement and reconnect now passed. Previous and updated personal/practice/shared fixtures cross-loaded, four guest house additions, station level, member bag and shared stock persisted through rollback/re-upgrade. Candidate tree under fresh checkout and final suite in progress. Chromium gameplay walkthrough passed. Active site remains f57a38d8; exact release review not yet issued. No data reset or infrastructure change.
+
+## 2026-12-21 19:00:13 -05:00 · Crafting permissions
+
+Deployment review APPROVED exact merged main 948220a, tree 463401f, after fresh checkout, npm ci, audit 0 vulnerabilities, build and 393 byte-identical runtime assets. All 2,038 automated checks passed (63 + 1,975); Chromium/WebKit gameplay and isolated login verification, Edge independent signup/join/recovery passed (corrected initial fixture-mode invocation). Authenticated prior disposable returning session retained identity, membership and personal slot; prior version and app fingerprints verified, free tier confirmed. No live change yet. Preparing guarded candidate stage; rollback f57a38d8-0027-4829-b838-98b6a6660b7b.
