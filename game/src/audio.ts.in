@@ -1,3 +1,4 @@
+import {gameOutput} from "./mix"
 import { BreachAudio } from "./breach"
 import { ZombieVoices } from "./moans"
 import type { State, ZombieHit } from "./sim"
@@ -20,9 +21,10 @@ import { streamPrefix } from "./district"
   }
   private loop?: number
   private quiet = localStorage[streamPrefix + "lbQuiet"] === "1"
+  private speech=false
   duck(speech:boolean){
-    const b=this.bus
-    if(b)b.gain.setTargetAtTime(speech?.16:.72,b.context.currentTime,.08)
+    this.speech=speech
+    if(this.audio)gameOutput(this.audio).gain.setTargetAtTime(speech?.22:1,this.audio.currentTime,.055)
   }
   get context(){return this.audio}
   get silent() {
@@ -54,7 +56,10 @@ import { streamPrefix } from "./district"
   unlock() {
     if (this.quiet && !this.music) return
     try {
-      this.audio ??= new AudioContext()
+      if (!this.audio) {
+        this.audio = new AudioContext()
+        gameOutput(this.audio).gain.value=this.speech?.22:1
+      }
       // iOS can also report "interrupted" after switching apps or an audio interruption.
       if (this.audio.state !== "running" && this.audio.state !== "closed")
         void this.audio.resume().catch(() => {})
@@ -78,13 +83,13 @@ import { streamPrefix } from "./district"
   }
   private schedule() {
     const a = this.audio
-    if (!a || a.state !== "running" || document.hidden || !this.music) return
+    if (!a || a.state !== "running" || document.hidden || !this.music || document.querySelector(".intro-film")) return
     const now = a.currentTime
     const wave = this.inWave()
     if (!this.bus || wave !== this.wave) {
       this.fade(wave ? 0.45 : 0.9)
       this.bus = a.createGain()
-      this.bus.connect(a.destination)
+      this.bus.connect(gameOutput(a))
       this.bus.gain.setValueAtTime(0, now)
       this.bus.gain.linearRampToValueAtTime(0.72, now + (wave ? 0.09 : 0.55))
       this.wave = wave
@@ -105,7 +110,7 @@ import { streamPrefix } from "./district"
     v.gain.setValueAtTime(0, t)
     v.gain.linearRampToValueAtTime(level, t + 0.009)
     v.gain.exponentialRampToValueAtTime(0.0001, t + length)
-    o.connect(v).connect(a.destination)
+    o.connect(v).connect(gameOutput(a))
     o.start()
     o.stop(t + length + 0.01)
   }

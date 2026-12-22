@@ -1,5 +1,7 @@
 # Playtesting
 
+> Historical checkpoint. See [current acceptance and release status](completeness.md) before using any pending status or rollback instruction.
+
 See [family controls, display settings and paired rollback](family-controls.md) for the latest Milestone A acceptance record.
 
 Keep the [80-item reference](../reference/data/coverage.csv) unchanged. Record results separately by milestone. Start with [the local family preview checks](milestone-a.md) and [hosted checks](hosted-preview.md).

@@ -56,6 +56,14 @@ export class Radio {
  private until=0
  private text=""
  private seen=new Set<number>()
+ private silentCues=new Set<number>()
+ private wasSilent=false
+ private retry=false
+ private blockedCue=0
+ private state?:State
+ private lastMediaTime=0
+ private progressedAt=0
+ private audible=false
  private carried=0
  private request=0
  private requestedAt=0
@@ -94,18 +102,33 @@ export class Radio {
      if(document.hidden){this.paused=performance.now();this.audio.pause()}
      else if(this.paused){
        const dt=performance.now()-this.paused
-       this.paused=0;this.began+=dt;this.next+=dt;this.callAt+=dt;this.until+=dt
+       this.paused=0;this.progressedAt+=dt;this.began+=dt;this.next+=dt;this.callAt+=dt;this.until+=dt
        if(this.clip)void this.audio.play().catch(()=>{})
      }
    })
+   const resume=()=>{
+     if(document.hidden)return
+     if(this.blockedCue&&!this.clip&&this.state){
+       const cue=this.blockedCue
+       this.blockedCue=0
+       if(this.lastCue===cue&&!this.sound.silent)this.broadcast(cue,this.state,true,this.helper)
+       return
+     }
+     if(!this.retry||!this.clip)return
+     this.retry=false
+     void this.audio.play().catch(()=>{})
+   }
+   window.addEventListener("pointerdown",resume)
+   window.addEventListener("keydown",resume)
    window.addEventListener("pagehide",()=>this.stop())
  }
  private stop(){
    this.epoch++
+   this.retry=false
    this.audio.onended=null
    this.returning=false
    this.audio.pause()
-   if(this.carried)this.quietUntil=performance.now()+3500
+   if(this.carried||this.owned&&this.clip)this.quietUntil=performance.now()+3500
    if(this.clip)this.sound.duck(false)
    this.carried=0
    this.clip=undefined
@@ -117,7 +140,7 @@ export class Radio {
  private play(clip:Clip,cue=0){
    this.stop()
    const id=this.epoch
-   this.carried=cue;this.clip=clip;this.began=performance.now()
+   this.carried=cue;this.clip=clip;this.lastMediaTime=0;this.progressedAt=this.began=performance.now()
    const ctx=this.sound.context
    if(ctx&&!this.volume){
      this.volume=ctx.createGain()
@@ -128,9 +151,22 @@ export class Radio {
    if(cue&&this.volume&&this.pan){this.volume.gain.value=1;this.pan.pan.value=0}
    this.audio.volume=1
    this.audio.src=cue?"/opening/cue"+cue+".wav":"/opening/"+clip+(clip==="stairs"?".mp3":".wav")
-   this.audio.onended=()=>{if(this.epoch===id)this.finish()}
+   this.audible=false
+   this.audio.onplaying=()=>{
+     if(this.epoch===id&&!this.audio.muted&&(!ctx||ctx.state==="running"))this.audible=true
+   }
+   this.audio.onended=()=>{
+     if(this.epoch!==id)return
+     if(cue&&this.audible&&!this.audio.muted&&!this.sound.silent&&(!ctx||ctx.state==="running")){
+       if(!this.seen.has(cue)){
+         this.seen.add(cue)
+         this.remember(cue)
+       }
+     }else if(cue)this.silentCues.add(cue)
+     this.finish()
+   }
    if(!this.sound.silent)this.sound.duck(clip!=="static")
-   void this.audio.play().catch(()=>{})
+   void this.audio.play().catch(()=>{if(this.epoch===id)this.retry=true})
  }
  private finish(){
    const intro=this.clip==="static"&&this.returning
@@ -147,11 +183,12 @@ export class Radio {
  private broadcast(n:number,s:State,replay=false,helper=false){
    if(!this.owned||!relevant(s,n,helper)||(!replay&&(this.seen.has(n)||s.p.xp[receipt(n)])))return
    if(!replay&&n!==8&&performance.now()<this.quietUntil)return
-   if(n!==8&&(this.clip||performance.now()<this.emergency||this.wave))return
+   if(this.clip||(n!==8&&(performance.now()<this.emergency||this.wave)))return
+   if(s.p.xp[receipt(n)])this.seen.add(n)
+   if(!replay&&this.silentCues.has(n))return
+   this.blockedCue=0
    this.lastCue=n
-   this.seen.add(n)
    this.play("contact",n)
-   if(!replay)this.remember(n)
  }
  private ask(n:number){
    if(!this.owned||this.clip||this.wave||this.seen.has(n))return
@@ -175,14 +212,17 @@ export class Radio {
    else if(/(?:need|missing).*scrap/i.test(msg))this.ask(6)
  }
  update(s:State,v:View,key:string,hidden:boolean,helper=false){
+   this.state=s
    this.helper=helper
    const t=performance.now(),p=s.p,x=p.xp,owned=!!x.quest_radio
    if(this.world!==key){
-     this.stop();this.marker.hidden=true;this.world=key;this.seen.clear();this.request=this.struggle=this.searching=this.checkAt=0;this.lastCue=x.radio_last||0;this.emergency=0
+     this.stop();this.marker.hidden=true;this.world=key;this.blockedCue=0;this.seen.clear();this.silentCues.clear();this.request=this.struggle=this.searching=this.checkAt=0;this.lastCue=x.radio_last||0;this.emergency=0
      this.callAt=t+5000;this.quietUntil=0;this.warned=!!x.radio_warned
      this.owned=owned;this.returning=false;this.wave=false;this.warning=0
    }
    if(!key)return
+   if(this.wasSilent&&!this.sound.silent)this.silentCues.clear()
+   this.wasSilent=this.sound.silent
    const alert=!!s.wave||(s.day%3===0&&s.time>=day-T*Math.max(...B.clock.waveWarningsBeforeDusk)&&s.time<day)
    const warning=alert&&!s.wave?B.clock.waveWarningsBeforeDusk.filter(seconds=>s.time>=day-T*seconds).length:0
    if(alert&&(!this.wave||warning>this.warning&&!x.radio_h&&!this.seen.has(8))){
@@ -193,7 +233,12 @@ export class Radio {
      if(!owned)this.next=t+8000
    }
    this.wave=alert;this.warning=warning
-   if(owned!==this.owned){this.stop();this.owned=owned;this.marker.hidden=true;if(t<this.emergency){this.text=help[8];this.until=this.emergency}}
+   if(owned!==this.owned){
+     if(owned&&this.clip==="contact"&&!this.carried){
+       this.next=this.callAt=Infinity
+       this.returning=false
+     }else this.stop()
+     this.owned=owned;this.marker.hidden=true;if(t<this.emergency){this.text=help[8];this.until=this.emergency}}
    if(!owned&&!this.warned&&x.radio_warned){
      this.callAt=t+30000;this.warned=true;this.returning=false;this.stop()
      if(t<this.emergency){this.text=help[8];this.until=this.emergency;this.next=t+8000}
@@ -201,7 +246,7 @@ export class Radio {
      else {this.text="Pick up the radio downstairs.";this.until=t+5000;this.next=t+6000}
    }
    if(!owned&&!this.clip&&!document.hidden&&!alert&&t>=this.emergency&&t>=this.callAt)this.start()
-   if(this.carried&&!relevant(s,this.carried,helper))this.stop()
+   // Eligibility gates new calls only. Completing the objective cannot cut off speech.
    if(this.lastCue&&!relevant(s,this.lastCue,helper))this.lastCue=0
    if(owned&&!alert&&t>=this.emergency&&!document.hidden){
      if(this.request){
@@ -225,8 +270,22 @@ export class Radio {
    if(!owned&&!alert&&!document.hidden&&t>=this.emergency&&t>=this.next)this.play("static")
    const track=broadcasts[this.carried]
    if(this.clip){
-     this.audio.muted=this.sound.silent
-     if(t-this.began>(track?.seconds??duration[this.clip])*1000+350&&(this.audio.paused||this.audio.readyState<2||t-this.began>(track?.seconds??duration[this.clip])*1000+2000))this.finish()
+     if(this.sound.silent!==this.audio.muted){
+       this.audio.muted=this.sound.silent
+       this.audible=false
+       this.sound.duck(!this.sound.silent&&this.clip!=="static")
+     }
+     if(this.audio.currentTime!==this.lastMediaTime){
+       this.lastMediaTime=this.audio.currentTime
+       this.progressedAt=t
+     }
+     if(!document.hidden&&t-this.began>(track?.seconds??duration[this.clip])*1000+350&&(this.audio.paused||this.audio.readyState<2||t-this.progressedAt>6000)){
+       if(this.carried){
+         this.silentCues.add(this.carried)
+         if(this.retry)this.blockedCue=this.carried
+       }
+       this.finish()
+     }
    }
    if(t-this.last<33)return
    if(owned&&!this.clip&&this.caption.hidden&&t>=this.until)return
@@ -244,10 +303,10 @@ export class Radio {
      const seconds=this.audio.currentTime||Math.max(0,t-this.began)/1000
      this.text=(track?.lines??lines[clip]).findLast(a=>a[0]<=seconds)?.[1]??lines[clip][0][1]
      const d=Math.hypot(pos.x-p.x,pos.z-p.z)
-     const level=track?1:Math.max(clip==="stairs"?.6:.08,Math.min(1,4/(1+d)))
+     const level=track||owned?1:Math.max(clip==="stairs"?.6:.08,Math.min(1,4/(1+d)))
      if(this.volume&&this.pan){
        this.volume.gain.value=level
-       this.pan.pan.value=track?0:Math.max(-.85,Math.min(.85,pt.x/innerWidth*2-1))
+       this.pan.pan.value=track||owned?0:Math.max(-.85,Math.min(.85,pt.x/innerWidth*2-1))
      }else this.audio.volume=level
    }
    this.caption.hidden=(hidden&&clip==="static")||(!clip&&t>=this.until)

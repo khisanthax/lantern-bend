@@ -1,5 +1,7 @@
 # Item artwork acceptance
 
+> Historical checkpoint. See [current acceptance and release status](completeness.md) before using any pending status or rollback instruction.
+
 Owner-approved Milestone A scope, December 21, 2026. Integrate reviewed item illustrations in the existing interface. The original contact sheets, checklist, isolated crops, derived atlases, raw captures and full visual review remain private. The permitted source map contains only existing item identifiers and sprite positions.
 
 | ID | Requirement and expected evidence | Status and verification |

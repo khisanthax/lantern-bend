@@ -1,6 +1,6 @@
 # Moonlight House · radio and supply acceptance
 
-Each player gets the table call five seconds into a normal world, with a 30-second repeat interval until pickup and intermittent static. Table audio stops on pickup. The stair warning takes priority over the call. Emergency guidance takes priority over ordinary dialogue. Radio first changes presentation order only. Keep early credits and immutable quest IDs. Personal automatic cue receipts survive shared recovery. Bag offers deliberate replay while advice remains relevant.
+Each player gets the table call five seconds into a normal world, with a 30-second repeat interval until pickup and intermittent static. Pickup silences table static and prevents another call. An active pickup call continues to its natural end on the carried radio. See [candidate exceptions](completeness.md). The stair warning takes priority over the call. Emergency guidance takes priority over ordinary dialogue. Radio first changes presentation order only. Keep early credits and immutable quest IDs. Personal automatic cue receipts survive shared recovery. Bag offers deliberate replay while advice remains relevant.
 
 ## Available stock and routes
 

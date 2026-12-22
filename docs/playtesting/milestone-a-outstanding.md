@@ -1,5 +1,7 @@
 # Milestone A outstanding requirements
 
+> Historical checkpoint. See [current acceptance and release status](completeness.md) before using any pending status or rollback instruction.
+
 This matrix tracks previously approved but pending acceptance, including the Moonlight House and all four independent modules authorized by the owner. Earlier release records retain their observed results.
 
 | ID | Requirement | Status | Required individual verification and evidence |
