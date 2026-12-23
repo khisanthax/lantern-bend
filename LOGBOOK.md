@@ -1636,3 +1636,7 @@ From main 56a9462, active 7382ac64 and previous rollback 85dd567c. V1–V4 imple
 ## 2026-12-23 14:01:09 -05:00 · Gameplay viewport
 
 Independent APPROVED exact 977d07d tree 1bfcf0e6. Fixed transformed knob radius and tested inverse camera picking and knob in synthetic persistent Safari magnification. Chrome Android native pinch, double tap on attack, continuous joystick, simultaneous attack/jump and release, orientation and browser scale recovery passed. Desktop and both simulated WebKit modes passed. All 2053 checks pass, audit zero vulnerabilities, production build and Chrome/WebKit login inspector/logout passed. PR #55 merged to main 1d925be with identical tree. Clean reproducible build, exact release review and live protected checks underway. Prior 7382ac64 unchanged.
+
+## 2026-12-23 14:03:00 -05:00 · Gameplay viewport
+
+Fresh main 1d925be tree matches reviewed branch and 398/398 built files. Verified exact prior 7382ac64 enabled receipt and hash. Billing endpoint 403 due expired dashboard proof; authenticated dedicated Workers plans page confirmed Free  Current plan and guard passed with refreshed timestamp. Prior remembered managed login, personal slot and membership verified. Fresh regression and final reviewer pending, no activation.
