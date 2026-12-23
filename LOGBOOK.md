@@ -1644,3 +1644,7 @@ Fresh main 1d925be tree matches reviewed branch and 398/398 built files. Verifie
 ## 2026-12-23 14:08:56 -05:00 · Gameplay viewport
 
 Fresh main regression 2053 checks passed, no failures/skips. Independent deployment review APPROVED exact merged 1d925be, 398/398 assets, unchanged Worker, guarded operator and rollback. Previous 7382ac64 pinned, all protected prior asset checks passed, staged candidate 66dafd3a-3577-47bc-82cd-3f1be03b8688. Activation and disposable hosted touch/login/save checks pending.
+
+## 2026-12-23 14:11:31 -05:00 · Gameplay viewport
+
+V1–V5 release verified within available simulated/browser evidence. Main 1d925be, PR #55, active 66dafd3a-3577-47bc-82cd-3f1be03b8688, rollback 7382ac64-01cb-4f76-8925-480afbc3fa80. Exact active receipt and hash confirmed after activation. First hosted gameplay-active wait timed out without identified cause; two fresh-run checks passed, no candidate code change. Hosted mobile Chromium multi-contact and magnification/recovery, menu accessibility, protected intro, paired JS/CSS and 86 private media hash/anonymous denial all passed. Remembered disposable identity, personal slot and shared memberships matched prior. Local 2053 checks, audit clean, reviewer approved; Android-sized Chromium native CDP gestures and desktop plus Windows WebKit synthetic iPad/standalone checks. No performance gain claimed or physical hardware verification. Physical iPad Safari, Android, actual installed Home Screen manual checks outstanding; no family account inspected or modified.
