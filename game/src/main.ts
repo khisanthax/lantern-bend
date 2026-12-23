@@ -11,6 +11,7 @@ import "@fontsource/fraunces/latin-700.css"
 import "./style.css"
 import "./family.css"
 import { movement, controls, initialYaw, initialPitch } from "./controls"
+import { canvasPoint, gameplayViewport } from "./gameplay-viewport"
 import { restriction, canReachGlass } from "./sim"
 import { furnishings,furnitureCategories,ordinaryFurniture,furnitureName,storedFurniture } from "./furniture"
 import "./furniture.css"
@@ -1849,13 +1850,15 @@ const pad = controls(
   },
   worldTap,
 )
+const viewportGuard = gameplayViewport(() => pad.reset())
 function worldTap(e: PointerEvent, start: number) {
   if (recovery) return
   if (panel) {
     if (!recovery) close()
     return
   }
-  const { id, to } = view.pick(e.clientX, e.clientY)
+  const point = canvasPoint(canvas, e.clientX, e.clientY)
+  const { id, to } = view.pick(point.x, point.y)
   if (!to) return
   if (view.zoom > 50) {
     const i = s.items.find(
@@ -1868,7 +1871,7 @@ function worldTap(e: PointerEvent, start: number) {
   }
   followPlayer()
   if (s.p.stair) {
-    const dy = view.screen(s.p, 0.84).y - e.clientY
+    const dy = view.screen(s.p, 0.84).y - point.y
     cmd({ type: "climb", direction: Math.abs(dy) < 18 ? 0 : Math.sign(dy) })
     return
   }
@@ -1913,6 +1916,7 @@ function worldTap(e: PointerEvent, start: number) {
   cmd({ type: "walk", to })
 }
 canvas.onwheel = (e) => {
+  if (e.ctrlKey && !document.documentElement.classList.contains("gameplay-active")) return
   e.preventDefault()
   zoom(Math.exp(e.deltaY * 0.0015))
 }
@@ -2481,6 +2485,7 @@ function update() {
   }
 }
 function frame(t: number) {
+  viewportGuard.setActive(!document.hidden && !graphicsPaused && !accountPaused && !panel && !startPending && !worldLoading && !recovery && !endStudio && (localStarted || !!sharedClient?.state) && !document.querySelector("dialog[open]"))
   if (document.hidden || graphicsPaused || accountPaused) {
     last = t
     requestAnimationFrame(frame)
