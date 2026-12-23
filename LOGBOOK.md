@@ -1628,3 +1628,7 @@ PR #53 main 948557b live verification PASS. Development 7382ac64-01cb-4f76-8925-
 ## 2026-12-22 10:07:15 -05:00 · Session inspector
 
 Owner authorized PR #54. Merged 213a296 into main 56a946217aee1e86bbbaf5e9a4e81b8c18a12731. GitHub confirms MERGED. Fetched main exactly matches reviewed and live-tested tree, diff check clean, only tools/inspect-session.ps1 changed from 948557b. Prior independent signing tests and hosted disposable session evidence retained. No runtime, login, save or performance changes. No redeployment. Last verified development 7382ac64, rollback 85dd567c. PR #52 remains separate.
+
+## 2026-12-23 13:57:15 -05:00 · Gameplay viewport
+
+From main 56a9462, active 7382ac64 and previous rollback 85dd567c. V1–V4 implementation: active-only root gesture suppression, restores viewport meta outside gameplay, guarded webkit gesture and multi-touch cancellation, visual viewport fitting and inverse picking, resets movement on layout changes. Existing canvas/joystick touch-action missed cross-target gestures. Android emulated Chrome CDP native multi-contact joystick + pinch, jump and attack, double tap and simulated scale 1.6 recovery passed, orientation/control bounds passed. Windows WebKit iPad and standalone simulations passed synthetic multi-contact and forced visual viewport geometry, menus unlock. Desktop wheel passed. Physical iPad, Android and installed mode remain unverified. V5 full suite, independent assessment, hosted continuity and release pending. No account/save edits or performance benchmark yet.
