@@ -28,6 +28,17 @@ body {
   --cream: #fff4d9;
   --gold: #ffd578;
 }
+/* Block native gestures across the whole active play surface, including
+   HUD buttons and touches which begin on different controls. */
+html.gameplay-active,
+html.gameplay-active body,
+html.gameplay-active body :not(dialog):not(dialog *) {
+  touch-action: none !important;
+}
+body.gameplay-magnified {
+  transform-origin: top left;
+  transform: var(--gameplay-fit);
+}
 canvas {
   width: 100%;
   height: 100%;

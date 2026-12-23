@@ -1,4 +1,5 @@
 import { pos, dist, type Point } from "./content"
+import { canvasPoint } from "./gameplay-viewport"
 export const initialYaw = Math.PI / 4
 export const initialPitch = Math.atan(151.31 / Math.hypot(152, 152))
 export function movement(x: number, z: number, yaw: number) {
@@ -26,7 +27,7 @@ export function controls(
     drag = false
   const vector = pos(0, 0),
     touches = new Map<number, Point>()
-  let stickCenter = pos(0, 0), radius = 1
+  let stickCenter = pos(0, 0), radius = 1, renderedRadius = pos(1, 1)
   function resetStick() {
     const captured = id
     id = undefined
@@ -39,7 +40,7 @@ export function controls(
     e.preventDefault()
     Object.assign(
       vector,
-      stickVector((e.clientX - stickCenter.x) / radius, (e.clientY - stickCenter.z) / radius),
+      stickVector((e.clientX - stickCenter.x) / renderedRadius.x, (e.clientY - stickCenter.z) / renderedRadius.z),
     )
     ;(stick.firstElementChild as HTMLElement).style.transform =
       "translate(" + vector.x * radius + "px," + vector.z * radius + "px)"
@@ -48,7 +49,8 @@ export function controls(
     if (id !== undefined || e.button !== 0) return
     e.preventDefault()
     const r=stick.getBoundingClientRect()
-    radius=Math.max(1,r.width*0.34)
+    radius=Math.max(1,stick.offsetWidth*0.34)
+    renderedRadius=pos(Math.max(1,r.width*0.34),Math.max(1,r.height*0.34))
     stickCenter=pos(r.left+r.width/2,r.top+r.height/2)
     id = e.pointerId
     stick.setPointerCapture(id)
@@ -66,9 +68,13 @@ export function controls(
   window.addEventListener("pointercancel",endStick,true)
   stick.onlostpointercapture=endStick
   stick.onclick=e=>{e.preventDefault();e.stopPropagation()}
+  function cameraPoint(e: PointerEvent) {
+    const point = canvasPoint(canvas, e.clientX, e.clientY)
+    return pos(point.x, point.y)
+  }
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId)
-    origin = pos(e.clientX, e.clientY)
+    origin = cameraPoint(e)
     touches.set(e.pointerId, origin)
     start = performance.now()
     drag = touches.size > 1
@@ -76,7 +82,7 @@ export function controls(
   canvas.onpointermove = (e) => {
     const old = touches.get(e.pointerId)
     if (!old) return
-    const q = pos(e.clientX, e.clientY)
+    const q = cameraPoint(e)
     if (touches.size === 2) {
       const other = [...touches.entries()].find(([id]) => id !== e.pointerId)![1]
       zoom(Math.max(8, dist(old, other)) / Math.max(8, dist(q, other)))
@@ -90,7 +96,7 @@ export function controls(
     if (touches.delete(e.pointerId)) drag = true
   }
   canvas.onpointerup = (e) => {
-    if (touches.delete(e.pointerId) && !drag && dist(origin, pos(e.clientX, e.clientY)) <= 7) tap(e, start)
+    if (touches.delete(e.pointerId) && !drag && dist(origin, cameraPoint(e)) <= 7) tap(e, start)
   }
   function reset() {
     resetStick()
