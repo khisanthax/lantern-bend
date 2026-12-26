@@ -979,3 +979,9 @@ First review of b7b7e58 (PR #51) required changes: aspect distortion in rectangu
 ## 2026-12-26 09:14 -05:00 · Milestone A integration under review
 
 #52 integrated on a separate branch at 4c0ef6c over main #55. Early media retries failed after another browser denial; corrected the epoch guard and reran both engines. Four WebKit listeners remain blocked at native signed media. Build, audit, 2,053 checks, 50+50 segmented personal/shared controls and 303 accepted artwork mappings in both browsers. WebKit 2x Bag median 8.81 → 14.89 FPS in initial trials, significant slower repeat under load. Chrome four listeners and recovery passed. No login or persistence change. No activation. Current versions, missing audio, ten art exclusions, human checks and rollback are indexed in [one matrix](docs/playtesting/completeness.md). See [progress](https://github.com/khisanthax/lantern-bend/blob/codex/progress-record/LOGBOOK.md) for intermediate checkpoints and reviewer disposition.
+
+## 2026-12-26 10:59:46 -05:00 · Personal skill guidance
+
+1. Added task-specific skill guidance to AGENTS.md and linked it from the development standards. Existing staffing, privacy, independent review and deployment rules apply.
+2. Verified the four applicable names against the available catalog. The four governance checks passed on the base and after the edit with node --test tests/governance.test.mjs. Git diff --check passed. No defects found. Documentation only. Runtime, device, performance, login, save and infrastructure checks are inapplicable. No deployment.
+3. Solo edit. One independent documentation review planned before integration. Owner merge pending. Revert this documentation commit to restore the previous instructions.
