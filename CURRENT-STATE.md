@@ -1,6 +1,6 @@
 # Lantern Bend current state
 
-Owner instructions for all future work, also on older branches: read [Working rules](https://github.com/khisanthax/lantern-bend/blob/91fbe67a019ca534e97646ae18eb31f7976ffc63/AGENTS.md) and [QA handoffs](https://github.com/khisanthax/lantern-bend/blob/91fbe67a019ca534e97646ae18eb31f7976ffc63/docs/DEVELOPMENT-AND-QA-STANDARDS.md#171-owner-approval-and-assignment-scope) before delegating. Wait for explicit owner approval of the assignments. Preserve independent release review. PR #57 is pending integration into main.
+The owner delegates routine team and model choices to the lead for all Lantern Bend work. Start solo. Use a helper only when justified or required. No routine staffing approval is needed. Keep the independent review and release gates. Read [Working rules](https://github.com/khisanthax/lantern-bend/blob/5697048b0c5b9ca3878387e891a585578953b276/AGENTS.md#lead-managed-subagents) and [permanent QA section 17.1](https://github.com/khisanthax/lantern-bend/blob/5697048b0c5b9ca3878387e891a585578953b276/docs/DEVELOPMENT-AND-QA-STANDARDS.md#171-lead-managed-delegation) even on older branches. This supersedes the earlier staffing rule in PR #57. Integration into main remains pending.
 
 Main 90e7514, PR #56, reviewed source c1b629e. Development 44360194-aaa7-4033-824d-6eebbf40d433. Compatible private rollback 66dafd3a-3577-47bc-82cd-3f1be03b8688. Local paired receipt and fresh main output agree. Recheck guarded target before every operation.
 
