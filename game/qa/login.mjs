@@ -1057,7 +1057,7 @@ try {
         ...clients.map(p=>button(p,"stairs").click())
       ])
       await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"four upstairs",45000)
-      await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.radio_b),"both broadcasts finished",20000)
+      await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.radio_b),"both broadcasts finished",45000)
       for(const [i,p] of clients.entries()){
         assert.equal(!!actions.get(p).state.p.xp.radio_warned,i>=2)
         assert.deepEqual(starts.get(p),i>=2?[0,false]:undefined)

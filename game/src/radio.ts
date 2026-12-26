@@ -103,7 +103,7 @@ export class Radio {
      else if(this.paused){
        const dt=performance.now()-this.paused
        this.paused=0;this.progressedAt+=dt;this.began+=dt;this.next+=dt;this.callAt+=dt;this.until+=dt
-       if(this.clip)void this.audio.play().catch(()=>{})
+       if(this.clip)this.tryPlayback()
      }
    })
    const resume=()=>{
@@ -115,12 +115,18 @@ export class Radio {
        return
      }
      if(!this.retry||!this.clip)return
-     this.retry=false
-     void this.audio.play().catch(()=>{})
+     this.tryPlayback()
    }
    window.addEventListener("pointerdown",resume)
    window.addEventListener("keydown",resume)
    window.addEventListener("pagehide",()=>this.stop())
+ }
+ private tryPlayback(){
+   const id=this.epoch
+   this.retry=false
+   void this.audio.play().catch(()=>{
+     if(this.epoch===id&&this.clip&&this.audio.paused)this.retry=true
+   })
  }
  private stop(){
    this.epoch++
@@ -166,7 +172,7 @@ export class Radio {
      this.finish()
    }
    if(!this.sound.silent)this.sound.duck(clip!=="static")
-   void this.audio.play().catch(()=>{if(this.epoch===id)this.retry=true})
+   this.tryPlayback()
  }
  private finish(){
    const intro=this.clip==="static"&&this.returning

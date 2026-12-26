@@ -121,19 +121,30 @@ assert.equal(await p.evaluate(()=>played.length),9)
 await p.evaluate(()=>sound.toggleSound())
 await p.waitForFunction(()=>played.length===10&&voice.ended&&!radio.clip,null,{timeout:16000})
 assert.equal(await p.evaluate(()=>receipts.length),8)
-// Deny just the first media attempt. The input must resume real playback once.
+// Deny initial play, a gesture and visibility recovery. Never credit silence.
 await p.evaluate(()=>{
  reset()
  delete state.p.xp.radio_e
  const play=voice.play.bind(voice)
  window.attempts=0
- voice.play=()=>++attempts===1?Promise.reject(new DOMException("Gesture required","NotAllowedError")):play()
+ voice.play=()=>++attempts<=3?Promise.reject(new DOMException("Gesture required","NotAllowedError")):play()
  trigger(5)
 })
 await p.waitForFunction(()=>attempts===1)
 await p.waitForFunction(()=>document.querySelector(".radio-line").hidden&&radio.blockedCue===5,null,{timeout:20000})
 await p.keyboard.press("ArrowLeft")
-await p.waitForFunction(()=>attempts===2&&voice.ended&&!radio.clip,null,{timeout:20000})
+await p.waitForFunction(()=>attempts===2&&radio.retry)
+await p.evaluate(()=>{
+ Object.defineProperty(document,"hidden",{configurable:true,value:true})
+ document.dispatchEvent(new Event("visibilitychange"))
+ Object.defineProperty(document,"hidden",{configurable:true,value:false})
+ document.dispatchEvent(new Event("visibilitychange"))
+ delete document.hidden
+})
+await p.waitForFunction(()=>attempts===3&&radio.retry)
+assert.equal(await p.evaluate(()=>receipts.length),8)
+await p.keyboard.press("ArrowRight")
+await p.waitForFunction(()=>attempts===4&&voice.ended&&!radio.clip,null,{timeout:20000})
 assert.equal(await p.evaluate(()=>receipts.length),9)
 // A snapshot at an existing wave warning is not a new trigger.
 const priorPlays=await p.evaluate(()=>played.length)
