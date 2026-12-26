@@ -1660,3 +1660,7 @@ A01–A09 · Integration from #55 with #52. Chrome and WebKit exercised 02–08,
 ## 2026-12-26 08:48:29 -05:00 · Milestone A completion
 
 Candidate 4c0ef6c integrates #52 over 1d925be (#55). Personal and signed local shared Chrome recorded 50/50 each, 36 early and 14 via seven pre-objective disposable imports using rendered actions, including end-of-wave and repair. Atlas checks 303/303 each Chrome and WebKit, ten deliberately held. Both passed wear, removal and notifications. Chrome four-player radio pickup, warnings and reconnect passed. WebKit room startup exceeded the initial 15s wait, bounded retry underway. Production build passed, 64 + 1989 checks passed, audit 0. No live write. Serving and prior fingerprints match. Independent review in progress. Separate hint media and physical checks open.
+
+## 2026-12-26 09:05:37 -05:00 · Milestone A completion
+
+Integration gate remains BLOCKED. Independent Astra review reproduced a second media denial preventing later recovery. Added epoch-checked gesture and visibility retry. Chrome and Windows WebKit completed captions and suppression including two failed gestures/visibility recovery. Chrome and WebKit personal sign-in and preview passed. In the four-client local WebKit test both clips failed to earn receipts. Instrumentation shows native media error 4 at zero seconds. Progress was not awarded. An isolated transport diagnosis is in progress, with no change to site protections. Keep physical checks and missing hint media open. No merge or activation. Live and fallback unchanged.
