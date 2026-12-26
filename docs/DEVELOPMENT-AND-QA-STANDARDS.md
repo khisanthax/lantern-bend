@@ -114,6 +114,32 @@ Optimize for verified completion per unit of AI usage. These practices apply alo
 9. Use proportionate reasoning and the simplest reliable implementation. Prefer lower-cost models or lower reasoning effort for routine work where available. Escalate for complexity, repeated failures or material risk.
 10. Continue autonomously. Never restart completed work, invalidate valid evidence, weaken authentication or save integrity, omit required acceptance tests, or bypass independent approval and deployment safeguards to reduce usage.
 
+### 17.1 Owner approval and assignment scope
+
+For all present and future Lantern Bend work, the lead owns the whole outcome. Handle small fixes solo through focused verification. Arrange the mandatory independent review under section 9 whenever it applies. Never start a helper merely to use an available slot.
+
+Before substantial work, propose zero or more helpers. For each proposed assignment, state the count, actual available model and effort, specific responsibility, files or tests owned, measurable exit criteria, expected benefit and when the assignment ends. Compare the cost of setup and handoff with doing the job directly. **Obtain explicit owner approval before launching or assigning any subagent**, including a reviewer. Task, integration and deployment authorization are separate. Silence, earlier unrelated approvals and tool availability confer no delegation authority. Continue independent, authorized solo work while approval is pending.
+
+Check actual model controls first. Prefer the least costly capable option. Suggested roles are Luna for routine checks and evidence reconciliation, Sol Medium for implementation and troubleshooting, Terra for rendered comparisons and Astra Light for complex security, architecture and independent review. These are examples, not a standing team. Propose supported equivalents and disclose unknown cost or effort controls. Explain the concrete risk or failed approach before escalating. A new or replacement agent, changed model or effort outside the agreed range, overlapping assignment or expanded scope requires new owner approval. A follow-up already covered by the approved assignment can continue within its original limits. The lead requests approval directly. Helpers may not delegate onward.
+
+### 17.2 One record for handoffs and reruns
+
+Use the existing numbered completion matrix as the single source of truth. At a pause, failure, handoff or change of agent, the outgoing worker records a short checkpoint against the affected IDs. Include the tested commit and local changes or build identifier, device or browser, configuration, scenario, commands, results, private evidence location, fixture progress, unresolved failures, next action and exact reason for any required rerun. Never hand over secrets or personal saves in messages or public records.
+
+The lead checks the evidence and assigns only unfinished, invalidated or explicitly independent checks. Give each change one editor and each test case one executor at a time. If a test tool fails, distinguish that failure from a game defect. Fix the failing part and resume at the last valid checkpoint. For example, if personal objectives 1–30 passed but shared camera observation failed, retain the personal results after confirming equivalence. Fix shared observation, run missing shared cases and continue personal play at 31. Reopen earlier cases when the changed observer or other inputs affect their proof. Never infer shared credit from solo results or count a pre-earned fixture objective as a new pass.
+
+Record why evidence transfers or must be repeated. Repeat critical checks for independent verification and all mandatory final suites. Checkpoint coverage cannot replace an explicitly required uninterrupted journey. Give each agent only the relevant request, files and evidence links, plus all required governance and reviewer inputs.
+
+### 17.3 Comparable performance measurements
+
+Reserve the test machine for timed comparisons. Run one benchmark at a time, without competing builds, other browser jobs or agent workloads on that host. Keep required simultaneous multiplayer clients together as one workload. Match the baseline and candidate device, browser, viewport, pixel ratio, settings, fixture, cache state, warm-up, duration and trial count. Record these conditions, frame-time percentiles, observed variability and interference. Retain contaminated runs as diagnostics, repeat affected trials in isolation and label the evidence separately. Never cherry-pick the fastest run or infer physical-device acceptance from emulation.
+
+### 17.4 Independent review and usage reporting
+
+Batch related findings. A single approved independent reviewer may follow the same release through corrections and integration if still independent and using a fresh review context. The reviewer may use prior evidence as a guide and must inspect the actual candidate, challenge claims and repeat required checks. Authors and implementers cannot approve their work. Recheck the exact merged candidate and artifact identity before activation. Material changes require renewed review and affected tests. If independent review is unavailable, unapproved or blocked, hold the affected integration or deployment. All other safeguards remain in force.
+
+At handoffs and closeout, report the actual number of distinct agents used, each model and effort if known, assignments, results, remaining findings, duplicated work and reasons, reused evidence and escalation decisions. Count a returning reviewer once and record each verdict. Distinguish tasks performed by the lead. Report cost or time savings only with comparable measurements. Reuse existing records and identify unmeasured usage explicitly.
+
 ## Permanent quest clarity
 
 Every quest must clearly identify its successful gameplay action, location, requirements and independent completion steps. Give platform-specific control guidance and preserve existing out-of-order and previous-save credit.

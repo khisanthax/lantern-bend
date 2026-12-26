@@ -9,6 +9,12 @@ Every Codex session must read and follow the [Development and QA standards](docs
 - Require fresh independent review by a separate agent for substantial implementations and before deployment. No self-approval. No deployment without owner authorization, all release gates and independent APPROVED for the exact candidate. Material changes require re-review. Verify live outcomes and use compatible rollback on critical regression.
 - Use the linked templates and dated private evidence records. Keep sanitized GitHub checkpoints current. Only claim completion with all requirements satisfied, evidence, resolved defects, regressions passed, required review and requested deployment verified, and accurate documentation. Disclose human checks and blockers separately.
 
+## Owner approval for subagents
+
+For every Lantern Bend assignment, follow [the delegation and QA handoff rules](docs/DEVELOPMENT-AND-QA-STANDARDS.md#171-owner-approval-and-assignment-scope). Start solo where practical. Before delegating, propose the count, available models and effort, distinct duties, measurable results and expected savings. **Wait for explicit owner approval before launching or reassigning a subagent.** Approval to do the work, merge or deploy does not approve delegation. Continue authorized solo work while waiting. A new agent, substitution, escalation or expanded assignment needs fresh approval.
+
+Use one shared acceptance matrix. Hand off unfinished IDs and the reasons for any reruns. Run performance comparisons without competing jobs. Report actual agent use, overlap and remaining gaps. Approval to delegate never substitutes for independent release approval. If an approved independent reviewer is unavailable, keep the review gate closed.
+
 ## Start each session
 
 1. Start with [CURRENT-STATE.md](CURRENT-STATE.md) and confirm it against the current branch and recorded deployment. Read this file, [ROADMAP.md](ROADMAP.md), [LOGBOOK.md](LOGBOOK.md), every [approved decision](docs/decisions/README.md), the README and recent changes. Check the current branch, working tree and relevant tests. Use the concise current state to locate relevant details and avoid reconstructing unchanged history.
