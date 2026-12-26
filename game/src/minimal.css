@@ -388,3 +388,22 @@ aside .pic svg.art {
   width: 30px;
   height: 30px;
 }
+
+/* On dense screens the scrolling bag is repainted over a live 3D canvas.
+   Avoid blending the entire drawer and repainting blurred shadows for
+   every frame. Keep the original parchment, borders, icons and hit areas. */
+@media (min-resolution: 1.5dppx) {
+  aside[data-panel="bag"]:not(.compact) {
+    opacity: 1;
+    transform: none;
+    contain: none;
+    box-shadow: none;
+  }
+  aside[data-panel="bag"]:not(.compact) button {
+    box-shadow: none;
+  }
+  aside[data-panel="bag"]:not(.compact) .tiles {
+    isolation: isolate;
+    content-visibility: auto;
+  }
+}

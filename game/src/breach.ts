@@ -1,3 +1,4 @@
+import {gameOutput} from "./mix"
 import type { ZombieHit } from "./sim"
 import { obstructed } from "./moans"
 import type { State } from "./sim"
@@ -139,8 +140,8 @@ export class BreachAudio {
         node.playbackRate.value=.96+Math.random()*.08
         gain.gain.value=cue.gain
         node.connect(gain)
-        if(pan){pan.pan.value=cue.pan;gain.connect(pan).connect(a.destination)}
-        else gain.connect(a.destination)
+        if(pan){pan.pan.value=cue.pan;gain.connect(pan).connect(gameOutput(a))}
+        else gain.connect(gameOutput(a))
         node.onended=()=>{this.playing.delete(node);node.disconnect();gain.disconnect();pan?.disconnect()}
         node.start()
         this.playing.set(node,cue.stage)

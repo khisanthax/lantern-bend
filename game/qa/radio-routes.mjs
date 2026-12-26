@@ -37,7 +37,10 @@ try{
   }
   if(scenario==="pickup"){
     await p.locator(".table-radio").click()
-    await p.waitForFunction(()=>table.paused&&lb.g.s.p.xp.quest_radio)
+    await p.waitForFunction(()=>lb.g.s.p.xp.quest_radio)
+    assert(await p.evaluate(()=>!table.paused&&table.currentTime>0&&table.src.endsWith("contact.wav")))
+    await p.waitForFunction(()=>table.ended&&table.paused)
+    assert.equal(await p.evaluate(()=>clips.filter(c=>c.file==="contact.wav").length),1)
     await tap("stairs-main")
     await p.waitForFunction(()=>lb.g.s.p.f===1&&!lb.g.s.p.stair)
   }else{
