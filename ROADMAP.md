@@ -1,5 +1,7 @@
 # Roadmap
 
+Milestone A remains open. [Current evidence and holds](docs/playtesting/completeness.md) supersede older progress estimates. Resolve playback, room continuity, inventory timing and release evidence separately from replacement art, missing speech and owner device checks.
+
 Milestone A item artwork acceptance is tracked in the [item artwork matrix](docs/playtesting/item-artwork.md). Corrected replacements for ten withheld source drawings and physical-device acceptance remain outstanding.
 
 Milestone A compact interface acceptance follows the [reference matrix](docs/playtesting/compact-menus.md). Preserve existing illustrations where item-specific art is unavailable.

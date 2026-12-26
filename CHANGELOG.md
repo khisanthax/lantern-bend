@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 · Milestone A audit candidate
+
+Keep the opening call playing during pickup, retry blocked dialogue without awarding unheard completions, suppress reconnect bursts and reduce competing effects and music together. Clarify five previously prepared household tasks and reduce dense inventory painting. [Verification and limits](docs/playtesting/completeness.md).
+
 ## 2026-12-21 · Item illustrations (candidate)
 
 303 individually reviewed new item illustrations across the existing crafting, inventory, equipment, storage, furnishing and journal interfaces. Ten unsuitable source drawings keep previous icons. Five protected private WebP atlases; no gameplay, item identity, save or login changes.

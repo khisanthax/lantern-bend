@@ -1,3 +1,4 @@
+import {gameOutput} from "./mix"
 import { clear } from "./nav"
 import { defenseBox, dist } from "./content"
 import { layoutWalls } from "./house"
@@ -109,8 +110,8 @@ export class ZombieVoices {
       voice.connect(throat).connect(level)
       if (stereo) {
         stereo.pan.value = mix.pan
-        level.connect(stereo).connect(audio.destination)
-      } else level.connect(audio.destination)
+        level.connect(stereo).connect(gameOutput(audio))
+      } else level.connect(gameOutput(audio))
       voice.onended = release
       voice.start(now)
       voice.stop(now+length)
