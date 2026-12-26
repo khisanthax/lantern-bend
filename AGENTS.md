@@ -9,6 +9,12 @@ Every Codex session must read and follow the [Development and QA standards](docs
 - Require fresh independent review by a separate agent for substantial implementations and before deployment. No self-approval. No deployment without owner authorization, all release gates and independent APPROVED for the exact candidate. Material changes require re-review. Verify live outcomes and use compatible rollback on critical regression.
 - Use the linked templates and dated private evidence records. Keep sanitized GitHub checkpoints current. Only claim completion with all requirements satisfied, evidence, resolved defects, regressions passed, required review and requested deployment verified, and accurate documentation. Disclose human checks and blockers separately.
 
+## Lead-managed subagents
+
+The owner authorizes the lead to manage delegation for all current and future Lantern Bend work. Follow [section 17.1](docs/DEVELOPMENT-AND-QA-STANDARDS.md#171-lead-managed-delegation). Start solo by default. Within approved scope and budget, the lead may launch, assign, add, replace or reassign agents, expand their duties and choose or change supported models and effort **without a separate owner request or approval**. Keep independent review mandatory under the existing rules. This delegation authority grants no new project scope, spending, access, merge or deployment authority. Respect any later owner limits.
+
+Give each task one owner, reuse valid evidence and resume from the recorded checkpoint. Run benchmarks without competing jobs. Record agent use and redundant work for the next efficiency review. Delegation never replaces independent release approval. If qualified independent review is unavailable, keep the review gate closed.
+
 ## Start each session
 
 1. Start with [CURRENT-STATE.md](CURRENT-STATE.md) and confirm it against the current branch and recorded deployment. Read this file, [ROADMAP.md](ROADMAP.md), [LOGBOOK.md](LOGBOOK.md), every [approved decision](docs/decisions/README.md), the README and recent changes. Check the current branch, working tree and relevant tests. Use the concise current state to locate relevant details and avoid reconstructing unchanged history.
