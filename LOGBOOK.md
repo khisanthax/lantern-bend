@@ -1652,3 +1652,7 @@ V1–V5 release verified within available simulated/browser evidence. Main 1d925
 ## 2026-12-26 08:03:32 -05:00 · Milestone A completion
 
 A01–10 resume codex/milestone-a-completion from 1d925be with PR 52 b5bc192. Only CURRENT-STATE conflicted, latest main retained. Original preview and unrelated dirty older branch untouched. Reassembled ignored audio module against current template with verified 279 inputs, avoiding stale score wiring. Current Dropbox opening and cues 02–08 contain no separate approved hint intro. Isolated blocker. Before WebKit simulated DPR 2 bag 8.2–8.9 FPS with controls, initial empty CSS diagnostic failed then fixed. Direct UI and radio QA underway. No login/storage changes, last verified private version 66dafd3a, rollback 7382ac64. No stable designation.
+
+## 2026-12-26 08:30:36 -05:00 · Milestone A completion
+
+A01–A09 · Integration from #55 with #52. Chrome and WebKit exercised 02–08, retry and suppressed reconnect replay. Chrome recorded mixed radio, music and effects with 0.22 music gain during speech. A separate approved hint introduction remains unavailable. Personal and shared control evidence checked for 36 distinct journal credits each. Late checks continue on disposable saves. Initial Windows WebKit 2x bag median 8.81 to 14.89 FPS across three runs, pending isolated confirmation. 303 reviewed illustrations and ten holds retained pending runtime checks. No activation or account changes. Independent review pending.
