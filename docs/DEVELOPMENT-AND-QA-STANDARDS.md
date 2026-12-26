@@ -4,6 +4,8 @@ See section 17 for permanent development-efficiency and AI-usage requirements.
 
 Permanent owner direction for Lantern Bend, 2026-12-19. Apply to development, debugging, design implementation, testing, optimization and deployment. The request defines the outcome. Criteria describe proof, tests supply evidence and independent review challenges it. Deployment needs authorization. Completion needs proof. Developers and reviewers must find omissions before the player does.
 
+Apply the [personal Codex skills](../AGENTS.md#personal-codex-skills) for onboarding, staffing and applicable verification. Record the skill used and its evidence in the existing checkpoint. Loading a skill alone does not establish a test result.
+
 ## 1. Definition of done
 
 Close only when every requirement is addressed, every acceptance criterion passes with evidence, discovered defects are resolved, regressions pass, required independent review approves the exact candidate, requested authorized deployment is verified and documentation matches reality. A passing suite, technical availability, framework, partial feature, demo or open PR cannot establish usability or completion. Keep unfinished and unverified work open.

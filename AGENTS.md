@@ -15,6 +15,14 @@ The owner authorizes the lead to manage delegation for all current and future La
 
 Give each task one owner, reuse valid evidence and resume from the recorded checkpoint. Run benchmarks without competing jobs. Record agent use and redundant work for the next efficiency review. Delegation never replaces independent release approval. If qualified independent review is unavailable, keep the review gate closed.
 
+## Personal Codex skills
+
+Use `$project-onboarding-context` to start or resume work and prepare handoffs. Use `$agent-orchestration` for staffing and independent review under section 17.1. Follow the lead's existing authority and any narrower owner limits.
+
+Use `$lantern-feature-verification` to check features, fixes and milestones against the original request. Also use `$lantern-mobile-gameplay-qa` for touch controls, mobile layouts and gameplay on phones or tablets. Record simulated and physical results separately.
+
+Read each applicable skill before its task. If unavailable, record the gap and use the existing standards. Preserve all security, independent review and release requirements.
+
 ## Start each session
 
 1. Start with [CURRENT-STATE.md](CURRENT-STATE.md) and confirm it against the current branch and recorded deployment. Read this file, [ROADMAP.md](ROADMAP.md), [LOGBOOK.md](LOGBOOK.md), every [approved decision](docs/decisions/README.md), the README and recent changes. Check the current branch, working tree and relevant tests. Use the concise current state to locate relevant details and avoid reconstructing unchanged history.
