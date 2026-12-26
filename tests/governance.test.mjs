@@ -32,16 +32,19 @@ function matrix(text) {
   fields(text, ['NOT STARTED', 'IN PROGRESS', 'IMPLEMENTED', 'TESTED', 'COMPLETE', 'VERIFIED', 'FAILED', 'BLOCKED', 'REVIEW PASSED'])
 }
 
-test('delegation needs owner permission and preserves independent acceptance', () => {
+test('lead manages staffing within scope and preserves independent acceptance', () => {
   const rules = read('AGENTS.md')
-  const anchor = '171-owner-approval-and-assignment-scope'
+  const anchor = '171-lead-managed-delegation'
   const heading = policy.match(/^### 17\.1 .+$/m)?.[0]
   assert.ok(heading)
   assert.equal(heading.toLowerCase().replace(/[^a-z0-9 -]/g, '').trim().replaceAll(' ', '-'), anchor)
-  fields(rules, ['docs/DEVELOPMENT-AND-QA-STANDARDS.md#' + anchor, 'explicit owner approval',
+  fields(rules, ['docs/DEVELOPMENT-AND-QA-STANDARDS.md#' + anchor, 'without a separate owner request or approval',
     'independent release approval', 'keep the review gate closed'])
   const assignments = policy.slice(policy.indexOf(heading), policy.indexOf('\n## ', policy.indexOf(heading)))
-  fields(assignments, ['explicit owner approval', 'requires new owner approval', 'Helpers may not delegate',
+  assert.doesNotMatch(assignments, /explicit owner approval|requires new owner approval/i)
+  fields(assignments, ['Start solo by default', 'Launch or add', 'Expand or reassign', 'Replace', 'Choose or change models',
+    'without asking for routine staffing approval', 'Helpers may not delegate', 'does not authorize new costs',
+    'least costly capable model', 'Stop the old assignment', 'review efficiency and functionality',
     'one executor at a time', 'last valid checkpoint', 'all mandatory final suites',
     'one benchmark at a time', 'competing builds', 'exact merged candidate',
     'cannot approve their work', 'Count a returning reviewer once', 'comparable measurements'])
