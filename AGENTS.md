@@ -19,13 +19,15 @@ Give each task one owner, reuse valid evidence and resume from the recorded chec
 
 Use `$project-onboarding-context` to start or resume work and prepare handoffs. Use `$agent-orchestration` for staffing and independent review under section 17.1. Follow the lead's existing authority and any narrower owner limits.
 
+Apply the project [usage workflow](docs/USAGE.md) alongside each applicable skill. For `$project-onboarding-context` use the release handoff, for `$agent-orchestration` give one bounded evidence packet per assignment, and for `$lantern-feature-verification` use the shared QA queue and valid evidence. Keep the full independent reviewer inputs.
+
 Use `$lantern-feature-verification` to check features, fixes and milestones against the original request. Also use `$lantern-mobile-gameplay-qa` for touch controls, mobile layouts and gameplay on phones or tablets. Record simulated and physical results separately.
 
 Read each applicable skill before its task. If unavailable, record the gap and use the existing standards. Preserve all security, independent review and release requirements.
 
 ## Start each session
 
-1. Start with [CURRENT-STATE.md](CURRENT-STATE.md) and confirm it against the current branch and recorded deployment. Read this file, [ROADMAP.md](ROADMAP.md), [LOGBOOK.md](LOGBOOK.md), every [approved decision](docs/decisions/README.md), the README and recent changes. Check the current branch, working tree and relevant tests. Use the concise current state to locate relevant details and avoid reconstructing unchanged history.
+1. Start with [CURRENT-STATE.md](CURRENT-STATE.md) and confirm it against the current branch and recorded deployment. Read this file, [ROADMAP.md](ROADMAP.md), the latest [LOGBOOK.md](LOGBOOK.md) checkpoint and applicable entries, every [approved decision](docs/decisions/README.md), the README and recent changes. Check the current branch, working tree and relevant tests. Use the concise current state to locate relevant details and avoid reconstructing unchanged history.
 2. Identify the authorized milestone, what already works and what remains unverified. Preserve unrelated edits. Work on a dedicated `codex/<topic>` branch from the current `main` unless the owner directs a different development base. Keep main runnable once a playable build exists.
 3. The owner decides product direction, scope, design and releases. Codex implements, tests, debugs and records results. Resolve routine engineering choices within the authorized scope. Ask the owner before changing the design, expanding scope, making a public release or taking on any cost.
 
@@ -87,7 +89,7 @@ Stop only for unavailable access, required human or physical acceptance, unresol
 
 ## Permanent development efficiency
 
-Apply [section 17 of the Development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md) during every assignment. Maintain CURRENT-STATE.md with the approved scope, main and deployment identifiers, current objective, outstanding requirements, relevant files, verified evidence and blockers. Resume from that checkpoint.
+Apply [section 17 of the Development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md) during every assignment. Default to a fresh thread per release. Checkpoint before handing off an oversized thread. Never abandon active jobs, edits or verified work to start over. Prefer completion notifications or a blocking wait over clock and log polling. Include weighted usage for the lead and all agents, the comparable baseline and quality results in the existing closeout. Report unknowns explicitly. Maintain CURRENT-STATE.md with the approved scope, main and deployment identifiers, current objective, outstanding requirements, relevant files, verified evidence and blockers. Resume from that checkpoint.
 
 Use focused implementation and risk-based testing. Retain valid, traceable evidence and rerun affected checks during development. Run broader regression at integration checkpoints and the complete applicable pre-deployment suite. Automate repetitive checks, consolidate reviews and related releases, and keep logbook entries concise with references to evidence. Choose proportionate reasoning and lower-cost model or effort settings for routine work where available. Preserve individual acceptance evidence, exact-candidate independent approval, all account and save protections, security, and deployment safeguards.
 
