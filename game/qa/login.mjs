@@ -1,6 +1,7 @@
 // Offline browser fixture. Only the simulated test origin and a local stand-in for
 // the Google SDK are reachable. No production test path, secrets or family IDs.
 import { instrumentRoom, runEndurance } from "./endurance.mjs"
+import { observeRadio, radioDelivery, checkPlayback, checkListeners } from "./radio-media.mjs"
 import { chromium, webkit } from "playwright"
 import { generateKeyPair, exportJWK, SignJWT } from "jose"
 import { createServer } from "node:https"
@@ -81,6 +82,8 @@ const host = "127.0.0.1:" + server.address().port,
   origin = "https://" + host
 const dual = process.argv.includes("verify")
 const multiplayer = process.argv.includes("multiplayer")
+const radioOnly=process.argv.includes("radio-only")
+if(radioOnly)assert(multiplayer&&process.argv.includes("radio-test"))
 const installation=process.argv.includes("install")
 const endurance=process.argv.includes("endurance")
 const simplified=process.argv.includes("simplified")
@@ -188,13 +191,7 @@ async function newPlayer(identity = "fixture",standalone=false) {
   })
   if(!process.argv.includes("opening"))await c.addInitScript(()=>sessionStorage.setItem("lb-opening-v2","seen"))
   if(standalone)await c.addInitScript(()=>Object.defineProperty(navigator,"standalone",{get:()=>true,configurable:true}))
-  if(process.argv.includes("radio-test"))await c.addInitScript(()=>{
-    window.Audio=class extends Audio{
-      constructor(){super();window.radioMedia=this;this.addEventListener("playing",()=>{
-        if(this.src.endsWith("/stairs.mp3"))console.info("Landing warning playing")
-      })}
-    }
-  })
+  if(process.argv.includes("radio-test"))await c.addInitScript(observeRadio)
   if(endurance)await c.addInitScript(instrumentRoom)
   if(process.argv.includes("moans"))await c.addInitScript(()=>{
     if(typeof AudioContext==="undefined")return
@@ -813,7 +810,7 @@ try {
       }}
       requestAnimationFrame(frame)
     }))
-    console.log(mode,"solo frame sample",await frameSample(a))
+    if(!radioOnly)console.log(mode,"solo frame sample",await frameSample(a))
     const until=async(fn,description,timeout=30000)=>{
       const end=Date.now()+timeout
       while(Date.now()<end){if(fn())return;await new Promise(resolve=>setTimeout(resolve,100))}
@@ -920,7 +917,7 @@ try {
       await click(p,"Play")
       await signed(p)
       try{await p.getByText("Connected",{exact:true}).waitFor({state:"attached"})}catch(e){console.log("Fixture room did not connect",await p.locator(".slot").textContent(),await p.locator("#shared-status").textContent().catch(()=>"missing"),errors);await p.screenshot({path:"evidence/moon-shared-connect-failure-"+mode+".png"});throw e}
-      if(!combat)console.log(mode,i+" connected room players",await Promise.all(clients.slice(1).map(frameSample)))
+      if(!combat&&!radioOnly)console.log(mode,i+" connected room players",await Promise.all(clients.slice(1).map(frameSample)))
       await click(a,"Done")
       if(i<3)await click(a,"Managed player invitation")
     }
@@ -1029,21 +1026,19 @@ try {
       console.log(mode,"four active wave listeners",await Promise.all(clients.map(p=>p.evaluate(()=>voices))))
       assert.deepEqual(errors,[])
     }else if(process.argv.includes("radio-test")){
+      await radioDelivery(clients,origin,assetDirectory)
       await Promise.all(clients.map(p=>p.locator(".table-radio").waitFor()))
-      await Promise.all(clients.slice(0,2).map(p=>p.locator(".table-radio").click()))
+      await Promise.all(clients.slice(0,2).map(async p=>{
+        await p.waitForFunction(()=>window.radioMedia?.src.endsWith("/contact.wav")&&!radioMedia.paused&&radioMedia.currentTime>0,null,{timeout:45000})
+        await p.locator(".table-radio").click()
+      }))
       await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.quest_radio===1),"two pickups",15000)
       for(const p of clients.slice(2))assert(!actions.get(p).state.p.xp.quest_radio)
       // Pickups during the table call must finish before approaching the landing.
       await Promise.all(clients.slice(0,2).map(p=>p.waitForFunction(()=>radioMedia.paused&&document.querySelector(".radio-line").hidden)))
+      await Promise.all(clients.slice(0,2).map(p=>checkPlayback(p,"contact.wav")))
       await a.waitForTimeout(3600)
-      const starts=new Map()
       const heard=clients.map(p=>{
-        p.on("console",m=>{
-          if(m.text()==="Landing warning playing"){
-            const actor=actions.get(p).state.p
-            starts.set(p,[actor.f,!!actor.stair])
-          }
-        })
         const clips=new Set()
         p.on("response",r=>{const name=new URL(r.url()).pathname.split("/").at(-1);if(r.ok()&&["cue2.wav","stairs.mp3"].includes(name))clips.add(name)})
         return clips
@@ -1058,9 +1053,10 @@ try {
       ])
       await until(()=>clients.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"four upstairs",45000)
       await until(()=>clients.slice(0,2).every(p=>actions.get(p).state.p.xp.radio_b),"both broadcasts finished",45000)
+      await checkListeners(clients)
       for(const [i,p] of clients.entries()){
         assert.equal(!!actions.get(p).state.p.xp.radio_warned,i>=2)
-        assert.deepEqual(starts.get(p),i>=2?[0,false]:undefined)
+        assert.deepEqual(await p.evaluate(()=>window.landingStart),i>=2?[0,false]:undefined)
         assert.deepEqual([...heard[i]],[i>=2?"stairs.mp3":"cue2.wav"])
         assert.equal(!!actions.get(p).state.p.xp.radio_b,i<2)
         await p.screenshot({path:".work/four-radio-"+i+".png"})
@@ -1100,7 +1096,21 @@ try {
       await Promise.all(climbing.map(p=>button(p,"stairs").click()))
       await until(()=>climbing.every(p=>actions.get(p).state.p.f===1&&!actions.get(p).state.p.stair),"upstairs from first floor",45000)
     }
-    if(markerTest||starterRecovery||process.argv.includes("moans")||process.argv.includes("yard-test"))assert.equal(clients.length,4)
+    if(radioOnly){
+      for(const [i,p] of clients.entries()){
+        const id=actions.get(p).state.p.id
+        actions.delete(p)
+        await p.reload()
+        await signed(p)
+        await until(()=>actions.get(p)?.state?.p.id===id,"listener reconnected")
+        const xp=actions.get(p).state.p.xp
+        assert.equal(!!xp.quest_radio,i<2)
+        assert.equal(!!xp.radio_b,i<2)
+        assert.equal(!!xp.radio_warned,i>=2)
+      }
+      console.log(mode,"four personal pickup, completion and warning states survived reconnect")
+      assert.deepEqual(errors,[])
+    }else if(markerTest||starterRecovery||process.argv.includes("moans")||process.argv.includes("yard-test"))assert.equal(clients.length,4)
     else if(accountExpansion){
       const state=p=>actions.get(p).state
       for(const jumper of clients){
@@ -1467,12 +1477,14 @@ try {
     assert.equal(actions.get(guest).state.id,sharedId)
     if(process.argv.includes("radio-test")){
       assert.equal(actions.get(guest).state.p.xp.quest_radio,1)
+      assert.equal(actions.get(guest).state.p.xp.radio_b,1)
       assert(!actions.get(guest).state.p.xp.radio_warned)
       const warned=clients[2]
       await warned.reload();await signed(warned)
       await warned.getByText("Connected",{exact:true}).waitFor({state:"attached"})
       assert.equal(actions.get(warned).state.id,sharedId)
       assert.equal(actions.get(warned).state.p.xp.radio_warned,1)
+      assert(!actions.get(warned).state.p.xp.radio_b)
       assert(!actions.get(warned).state.p.xp.quest_radio)
       console.log("Radio ownership and warning receipts survived room recovery")
     }

@@ -48,6 +48,8 @@ export class Radio {
  private marker=document.createElement("button")
  private caption=document.createElement("div")
  private audio=new Audio()
+ private outputStart=0
+ private drain?:()=>void
  private pan?:StereoPannerNode
  private volume?:GainNode
  private clip?:Clip
@@ -122,8 +124,10 @@ export class Radio {
    window.addEventListener("pagehide",()=>this.stop())
  }
  private tryPlayback(){
+   if(this.drain)return
    const id=this.epoch
    this.retry=false
+   if(this.audio.currentTime===0)this.outputStart=this.volume?.context.currentTime??0
    void this.audio.play().catch(()=>{
      if(this.epoch===id&&this.clip&&this.audio.paused)this.retry=true
    })
@@ -132,6 +136,8 @@ export class Radio {
    this.epoch++
    this.retry=false
    this.audio.onended=null
+   this.audio.onplaying=null
+   this.drain=undefined
    this.returning=false
    this.audio.pause()
    if(this.carried||this.owned&&this.clip)this.quietUntil=performance.now()+3500
@@ -148,28 +154,40 @@ export class Radio {
    const id=this.epoch
    this.carried=cue;this.clip=clip;this.lastMediaTime=0;this.progressedAt=this.began=performance.now()
    const ctx=this.sound.context
+   const warning=clip==="stairs"&&this.audio.src.endsWith("/opening/stairs.mp3")&&!this.audio.error&&!this.audio.currentTime
    if(ctx&&!this.volume){
      this.volume=ctx.createGain()
      this.pan=ctx.createStereoPanner()
      ctx.createMediaElementSource(this.audio).connect(this.volume).connect(this.pan).connect(ctx.destination)
    }
+   this.outputStart=ctx?.currentTime??0
    this.audio.muted=this.sound.silent
    if(cue&&this.volume&&this.pan){this.volume.gain.value=1;this.pan.pan.value=0}
    this.audio.volume=1
-   this.audio.src=cue?"/opening/cue"+cue+".wav":"/opening/"+clip+(clip==="stairs"?".mp3":".wav")
+   if(!warning)this.audio.src=cue?"/opening/cue"+cue+".wav":"/opening/"+clip+(clip==="stairs"?".mp3":".wav")
    this.audible=false
-   this.audio.onplaying=()=>{
-     if(this.epoch===id&&!this.audio.muted&&(!ctx||ctx.state==="running"))this.audible=true
+   this.audio.onplaying=event=>{
+     if(event.isTrusted&&this.epoch===id&&!this.audio.muted&&(!ctx||ctx.state==="running"))this.audible=true
    }
-   this.audio.onended=()=>{
-     if(this.epoch!==id)return
-     if(cue&&this.audible&&!this.audio.muted&&!this.sound.silent&&(!ctx||ctx.state==="running")){
-       if(!this.seen.has(cue)){
-         this.seen.add(cue)
-         this.remember(cue)
-       }
-     }else if(cue)this.silentCues.add(cue)
-     this.finish()
+   this.audio.onended=event=>{
+     // A stale event, failed decode or partial stream is not a completed broadcast.
+     const {ended,error,currentTime,duration}=this.audio
+     if(this.epoch!==id||!event.isTrusted||!ended||error||!Number.isFinite(duration)||duration<=0||currentTime<duration-.1)return
+     // WebKit/GStreamer can emit ended while the final audio is still queued
+     // in the media source. Keep the line and ducking until the audio graph
+     // has rendered the clip. Only this native completion can arm the drain.
+     this.drain=()=>{
+       if(document.hidden||this.epoch!==id)return
+       if(ctx?.state==="running"&&ctx.currentTime-this.outputStart<duration)return
+       if(cue&&this.audible&&!this.audio.muted&&!this.sound.silent&&(!ctx||ctx.state==="running")){
+         if(!this.seen.has(cue)){
+           this.seen.add(cue)
+           this.remember(cue)
+         }
+       }else if(cue)this.silentCues.add(cue)
+       this.finish()
+     }
+     this.drain()
    }
    if(!this.sound.silent)this.sound.duck(clip!=="static")
    this.tryPlayback()
@@ -246,6 +264,12 @@ export class Radio {
        this.returning=false
      }else this.stop()
      this.owned=owned;this.marker.hidden=true;if(t<this.emergency){this.text=help[8];this.until=this.emergency}}
+   // Warm the signed warning on the idle radio only. Never cut off the
+   // table call or replace a live audio graph to get a faster warning.
+   if(!owned&&!this.warned&&!alert&&!p.f&&p.intent==="stairs-down"&&!this.clip&&!this.audio.src.endsWith("/opening/stairs.mp3")){
+     this.audio.preload="auto"
+     this.audio.src="/opening/stairs.mp3"
+   }
    if(!owned&&!this.warned&&x.radio_warned){
      this.callAt=t+30000;this.warned=true;this.returning=false;this.stop()
      if(t<this.emergency){this.text=help[8];this.until=this.emergency;this.next=t+8000}
@@ -286,6 +310,10 @@ export class Radio {
        this.lastMediaTime=this.audio.currentTime
        this.progressedAt=t
      }
+     if(this.drain){
+       this.drain()
+       if(!this.clip)return
+     }
      if(!document.hidden&&t-this.began>(track?.seconds??duration[this.clip])*1000+350&&(this.audio.paused||this.audio.readyState<2||t-this.progressedAt>6000)){
        if(this.carried){
          this.silentCues.add(this.carried)
@@ -307,7 +335,8 @@ export class Radio {
    this.marker.classList.toggle("steady",v.reduced)
    if(clip){
      // A new clip can begin after this frame sampled t.
-     const seconds=this.audio.currentTime||Math.max(0,t-this.began)/1000
+     const mediaTime=this.audio.currentTime||Math.max(0,t-this.began)/1000
+     const seconds=this.volume?Math.min(mediaTime,Math.max(0,this.volume.context.currentTime-this.outputStart)):mediaTime
      this.text=(track?.lines??lines[clip]).findLast(a=>a[0]<=seconds)?.[1]??lines[clip][0][1]
      const d=Math.hypot(pos.x-p.x,pos.z-p.z)
      const level=track||owned?1:Math.max(clip==="stairs"?.6:.08,Math.min(1,4/(1+d)))
