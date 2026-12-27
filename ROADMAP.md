@@ -1,5 +1,7 @@
 # Roadmap
 
+2026-12-26 · [Three household fixes](docs/playtesting/household-acceptance.md) verified in private development. Hold the ten conditional item files awaiting owner approval and supply. Physical iPad performance and listening still open.
+
 All milestones follow the [development and QA standards](docs/DEVELOPMENT-AND-QA-STANDARDS.md). Earlier status entries are historical evidence. Verify outstanding criteria separately before claiming completion.
 
 The owner controls sequencing and scope. The targets below describe acceptance criteria. The owner authorized local play, a private hosted development preview and draft review. Later work requires a separate decision.

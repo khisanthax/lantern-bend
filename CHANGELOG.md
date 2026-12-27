@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 · Private development · PR 59
+
+- Guard personal radio completion, reduce Backpack repainting and allow safe
+  unanimous Makeover Time from Room. See [results](docs/playtesting/household-acceptance.md).
+- Ten replacement icons have no accepted inputs. The prior item visuals remain active.
+
 ## Unreleased
 
 ### Milestone A consolidation candidate
