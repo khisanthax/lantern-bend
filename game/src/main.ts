@@ -663,6 +663,7 @@ async function enterShared(id:string){
     if(sharedClient!==client)return
     if(!entered){entered=true;sessionStorage.removeItem("lb-enter-shared");markStarted();sessionStorage.setItem(sharedKey,id)}
     if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
+    if(!startPending&&!worldLoading&&!recovery&&s.slot==="normal")radio.checkLanding(s,id)
     view.remotePlayers=message.players
     s.roomPlayers=message.players.map(({id,x,z,f,dead})=>({id,x,z,f,dead}))
     sharedRole=message.role

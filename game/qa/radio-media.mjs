@@ -68,6 +68,7 @@ export function observeRadio(){
       })
     }
     play(){
+      if(this.src.endsWith("/opening/stairs.mp3"))window.stairRequest??=[floor,stair]
       if(media.test(this.src))events.push({type:"request",clip:this.src.split("/").at(-1),at:performance.now(),time:this.currentTime,graph:meters.get(this)?.context.currentTime})
       return super.play()
     }

@@ -548,7 +548,13 @@ export class Game {
   note(text: string, panel?: string, item?:Pick<Item,"id"|"kind">) {
     this.events.push({ text, panel, ...(item?{item:{id:item.id,kind:item.kind}}:{}) })
   }
-  learn(key:string,amount=1){record(this.s,key,amount);if(!this.makeover)award(this.s,message=>this.note(message));this.changed=true}
+  learn(key:string,amount=1){
+    // Recording alone would bank quest credit for the first ordinary tick.
+    if(this.makeover)return
+    record(this.s,key,amount)
+    award(this.s,message=>this.note(message))
+    this.changed=true
+  }
   random() {
     return (this.s.seed = (Math.imul(this.s.seed, 1664525) + 1013904223) >>> 0) / 4294967296
   }

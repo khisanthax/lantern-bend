@@ -235,6 +235,29 @@ export class Radio {
    else if(/chop!|need.*axe/i.test(msg))this.ask(4)
    else if(/(?:need|missing).*scrap/i.test(msg))this.ask(6)
  }
+ /** Receive the household cue on the incoming state, before a slow scene draw.
+  * Normal frame checks remain authoritative for solo and retry scheduling. */
+ checkLanding(s:State,key:string,t=performance.now()){
+   if(!key||this.world!==key||this.warned||this.owned||document.hidden||s.p.dead)return
+   const p=s.p,x=p.xp,owned=!!x.quest_radio
+   if(owned)return
+   const alert=!!s.wave||(s.day%3===0&&s.time>=day-T*Math.max(...B.clock.waveWarningsBeforeDusk)&&s.time<day)
+   if(alert&&!this.wave)return // let the urgent call take priority on the next update
+   // Warm the signed warning on the idle radio only. Never cut off the
+   // table call or replace a live audio graph to get a faster warning.
+   if(!alert&&!p.f&&p.intent==="stairs-down"&&!this.clip&&!this.audio.src.endsWith("/opening/stairs.mp3")){
+     this.audio.preload="auto"
+     this.audio.src="/opening/stairs.mp3"
+   }
+   if(x.radio_warned){
+     this.state=s
+     this.callAt=t+30000;this.warned=true;this.returning=false;this.stop()
+     if(t<this.emergency){this.text=help[8];this.until=this.emergency;this.next=t+8000}
+     else if(upstairsResidents(s).length)this.play("stairs")
+     else {this.text="Pick up the radio downstairs.";this.until=t+5000;this.next=t+6000}
+   }
+
+ }
  update(s:State,v:View,key:string,hidden:boolean,helper=false){
    this.state=s
    this.helper=helper
@@ -264,18 +287,7 @@ export class Radio {
        this.returning=false
      }else this.stop()
      this.owned=owned;this.marker.hidden=true;if(t<this.emergency){this.text=help[8];this.until=this.emergency}}
-   // Warm the signed warning on the idle radio only. Never cut off the
-   // table call or replace a live audio graph to get a faster warning.
-   if(!owned&&!this.warned&&!alert&&!p.f&&p.intent==="stairs-down"&&!this.clip&&!this.audio.src.endsWith("/opening/stairs.mp3")){
-     this.audio.preload="auto"
-     this.audio.src="/opening/stairs.mp3"
-   }
-   if(!owned&&!this.warned&&x.radio_warned){
-     this.callAt=t+30000;this.warned=true;this.returning=false;this.stop()
-     if(t<this.emergency){this.text=help[8];this.until=this.emergency;this.next=t+8000}
-     else if(upstairsResidents(s).length)this.play("stairs")
-     else {this.text="Pick up the radio downstairs.";this.until=t+5000;this.next=t+6000}
-   }
+   this.checkLanding(s,key,t)
    if(!owned&&!this.clip&&!document.hidden&&!alert&&t>=this.emergency&&t>=this.callAt)this.start()
    // Eligibility gates new calls only. Completing the objective cannot cut off speech.
    if(this.lastCue&&!relevant(s,this.lastCue,helper))this.lastCue=0

@@ -185,7 +185,8 @@ const identities = new WeakMap()
 async function newPlayer(identity = "fixture",standalone=false) {
   const c = await browser.newContext({
     ignoreHTTPSErrors: true,
-    viewport: { width: 1024, height: 768 },
+    // A separate, smaller real touch viewport for four independent software renderers.
+    viewport: radioOnly&&process.argv.includes("tablet-compact")?{width:896,height:600}:{width:1024,height:768},
     hasTouch: true,
     isMobile: mode === "webkit",
   })
@@ -1047,6 +1048,9 @@ try {
       await Promise.all([
         ...clients.slice(2).map(async(p,i)=>{
           await p.locator(".radio-line").filter({hasText:"Pick up the radio downstairs"}).waitFor({timeout:45000})
+          // Preserve compositor time for actual startup, then capture the live subtitle.
+          await p.waitForFunction(()=>!!window.landingStart,null,{timeout:16000})
+          assert.equal(await p.locator(".radio-line").isVisible(),true)
           await p.screenshot({path:".work/four-ascent-"+i+".png"})
         }),
         ...clients.map(p=>button(p,"stairs").click())
@@ -1056,6 +1060,8 @@ try {
       await checkListeners(clients)
       for(const [i,p] of clients.entries()){
         assert.equal(!!actions.get(p).state.p.xp.radio_warned,i>=2)
+        console.log("Landing",i,await p.evaluate(()=>[window.stairRequest,window.landingStart]))
+        assert.deepEqual(await p.evaluate(()=>window.stairRequest),i>=2?[0,false]:undefined)
         assert.deepEqual(await p.evaluate(()=>window.landingStart),i>=2?[0,false]:undefined)
         assert.deepEqual([...heard[i]],[i>=2?"stairs.mp3":"cue2.wav"])
         assert.equal(!!actions.get(p).state.p.xp.radio_b,i<2)

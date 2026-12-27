@@ -103,7 +103,7 @@ test("personal mode shares frozen movement and command guards, with compatible s
 })
 
 test("frozen navigation reaches both floors and preserves food, stamina and world clock",()=>{
- const g=room(1);active(g);const p=g.archive.people[ids[0]].p,before={tick:g.game.s.tick,food:p.food,water:p.water,energy:p.energy,gold:p.gold}
+ const g=room(1),ballot=active(g);const p=g.archive.people[ids[0]].p,xp=structuredClone(p.xp),before={tick:g.game.s.tick,food:p.food,water:p.water,energy:p.energy,gold:p.gold}
  assert.equal(send(g,0,{type:"use",id:"stairs-up"}).accepted,true)
  for(let n=0;n<500&&p.f!==0;n++)g.step(now+n*50)
  assert.equal(p.f,0)
@@ -111,6 +111,11 @@ test("frozen navigation reaches both floors and preserves food, stamina and worl
  assert.equal(send(g,0,{type:"use",id:"stairs-down"}).accepted,true)
  for(let n=0;n<500&&Number(p.f)!==1;n++)g.step(now+25000+n*50)
  assert.equal(p.f,1);assert.equal(g.game.s.tick,before.tick)
+ assert.deepEqual(p.xp,xp)
+ send(g,0,{type:"makeover-resume",ballot},now+50000)
+ g.step(now+53001);assert.equal(g.game.s.tick,before.tick+1)
+ assert.equal(p.xp.quest_stairs,xp.quest_stairs)
+ assert.equal(p.xp.quest_upstairs,xp.quest_upstairs)
 })
 test("frozen walking rejects outdoor targets and cannot cross the property boundary",()=>{
  const g=room(1);active(g);const p=g.archive.people[ids[0]].p
@@ -168,4 +173,24 @@ test("distant engaged enemies and nearby wanderers both prevent freezing",()=>{
   const g=room();g.game.s.units.push({id:"threat",x,z:1,hp:100,max:100,path:[],lane:"patrol",hitAt:0,focus,slow:0,wave:false,credit:[],hurt:0,investigate:0,noise:{x,z:1}})
   assert.equal(send(g,0,{type:"makeover-request"}).accepted,false)
  }
+})
+
+test("moving a bookcase during Makeover Time cannot bank journal progress for resume",()=>{
+ const g=room(1),actor=g.archive.people[ids[0]]
+ const shelf=get(g.game.s,"shelf")
+ assert(shelf?.on)
+ Object.assign(actor.p,{x:shelf.x,z:shelf.z+1.25,f:shelf.f})
+ const ballot=active(g),before=structuredClone(actor.p.xp),coins=actor.p.gold
+ send(g,0,{type:"carry",id:shelf.id})
+ assert.equal(g.archive.people[ids[0]].carry,shelf.id)
+ send(g,0,{type:"place",to:{x:shelf.x,z:shelf.z},rot:shelf.rot})
+ assert.equal(g.archive.people[ids[0]].carry,"")
+ assert.deepEqual(actor.p.xp,before)
+ send(g,0,{type:"makeover-resume",ballot})
+ g.step(now+3001)
+ assert.equal(g.archive.people[ids[0]].p.xp.quest_carry,before.quest_carry)
+ assert.equal(g.archive.people[ids[0]].p.xp.quest_place,before.quest_place)
+ assert.equal(g.archive.people[ids[0]].p.gold,coins)
+ send(g,0,{type:"carry",id:shelf.id},now+3060)
+ assert.equal(g.archive.people[ids[0]].p.xp.quest_carry,1)
 })
