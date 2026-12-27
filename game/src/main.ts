@@ -80,6 +80,10 @@ import { FrameReadout } from "./quality"
 import { View, gameplaySpan, modes } from "./view"
 import { importPreview, prepareWorldStorage, store, StorageUnavailableError, WorldConflictError, exportDeviceWorldCopy, importDeviceWorldCopy } from "./store"
 import { placeName, initName, displayName, editName, supportCode, identityAlert } from "./username"
+import { makeoverReason } from "./sim"
+import type { MakeoverView } from "./room"
+import { syncItems, updateShortcuts } from "./item-panel"
+import { makeoverControls } from "./makeover-ui"
 import { RoomClient } from "./room-client"
 import { sharedMenu,worldRequest } from "./shared-menu"
 import { guardPlayer, player, prefix } from "./player"
@@ -404,6 +408,54 @@ const practiceName = () => (practiceExists ? "Resume Night 3" : "Try Night 3")
 const g = new Game(s)
 let port = localSession(g)
 let sharedClient:RoomClient|undefined
+let makeover:MakeoverView|undefined
+let resumeAt=0
+const displayMakeover=makeoverControls(doAction)
+function decorating(){
+ return sharedClient?makeover?.phase==="active":g.makeover
+}
+
+function updateMakeover(){
+ if(worldLoading||startPending||recovery||accountPaused||document.hidden){
+   displayMakeover(aside,undefined,false,0,0)
+ }else if(sharedClient){
+   displayMakeover(aside,makeover,!!makeover?.approved.includes(sharedClient.player),makeover?.approved.length||0,view.remotePlayers.length+1)
+ }else if(resumeAt){
+   const remaining=Math.ceil((resumeAt-performance.now())/1000)
+   if(remaining<=0){resumeAt=0;g.endMakeover();say("Play resumed")}
+   displayMakeover(aside,remaining>0?{phase:"resuming",remaining,eligible:false,reason:""}:undefined,false,0,1)
+ }else if(g.makeover)displayMakeover(aside,{phase:"active",eligible:false,reason:"",remaining:0},false,0,1)
+ else if(panel==="room"){
+   const reason=makeoverReason(s)
+   displayMakeover(aside,{phase:"idle",eligible:!reason,reason,remaining:0},false,0,1)
+ }else displayMakeover(aside,undefined,false,0,1)
+}
+
+function sendMakeover(key:string){
+ if(worldLoading||worldChanging||recovery||startPending||accountPaused)return
+ const request=key==="makeover-request"
+ if(request&&panel!=="room")return
+ if(sharedClient){
+   const m=makeover
+   if(!m)return
+   if(request&&m.phase==="idle"&&m.eligible){
+     if(sharedClient.action({type:"makeover-request"}))close()
+     else say("Reconnect before requesting")
+   }else if(m.phase==="voting"&&(key==="makeover-yes"||key==="makeover-no")){
+     sharedClient.action({type:"makeover-vote",ballot:m.ballot,approve:key==="makeover-yes"})
+   }else if(m.phase==="active"&&key==="makeover-resume"){
+     sharedClient.action({type:"makeover-resume",ballot:m.ballot})
+   }
+ }else if(request&&!g.makeover){
+   if(g.beginMakeover())close(false)
+   else say(makeoverReason(s))
+ }else if(key==="makeover-resume"&&g.makeover&&!resumeAt){
+   resumeAt=performance.now()+3000
+   if(panel)close(false)
+   keys.clear();pad.reset()
+ }
+ updateMakeover()
+}
 let worldChanging=false
 let worldLoading=false
 let sharedRole:"owner"|"builder"|"helper"="helper"
@@ -439,7 +491,7 @@ g.entryVisible=q=>view.entryVisible(q,g.s.p)
 view.daylight = localStorage[streamPrefix + prefix + "daylight"] === "1"
 const keys = new Set<string>()
 function cmd(action: Action) {
-  if(houseBusy||worldLoading)return
+  if(houseBusy||worldLoading||resumeAt)return
   if(sharedClient){if(!sharedClient.action(action))say("Reconnect before performing that action");return}
   dispatch(port, g, action)
   events()
@@ -526,6 +578,7 @@ async function switchWorld(to: Slot, reset = false) {
   if (!(await save())) return
   worldLoading=true
   if(sharedClient){sharedClient.close();sharedClient=undefined;sessionStorage.removeItem(sharedKey);sharedStatus.hidden=true;sharedStatus.textContent="";view.remotePlayers=[];pendingSharedPanel=""}
+  resumeAt=0;makeover=undefined;g.makeover=false
   if (to === "practice") practiceExists = true
   try {
     const loaded = reset ? undefined : await store.load(to)
@@ -599,6 +652,7 @@ async function enterShared(id:string){
   if(sharedClient&&!(await sharedClient.finishActions()))return say("Reconnect to finish your actions before switching.")
   if(!(await save()))return
   sharedClient?.close()
+  resumeAt=0;makeover=undefined;g.makeover=false
   pad.reset();keys.clear();ghost=null;view.focus=null;view.zoom=gameplaySpan;view.init=true;acc=0;running=false
   sharedStatus.hidden=false
   sharedStatus.textContent="Connecting…"
@@ -609,9 +663,13 @@ async function enterShared(id:string){
     if(sharedClient!==client)return
     if(!entered){entered=true;sessionStorage.removeItem("lb-enter-shared");markStarted();sessionStorage.setItem(sharedKey,id)}
     if(s!==message.state){s=g.s=message.state;view.init=true;track=-1;ghost=null}
+    if(!startPending&&!worldLoading&&!recovery&&s.slot==="normal")radio.checkLanding(s,id)
     view.remotePlayers=message.players
     s.roomPlayers=message.players.map(({id,x,z,f,dead})=>({id,x,z,f,dead}))
     sharedRole=message.role
+    const activeBefore=makeover?.phase==="active"
+    makeover=message.makeover
+    if(activeBefore&&!decorating()&&["room","move","catalog"].includes(panel))close(false)
     g.station=message.station
     g.isSprinting=message.sprinting
     g.sprintExhausted=message.exhausted
@@ -619,30 +677,32 @@ async function enterShared(id:string){
     else g.shot=undefined
     g.events.push(...message.events)
     if(pendingSharedPanel&&s.paused){const next=pendingSharedPanel;pendingSharedPanel="";open(next)}
-    if(!s.paused&&(panel==="look"||panel==="room"||panel==="catalog"||panel==="move"))close(false)
+    if(!s.paused&&!decorating()&&(panel==="look"||panel==="catalog"||panel==="move"))close(false)
     const changed=message.ack!==panelReceipt
     if(changed&&pendingSharedPanel&&!s.paused)pendingSharedPanel=""
     panelReceipt=message.ack
     if(s.carry&&!previousCarry&&(panel==="move"||panel==="catalog")){
       rot=get(s,s.carry).rot;ghost=null;close(false);say("Tap a spot, rotate, then Place",get(s,s.carry))
     }
-    if(previousCarry&&!s.carry){ghost=null;if(s.paused&&panel!=="look")open("room")}
+    if(previousCarry&&!s.carry){ghost=null;if((s.paused||decorating())&&panel!=="look")open("room")}
     previousCarry=s.carry
     events()
-    let data:unknown
-    if(panel==="storage")data=[s.storage,s.p.bag]
-    else if(panel==="bag")data=[s.p.bag,kit(s).quick,kit(s).weapon,kit(s).wear,kit(s).pack]
-    else if(panel==="journal")data=s.p.xp
-    else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.storage,s.p.xp,!!s.craft,g.station,get(s,g.station),s.roomCarried?.includes(g.station),!!houseStock(s,stationFor(s,panel==="craft"?"hands":panel,g.station))]
-    else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
-    else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f||i.gone===storedFurniture).map(i=>[i.id,i.x,i.z,i.hp,i.on,i.gone])]
-    const key=panel+JSON.stringify(data)
-    if((changed||key!==livePanelKey)&&panel&&!stablePanels.includes(panel)&&!aside.matches(":active")){
-      const focused=aside.querySelector<HTMLElement>(":focus")?.dataset.do
-      renderPanel()
-      if(focused)Array.from(aside.querySelectorAll<HTMLElement>("[data-do]")).find(el=>el.dataset.do===focused)?.focus({preventScroll:true})
-      livePanelKey=key
-    }else if(!panel||stablePanels.includes(panel))livePanelKey=key
+    // Check only what can affect the open surface. Movement acks are not inventory events.
+    if(!panel||stablePanels.includes(panel))livePanelKey=""
+    else if(panel==="bag"||panel==="storage"){
+      if(!aside.matches(":active")&&inventorySignature()!==lastInventory)renderPanel()
+    }else{
+      let data:unknown
+      if(panel==="journal")data=s.p.xp
+      else if(panel==="craft"||stations.has(panel))data=[s.p.bag,s.storage,s.p.xp,!!s.craft,g.station,get(s,g.station),s.roomCarried?.includes(g.station),!!houseStock(s,stationFor(s,panel==="craft"?"hands":panel,g.station))]
+      else if(panel==="room")data=["moon","stars","lamp","rug"].map(id=>get(s,id)?.on)
+      else if(panel==="move")data=[s.roomCarried,s.items.filter(i=>i.f===s.p.f||i.gone===storedFurniture).map(i=>[i.id,i.x,i.z,i.hp,i.on,i.gone])]
+      const key=panel+JSON.stringify(data)
+      if((changed||key!==livePanelKey)&&!aside.matches(":active")){
+        renderPanel()
+        livePanelKey=key
+      }
+    }
   },(message,fatal)=>{
     sharedStatus.textContent=message
     sharedStatus.hidden=message==="Connected"
@@ -660,6 +720,7 @@ async function enterShared(id:string){
       }
     }
   })
+  makeover=undefined;resumeAt=0;g.makeover=false
   sharedClient=client
   close(false)
   client.connect()
@@ -713,7 +774,7 @@ function close(resume = true) {
   }
   panel = ""
   aside.hidden = true
-  if (s.paused && resume) cmd({ type: "resume" })
+  if (s.paused && resume && !decorating()) cmd({ type: "resume" })
 }
 let pick = 1,
   track = -1
@@ -742,15 +803,19 @@ function open(name: string) {
   if (streaming && name === "map") name = "town"
   if (recovery) name = "recovery"
   if (panel === "look" && name !== "look") close(false)
+  if (name==="look"&&decorating())return say("Resume play to change clothes")
   if (name === "look" || name === "room") followPlayer()
   if (name === "look" || name === "room") {
     const why = restriction(s, name === "look")
-    if (!s.paused && why) return say(why)
-    if (!s.paused) {
+    if (name==="room"&&why&&!s.paused&&!decorating()){
+      panel="room";aside.hidden=false;keys.clear();pad.reset();renderPanel();return
+    }
+    if (!s.paused && why&&!decorating()) return say(why)
+    if (!s.paused&&!decorating()) {
       if(sharedClient)pendingSharedPanel=name
       cmd({type:name==="room"?"pause-room":"pause"})
     }
-    if (!s.paused) return
+    if (!s.paused&&!decorating()) return
     if (name === "look" && panel !== "look") {
       zoomBefore = view.zoom
       view.zoom = innerWidth < 620 ? 5.5 : 4.55
@@ -839,6 +904,14 @@ function stairButtons(){
  const p=s.p
  if(!s.layout)return btn("stairs",p.f?"Downstairs":"Upstairs","House",s.carry?"primary":"")
  return flightAt(s,p.f).map(a=>btn("stairs-"+a.id,stairName(p.f===a.low?a.high:a.low),"House",s.carry?"primary":"")).join("")
+}
+let lastInventory=""
+function inventorySignature(){
+  const p=s.p,w=kit(s)
+  // World ticks, command acks and unrelated quest events do not affect these panels.
+  if(panel==="storage")return JSON.stringify([panel,s.storage,p.bag])
+  return JSON.stringify([panel,gearOpen,gridPage,bagPage,chosen,p.bag,w.quick,w.weapon,w.wear,w.pack,p.held,
+    Math.ceil(p.food),Math.ceil(p.water),p.gold,s.house,!!p.xp.quest_radio,radio.replayable])
 }
 function renderPanel() {
   const quests=s.slot==="practice"?legacy:routeQuests
@@ -942,10 +1015,11 @@ function renderPanel() {
       btn("backup", "Previous save") + btn("import", "Import") +
       btn("reload-world", "Reload") +
       (player ? btn("account", "Player account", "House") : "")
-  if (panel === "room")
-    html =
-      heading(sharedClient?"Shared room":"My room") +
-      (sharedClient?"<p>Your movement is paused. Friends keep playing.</p>":"<p>Paused</p>") +
+  if (panel === "room"){
+    html=heading(sharedClient?"Shared room":"My room")+
+      '<div class="makeover-entry">'+btn("makeover-request","Makeover Time","Armchair","primary","Makeover Time")+'<p data-makeover-help></p></div>'
+    if(decorating()||s.paused)html+=
+      (decorating()?"":sharedClient?"<p>Your movement is paused. Friends keep playing.</p>":"<p>Paused</p>") +
       ["moon", "stars", "lamp", "rug"]
         .map((id) =>
           row(
@@ -961,10 +1035,11 @@ function renderPanel() {
         )
         .join("") +
       btn("catalog", "Free furniture", "Armchair", "primary") +
-      btn("house", "House", "House") +
+      (decorating()?"":btn("house", "House", "House")) +
       btn("move", "Move or manage a piece", "Armchair") +
-      (sharedClient?"":btn("undo", "Undo last edit", "Undo2")) +
+      (sharedClient||decorating()?"":btn("undo", "Undo last edit", "Undo2")) +
       btn("close", "Done", "Play", "primary")
+  }
   if(panel==="house"){
     html=heading("House")+btn("room","Back to Room","Armchair")
     if(!housesEnabled)html+="<p>House construction is temporarily paused. Existing rooms remain playable.</p>"
@@ -999,7 +1074,7 @@ function renderPanel() {
         (stored&&selected.id.startsWith("free_")?btn("fdiscard-"+selected.id,"Discard stored free "+title,"X","","Discard"):"")+
         (canCarry&&canManage?btn("move-"+selected.id,(stored?"Restore ":"Move ")+title,"Footprints","primary",stored?"Restore":"Move"):"")+
         (!stored&&ordinaryFurniture(selected.kind)&&canManage?btn("fstore-"+selected.id,"Store "+title,"Package","","Store")+
-         (selected.hp?btn("fbreak-"+selected.id,"Break "+title,"Hammer","","Break"):btn("frepair-"+selected.id,"Repair "+title,"Hammer","","Repair")):"")+
+         (decorating()?"":selected.hp?btn("fbreak-"+selected.id,"Break "+title,"Hammer","","Break"):btn("frepair-"+selected.id,"Repair "+title,"Hammer","","Repair")):"")+
         (!closeEnough?btn("fapproach-"+selected.id,"Approach "+title,"Footprints","","Approach")+"<p>Walk closer before handling or repairing this furniture.</p>":"")+"</div>"
     }else html+=items.map(i=>{
       const title=furnitureDisplayName(i)
@@ -1216,7 +1291,13 @@ function renderPanel() {
   aside.classList.toggle("parchment",panel==="menu"&&!compact)
   if(panel==="account"&&player&&!standalone)html+=btn("install","Add to Home Screen","ArrowUpFromLine","","Install")
   const focus=aside.contains(document.activeElement)?(document.activeElement as HTMLElement)?.dataset.do:""
-  aside.innerHTML = html
+  if(panel==="bag"||panel==="storage"){
+    syncItems(aside,html)
+    lastInventory=inventorySignature()
+  }else{
+    aside.innerHTML=html
+    lastInventory=""
+  }
   if((!compact&&panel==="menu")||(panel==="account"&&!startPending))drawMenuArt(aside,panel==="account"?12:drawer===1&&sharedClient?13:drawer===2&&sharedClient?14:drawer,slot==="practice",practiceExists)
   if(panel==="start")illustrate(aside,9,[[aside.querySelector('[data-do="single-player"]'),52,87,111,97],[aside.querySelector('[data-do="worlds"]'),169,87,120,97]],166)
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
@@ -1227,6 +1308,7 @@ function renderPanel() {
   const labelNode = aside.querySelector("[data-name-label]")
   if (labelNode) labelNode.textContent = displayName()
   aside.dataset.panel = panel
+  updateMakeover()
   aside.scrollTop = scroll
   const recipeGrid=aside.querySelector(".recipe-grid")
   if(recipeGrid)recipeGrid.scrollTop=recipeScroll
@@ -1288,6 +1370,8 @@ async function buildHouse(){
  finally{houseBusy=false}
 }
 function doAction(key: string) {
+  if(key.startsWith("makeover-"))return sendMakeover(key)
+  if(resumeAt||makeover?.phase==="resuming")return
   if(key==="support-code"){
     const box=aside.querySelector<HTMLElement>("#support-info")
     if(box)void supportCode(box,sharedClient?"shared":startPending?"menu":s.slot==="practice"?"practice":"solo",
@@ -1670,7 +1754,7 @@ function doAction(key: string) {
         cmd({ type: "place", to: ghost, rot })
         if (!s.carry) {
           ghost = null
-          if (s.paused) open("room")
+          if (s.paused||decorating()) open("room")
           else close()
         }
       } else say("Tap a spot first",get(s,s.carry))
@@ -1713,13 +1797,14 @@ async function restore(data?: State,confirmed=false) {
     }catch{say("Cannot restore over a newer world. Reload first.");return}
     finally{houseBusy=false}
     track = -1
+    resumeAt=0;g.makeover=false
     s = g.s = data
     port = localSession(g)
     ghost = null
     recovery = false
     localStorage[streamPrefix + prefix + "lbSlot"] = slot
     close(false)
-    if (s.paused) open("room")
+    if (s.paused||decorating()) open("room")
   }
 }
 const file = document.querySelector<HTMLInputElement>("#file")!
@@ -2017,6 +2102,7 @@ const quick = [
 ] as const
 let placementKey = "",
   placement = false
+let slotTemplates:string[]=[]
 let barKey = "",
   balances: [State, number, number] | undefined
 let balanceNotice: HTMLDivElement | undefined, balanceNoticeTimer: number | undefined
@@ -2046,11 +2132,13 @@ function update() {
   const key=[equipped,smash,...bar,...bar.map(k=>bag[k])].join(":")
   if(barKey!==key){
    barKey=key
-   $("#tools").innerHTML=bar.map((k,i)=>{
+   const cells=bar.map((k,i)=>{
     const n=bag[k]||0,digit=(i+1)%10
     const code=n&&["bat","axe","cup"].includes(k)?k:"quick-"+i
     return btn(code,"Slot "+digit+" "+(n?friendly(k)+" × "+n+(/sling|bow/.test(k)?" · ∞ shots":""):"empty"),undefined,n&&equipped===k?"held":"",'<small data-count="'+digit+'"></small>'+(n?picture(k,ico(supplyIcon(k)))+'<b data-count="'+(/sling|bow/.test(k)?"∞":n)+'"></b>':'<i data-count="＋"></i>'))
-   }).join("")+(smash?btn("smash","Strike glass","Hammer"):"")
+   })
+   if(smash)cells.push(btn("smash","Strike glass","Hammer"))
+   slotTemplates=updateShortcuts($("#tools"),cells,slotTemplates)
   }
   if (balances?.[0] !== s) {
     clearTimeout(balanceNoticeTimer)
@@ -2503,7 +2591,7 @@ function frame(t: number) {
   else if (!document.hidden && !recovery&&!houseBusy&&!startPending&&!worldLoading&&(localStarted||!!sharedClient)) {
     acc += dt
     while (acc >= 1 / T) {
-      g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
+      if(!resumeAt)g.tick({ ...input, sprint: running || !!down("ShiftLeft", "ShiftRight") })
       acc -= 1 / T
       elapsed++
     }
@@ -2533,6 +2621,7 @@ function frame(t: number) {
     if (text) readout.textContent = text
   }
   if (t - lastHUD > 80) {
+    updateMakeover()
     update()
     lastHUD = t
   }
@@ -2555,7 +2644,7 @@ if (recovery) open("recovery")
 else if(openAccount&&player)open("account")
 else if(addingWorld&&sharedEnabled)open("worlds")
 else if(startPending&&!endStudio)open("start")
-else if (s.paused) open("room")
+else if (s.paused||decorating()) open("room")
 if (streaming) {
   const info = document.createElement("div")
   info.style.cssText =

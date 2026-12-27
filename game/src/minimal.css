@@ -395,8 +395,9 @@ aside .pic svg.art {
 @media (min-resolution: 1.5dppx) {
   aside[data-panel="bag"]:not(.compact) {
     opacity: 1;
-    transform: none;
-    contain: none;
+    contain: paint;
+    transform: translateZ(0);
+    background: var(--paper);
     box-shadow: none;
   }
   aside[data-panel="bag"]:not(.compact) button {

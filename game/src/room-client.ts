@@ -1,11 +1,12 @@
-import type { Action, Input, State } from "./sim"
+import type { Input, State } from "./sim"
+import type { RoomAction } from "./room"
 import type { RoomView,Presence } from "./room"
 import { applyRoomDelta, type RoomDelta } from "./room-wire"
 import { sharedWire } from "./world-reset"
 
 type Snapshot = RoomView & {type:"snapshot";revision:number}
 type Delta = Omit<Snapshot,"state"|"type"|"players"> & {type:"delta";patch:RoomDelta;players?:Presence[]}
-type Command = {type:"action";seq:number;action:Action}
+type Command = {type:"action";seq:number;action:RoomAction}
 
 /** A shared client never advances the simulation or persists its projection to a local save. */
 export class RoomClient {
@@ -115,7 +116,7 @@ export class RoomClient {
       this.flushActions()
     },200)
   }
-  action(action:Action){
+  action(action:RoomAction){
     if(action.type==="lesson"&&this.pending.some(({action:a})=>a.type==="lesson"&&a.key===action.key))return true
     if(!this.connected||!this.state||this.socket?.readyState!==WebSocket.OPEN||this.pending.length>=32)return false
     const message:Command={type:"action",seq:++this.seq,action}

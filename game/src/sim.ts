@@ -171,6 +171,15 @@ export function restriction(s: State, clothes = true) {
     return "A ZOMBIE IS TOO CLOSE!\nMove somewhere safe to " + next + "."
   return ""
 }
+/** Entry safety for temporary decorating; never a saved pause flag. */
+export function makeoverReason(s:State){
+  if(s.p.dead||s.p.hp<=0)return "Everyone must be safely home"
+  if(s.p.jump||s.p.stair)return "Finish moving between floors first"
+  if(s.carry)return "Put down carried furniture first"
+  if(!insideHouse(s,s.p))return "Everyone must be inside home"
+  if(s.wave||s.units.some(u=>u.hp>0&&(u.wave||u.focus.startsWith("player")||dist(u,s.p)<12)))return "Wait until the zombie threat has passed"
+  return ""
+}
 export function canReachGlass(s: State) {
   const glass = get(s, "window"),
     p = s.p
@@ -478,10 +487,74 @@ export class Game {
   deviceOwner(id: string) { return this.room ? this.room.itemOwner(id) : this.s.p.id }
   events: { text: string; panel?: string; hit?:ZombieHit; item?:Pick<Item,"id"|"kind"> }[] = []
   changed = false
+  makeover = false
+  beginMakeover(){
+    if(makeoverReason(this.s))return false
+    this.makeover=true;this.s.paused=false;this.s.undo=null
+    this.s.p.path=[];this.s.p.intent="";this.clearRoomRoute(this.s.p.id)
+    return true
+  }
+  endMakeover(){
+    this.makeover=false;this.s.paused=false;this.s.undo=null
+    this.s.p.path=[];this.s.p.intent="";this.clearRoomRoute(this.s.p.id)
+    if(this.s.p.stair)this.s.p.stair.direction=0
+  }
+  /** Only navigation runs here: no clock, survival, rewards, AI, or production. */
+  tickMakeover(input:Input={x:0,z:0}){
+    const s=this.s,p=s.p
+    this.isSprinting=false;this.sprintExhausted=false
+    if(p.dead)return
+    const speed=(s.carry?1.8:2.4)/T,n=Math.hypot(input.x,input.z)
+    if(p.stair){this.stepStairs(input,speed);this.changed=true;return}
+    const boxes=obstacles(s,p.f)
+    if(n){
+      this.stand();p.path=[];p.intent="";this.clearRoomRoute(p.id)
+      p.angle=Math.atan2(input.x,input.z)
+      const flight=flightAt(s,p.f).find(a=>{
+        const gate=endpoint(a,p.f),other=endpoint(a,p.f===a.low?a.high:a.low)
+        return insideHouse(s,{...other,f:p.f===a.low?a.high:a.low})&&input.x*(other.x-gate.x)+input.z*(other.z-gate.z)>0&&Math.abs(input.z)+1e-6>=Math.abs(input.x)&&Math.abs(p.x-gate.x)<.41&&Math.abs(p.z-gate.z)<.43&&this.openStairs(a)&&clear(p,gate,boxes,.4)
+      })
+      if(flight){
+        const gate=endpoint(flight,p.f);follow(p,[gate],speed)
+        if(dist(p,gate)<.001)p.stair={progress:p.f===flight.high?1:0,direction:0,...(s.layout?{flight:flight.id}:{})}
+      }else for(const axis of ["x","z"] as const){
+        const q={...p,[axis]:p[axis]+input[axis]*speed/n*Math.min(1,Math.max(0,input.pressure??1))}
+        if(insideHouse(s,q)&&valid(p.f,q,boxes))p[axis]=q[axis]
+      }
+      this.changed=true
+    }else if(p.path.length){
+      const target=p.path[0],length=dist(p,target),fraction=Math.min(1,speed/Math.max(.0001,length))
+      const q={...p,x:p.x+(target.x-p.x)*fraction,z:p.z+(target.z-p.z)*fraction}
+      if(!insideHouse(s,q)||!valid(p.f,q,boxes)||!clear(p,q,boxes)){p.path=[];p.intent="";return}
+      p.angle=Math.atan2(target.x-p.x,target.z-p.z);Object.assign(p,{x:q.x,z:q.z})
+      if(length<=speed)p.path.shift()
+      if(!p.path.length&&p.intent&&get(s,p.intent)?.kind==="stairs")this.arrive()
+      this.changed=true
+    }
+  }
+  private makeoverDenied(a:Action):string|undefined{
+    if(!this.makeover)return
+    const allowed=["walk","climb","stand","cancel","carry","place","free-furnish","furniture-approach","furniture-remove","furniture-discard","toggle","equip"]
+    if(a.type==="use"){
+      const i=get(this.s,a.id),flight=i?.kind==="stairs"?findFlight(this.s,i.id):undefined
+      if(flight&&insideHouse(this.s,{...endpoint(flight,this.s.p.f===flight.low?flight.high:flight.low),f:this.s.p.f===flight.low?flight.high:flight.low}))return
+    }
+    if(!allowed.includes(a.type))return "Makeover Time · Resume to continue gameplay"
+    if(a.type==="walk"&&!insideHouse(this.s,{...a.to,f:this.s.p.f}))return "Stay inside during Makeover Time"
+    if(a.type==="place"&&!insideHouse(this.s,{...a.to,f:this.s.p.f}))return "Decorate indoors during Makeover Time"
+    if(a.type==="carry"&&!ordinaryFurniture(get(this.s,a.id)?.kind))return "Choose household furniture during Makeover Time"
+    if(a.type==="cancel"&&this.s.craft&&!this.s.carry)return "Crafting is frozen until everyone resumes"
+  }
   note(text: string, panel?: string, item?:Pick<Item,"id"|"kind">) {
     this.events.push({ text, panel, ...(item?{item:{id:item.id,kind:item.kind}}:{}) })
   }
-  learn(key:string,amount=1){record(this.s,key,amount);award(this.s,message=>this.note(message));this.changed=true}
+  learn(key:string,amount=1){
+    // Recording alone would bank quest credit for the first ordinary tick.
+    if(this.makeover)return
+    record(this.s,key,amount)
+    award(this.s,message=>this.note(message))
+    this.changed=true
+  }
   random() {
     return (this.s.seed = (Math.imul(this.s.seed, 1664525) + 1013904223) >>> 0) / 4294967296
   }
@@ -494,6 +567,7 @@ export class Game {
   sound(r: number, point: Point & { f?: Floor }, deliberate = false) {
     const floor = point.f ?? 0
     if(floor>0)return
+    if(this.makeover)return
     const indoor = insideHouse(this.s,point)
     const s = this.s
     // Process genuine local evidence immediately so simultaneous independent
@@ -697,7 +771,7 @@ export class Game {
     const s = this.s,
       p = s.p
     if (p.dead) return
-    const refused=this.room?.authorize(a)
+    const refused=this.makeoverDenied(a)||this.room?.authorize(a)
     if(refused)return this.note(refused)
     if(a.type==="broadcast"){
       // Cosmetic receipt only. The room selects the authenticated actor.
@@ -798,7 +872,7 @@ export class Game {
         s.undo = null
         break
       case "equip":
-        if (s.paused && !restriction(s,true)) {
+        if ((s.paused||this.makeover) && !restriction(s,true)) {
           this.remember()
           const chosen=look.parse(a.look)
           // Pre-studio commands have no extension data and keep their original replay state.
@@ -809,7 +883,7 @@ export class Game {
         }
         break
       case "toggle":
-        if (s.paused && ids.includes(a.id)) {
+        if ((s.paused||this.makeover) && ids.includes(a.id)) {
           this.remember()
           const i = get(s, a.id)
           if(i.gone===storedFurniture||!i.hp)return this.note("Restore or repair this decoration in Room")
@@ -1050,7 +1124,7 @@ export class Game {
     }
     if(held?.on&&held.w&&held.f===p.f&&near(p,bounds(held)))Object.assign(p,landingOn(s,p.f))
     s.carry="";p.path=[];p.intent=""
-    if(s.craft&&!s.paused)this.note(settle(s,true))
+    if(s.craft&&!s.paused&&!this.makeover)this.note(settle(s,true))
     this.changed=true
   }
   private placement(q: Point, rot: number, at?:Point) {
@@ -1142,7 +1216,7 @@ export class Game {
     if(["pennant","bouquet"].includes(i.kind))i.charges=Number(s.items.some(a=>a.kind==="folding_ladder"&&a.f===p.f&&a.on&&dist(a,{x,z})<3))
     Object.assign(i, { x, z, rot, f: p.f, on: !!i.hp||!maximum(i.kind),gone:-1 })
     s.carry = ""
-    if(!p.f&&s.items.some(yardSite))seedYard(s)
+    if(!this.makeover&&!p.f&&s.items.some(yardSite))seedYard(s)
     if(heavyKinds.has(i.kind))this.learn("place")
     if(snap&&p.f===0&&heavyKinds.has(i.kind))this.learn("carried_down")
     if(snap)this.learn(snap.kind==="window"?"window":"door")
@@ -1339,6 +1413,7 @@ export class Game {
   }
   tick(input: Input = { x: 0, z: 0 }) {
     this.isSprinting=false;this.sprintExhausted=false
+    if(this.makeover){this.tickMakeover(input);return}
     this.awardPlayer()
     if (this.s.paused || !this.advanceClock()) return
     if(this.tickPlayer(input)!==false)this.tickWorld()

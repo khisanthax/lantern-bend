@@ -1,0 +1,48 @@
+#makeover:not([hidden]) {
+  position: fixed;
+  z-index: 12;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 2px solid #e6af55;
+  border-radius: 16px;
+  background: #fff4dc;
+  color: #183238;
+  box-sizing: border-box;
+  text-align: left;
+  font-size: 15px;
+}
+#makeover small { display:block; font-weight:650; }
+#makeover button:not([hidden]) {
+  border-radius: 12px;
+  background: #185451;
+  color: #fff;
+  padding: 4px 10px;
+  min-width: 48px;
+  min-height: 48px;
+}
+#makeover [data-do="makeover-no"]:not([hidden]) {background: #963e22}
+aside .makeover-entry {padding:8px; background:var(--paper,#fff1ce); border:1px solid var(--edge-gold,#c89651);border-radius:14px;}
+aside .makeover-entry p { margin:4px 0 }
+aside .makeover-entry button:disabled {opacity:.75;filter:none}
+body.decorating #tracker {visibility:hidden}
+
+#makeover [hidden], #makeover[hidden], aside [data-do="makeover-request"][hidden] {
+  display: none !important;
+}
+aside #makeover:not([hidden]){
+  position:static;
+  transform:none;
+  width:100%;
+  max-width:100%;
+  flex-wrap:wrap;
+}
+#makeover > div {flex:1;min-width:0}
+#makeover strong, #makeover small {overflow-wrap:break-word;color:inherit}
+aside .makeover-entry p:empty {display:none}
