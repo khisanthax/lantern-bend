@@ -208,7 +208,7 @@ export class SharedRoom {
     // rewards, progression and world phase changes commit before broadcast;
     // ordinary continuous damage coalesces into at most one checkpoint/second.
     if(this.game.durableKey()!==this.lastDurableKey||dirty&&now-this.lastCheckpoint>=1000||now-this.lastCheckpoint>=6000)await this.persist()
-    if(steps&&this.game.game.s.tick%2===0)this.broadcast()
+    if(steps&&(this.game.game.makeover||this.game.game.s.tick%2===0))this.broadcast()
    }).catch(()=>this.fail()).finally(()=>{this.busy=false})
   },50)
  }

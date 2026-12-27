@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { zombieHit, Game, action, fresh, downstairsStart, restoreStarterSlingshot, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
+import { zombieHit, Game, action, makeoverReason, fresh, downstairsStart, restoreStarterSlingshot, get, home, player, schema, validate, restriction, range, type Action, type Player, type State, type Input } from "./sim"
 import { type Floor, type Box, type Item, pos, near, dist, day, bounds } from "./content"
 import { kit, newKit, workshop } from "./workshop"
 import { furnishing,pendingFree,storedFurniture,validFreeFurniture } from "./furniture"
@@ -10,10 +10,17 @@ export const roomRole = z.enum(["owner", "builder", "helper"])
 export type RoomRole = z.infer<typeof roomRole>
 export const playerId = z.string().regex(/^[A-Z2-9]{26}$/)
 export const worldId = playerId
+export const roomAction=z.union([action,
+  z.strictObject({type:z.literal("makeover-request")}),
+  z.strictObject({type:z.literal("makeover-vote"),ballot:z.string().min(1).max(80),approve:z.boolean()}),
+  z.strictObject({type:z.literal("makeover-resume"),ballot:z.string().min(1).max(80)}),
+])
+export type RoomAction=z.infer<typeof roomAction>
+export type MakeoverView={phase:"idle"|"voting"|"active"|"resuming";ballot:string;requestedBy:string;deadline:number;remaining:number;approved:string[];eligible:boolean;reason:string}
 const inputSchema = z.object({ x: z.number().min(-1).max(1), z: z.number().min(-1).max(1), pressure: z.number().min(0).max(1).optional(), sprint: z.boolean().optional() })
 export const roomMessage = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("input"), number: z.int().nonnegative(), input: inputSchema }),
-  z.strictObject({ type: z.literal("action"), seq: z.int().positive(), action }),
+  z.strictObject({ type: z.literal("action"), seq: z.int().positive(), action:roomAction }),
   z.strictObject({ type: z.literal("resync") }),
 ])
 export type RoomMessage = z.infer<typeof roomMessage>
@@ -60,7 +67,7 @@ export type Presence={
 }
 export type RoomView={
   state:State;players:Presence[];role:RoomRole;station:string;ack:number;events:Event[];sprinting:boolean;exhausted:boolean;
-  shot?:Shot
+  shot?:Shot;makeover?:MakeoverView
 }
 
 // A room seed is an explicitly confirmed owner-created local world. This is the
@@ -106,6 +113,9 @@ export class SharedGame {
   private readonly sleepVotes=new Set<string>()
   private readonly pendingReturns=new Set<string>()
   private readonly shots=new Map<string,NonNullable<RoomView["shot"]>>()
+  private makeover:Omit<MakeoverView,"remaining"|"eligible"|"reason">={phase:"idle",ballot:"",requestedBy:"",deadline:0,approved:[]}
+  private makeoverNow=0
+  private nextMakeoverAt=0
   private changed=false
   constructor(readonly archive:RoomArchive){
     this.current=archive.owner
@@ -210,10 +220,68 @@ export class SharedGame {
       this.changed=true
     }
   }
+  private makeoverSafety(){
+    for(const id of this.online.keys()){
+      const why=this.withPlayer(id,()=>makeoverReason(this.game.s))
+      if(why)return why
+    }
+    return this.online.size?"":"Join the world again"
+  }
+  private clearMakeover(){
+    this.makeover={phase:"idle",ballot:"",requestedBy:"",deadline:0,approved:[]}
+    if(this.game.makeover){
+      for(const [id,c] of this.online){this.withPlayer(id,()=>this.game.endMakeover());c.input=noInput;c.sprinting=false;c.exhausted=false}
+      this.sleepVotes.clear()
+    }
+    this.game.makeover=false;this.changed=true
+  }
+  private resumeMakeover(now:number){
+    if(this.makeover.phase!=="active")return
+    this.makeover.phase="resuming";this.makeover.deadline=now+3000
+    for(const [id,c] of this.online){const p=this.archive.people[id].p;p.path=[];p.intent="";if(p.stair)p.stair.direction=0;c.input=noInput}
+    this.changed=true
+  }
+  private membershipChanged(now=Date.now()){
+    if(this.makeover.phase==="voting")this.clearMakeover()
+    else this.resumeMakeover(now)
+  }
+  private updateMakeover(now:number){
+    this.makeoverNow=now
+    if(this.makeover.phase==="voting"&&(now>=this.makeover.deadline||this.makeoverSafety()))this.clearMakeover()
+    if(this.makeover.phase==="resuming"&&now>=this.makeover.deadline)this.clearMakeover()
+  }
+  private controlMakeover(id:string,a:Exclude<RoomAction,Action>,now:number){
+    this.updateMakeover(now)
+    if(a.type==="makeover-request"){
+      if(this.makeover.phase!=="idle"||now<this.nextMakeoverAt||this.makeoverSafety())return false
+      this.nextMakeoverAt=now+30000
+      this.makeover={phase:"voting",ballot:crypto.randomUUID(),requestedBy:id,deadline:now+30000,approved:[id]}
+    }else{
+      if(a.ballot!==this.makeover.ballot)return false
+      if(a.type==="makeover-resume"){
+        if(this.makeover.phase!=="active")return false
+        this.resumeMakeover(now);return true
+      }
+      if(this.makeover.phase!=="voting")return false
+      if(!a.approve){this.clearMakeover();return true}
+      if(!this.makeover.approved.includes(id))this.makeover.approved.push(id)
+    }
+    if(this.makeover.approved.length===this.online.size){
+      if(this.makeoverSafety()){this.clearMakeover();return false}
+      this.makeover.phase="active";this.makeover.deadline=0;this.sleepVotes.clear()
+      for(const [actor,c] of this.online){this.withPlayer(actor,()=>this.game.beginMakeover());c.input=noInput;c.sprinting=false;c.exhausted=false}
+    }
+    this.changed=true;return true
+  }
+  private makeoverView(now=this.makeoverNow||Date.now()):MakeoverView{
+    const reason=this.makeover.phase==="idle"?this.makeoverSafety():""
+    return {...this.makeover,approved:[...this.makeover.approved],remaining:Math.max(0,Math.ceil((this.makeover.deadline-now)/1000)),eligible:this.makeover.phase==="idle"&&!reason&&now>=this.nextMakeoverAt,reason:reason||(this.makeover.phase==="idle"&&now<this.nextMakeoverAt?"Wait briefly before requesting again":"")}
+  }
   private authorize(a:Action):string|undefined {
     const c=this.online.get(this.current)
     if(!c)return "Join the world again"
     const s=this.game.s
+    if(this.makeover.phase==="resuming")return "Resuming in three seconds"
     if(a.type==="dusk")return "Shared worlds use the normal clock"
     if(s.paused&&["equip","toggle","carry","place","free-furnish","furniture-remove","furniture-discard","furniture-damage","furniture-repair"].includes(a.type)&&restriction(s,a.type==="equip"))return restriction(s,a.type==="equip")
     if(a.type==="undo")return "Shared edits are already saved. Move or repair to change them."
@@ -233,6 +301,7 @@ export class SharedGame {
   connect(id:string,name:string,role:RoomRole){
     playerId.parse(id);roomRole.parse(role)
     if(this.online.size>=4&&!this.online.has(id))throw Error("Room is full")
+    this.membershipChanged()
     if(!this.archive.people[id]){
       const seed=fresh("normal",this.archive.id,id)
       const point=downstairsStart(this.game.s,Object.values(this.archive.people).map(({p})=>p))
@@ -254,6 +323,7 @@ export class SharedGame {
   updateMember(id:string,name:string,role:RoomRole){
     const c=this.online.get(id)
     if(c){
+      if(c.role!==(role==="owner"?"owner":"builder"))this.membershipChanged()
       c.name=name;c.role=role==="owner"?"owner":"builder"
       this.pendingReturns.delete(id)
       this.resolveReturns()
@@ -261,6 +331,7 @@ export class SharedGame {
   }
   disconnect(id:string,checkVote=true){
     if(!this.online.has(id))return
+    this.membershipChanged()
     this.withPlayer(id,()=>{
       const s=this.game.s
       s.p.path=[];s.p.intent="";s.paused=false;s.undo=null;delete s.p.jump
@@ -283,6 +354,7 @@ export class SharedGame {
   receive(id:string,message:unknown,now:number=Date.now()){
     const c=this.online.get(id)
     if(!c)return {accepted:false}
+    this.updateMakeover(now)
     const msg=roomMessage.safeParse(message)
     if(!msg.success)return {accepted:false}
     if(msg.data.type==="resync")return {accepted:true}
@@ -297,7 +369,8 @@ export class SharedGame {
     if(seq<=m.ack)return m.receipts.find(r=>r.seq===seq)??{accepted:false,seq:m.ack}
     if(seq!==m.ack+1)return {accepted:false,seq:m.ack}
     this.sleepVotes.delete(id)
-    const accepted=this.withPlayer(id,()=>{
+    const control=command.type==="makeover-request"||command.type==="makeover-vote"||command.type==="makeover-resume"
+    const accepted=control?this.controlMakeover(id,command,now):this.withPlayer(id,()=>{
       const s=this.game.s,before=s.seq,carried=s.carry
       this.game.command(command)
       if(s.layout)this.archive.version=2
@@ -338,8 +411,16 @@ export class SharedGame {
     }
   }
   step(now=Date.now()){
+    this.updateMakeover(now)
     if(!this.online.size)return false
     const g=this.game
+    if(this.makeover.phase==="active"||this.makeover.phase==="resuming"){
+      if(this.makeover.phase==="active")for(const [id,c] of this.online)this.withPlayer(id,()=>{
+        g.tickMakeover(now-c.inputAt<=750?c.input:noInput);c.sprinting=false;c.exhausted=false
+      })
+      this.resolveReturns();this.collect();this.changed ||= g.changed
+      return this.changed
+    }
     this.game.changed=false
     const first=this.online.keys().next().value as string
     this.select(first)
@@ -397,7 +478,7 @@ export class SharedGame {
         items:s.items.filter(i=>i.f||Math.abs(i.x)<(s.layout?19:12)&&Math.abs(i.z)<(s.layout?16:16)||dist(i,s.p)<=160||i.id===s.carry),
         units:s.units.filter(u=>dist(u,s.p)<=110||u.wave&&home(s.p))})
       const shot=this.shots.get(id)
-      return {state,players,role:c.role,station:this.game.station,ack:this.archive.people[id].ack,events:c.events.splice(0),sprinting:c.sprinting,exhausted:c.exhausted,...(shot&&s.tick-shot.tick<5?{shot}:{})}
+      return {state,players,makeover:this.makeoverView(),role:c.role,station:this.game.station,ack:this.archive.people[id].ack,events:c.events.splice(0),sprinting:c.sprinting,exhausted:c.exhausted,...(shot&&s.tick-shot.tick<5?{shot}:{})}
     })!
   }
 }
