@@ -1297,7 +1297,6 @@ function renderPanel() {
     aside.innerHTML=html
     lastInventory=""
   }
-  if(panel==="room")updateMakeover()
   if((!compact&&panel==="menu")||(panel==="account"&&!startPending))drawMenuArt(aside,panel==="account"?12:drawer===1&&sharedClient?13:drawer===2&&sharedClient?14:drawer,slot==="practice",practiceExists)
   if(panel==="start")illustrate(aside,9,[[aside.querySelector('[data-do="single-player"]'),52,87,111,97],[aside.querySelector('[data-do="worlds"]'),169,87,120,97]],166)
   if (panel === "username") void editName(aside.querySelector<HTMLElement>("#username-settings")!)
@@ -1308,6 +1307,7 @@ function renderPanel() {
   const labelNode = aside.querySelector("[data-name-label]")
   if (labelNode) labelNode.textContent = displayName()
   aside.dataset.panel = panel
+  updateMakeover()
   aside.scrollTop = scroll
   const recipeGrid=aside.querySelector(".recipe-grid")
   if(recipeGrid)recipeGrid.scrollTop=recipeScroll

@@ -44,7 +44,12 @@ const measure=async({clients,actions,button,until,assert,mode})=>{
    return {kept:r.list.isConnected&&r.item.isConnected,removed:r.removed,images:r.images}
  })
  console.log(mode,"inventory during 4-client movement",JSON.stringify({...result,idle,elapsedMs:Math.round(performance.now()-time),frames:actions.get(owner).frames-before}))
- if(!process.env.LB_BAG_CONTROL){assert(result.kept);assert.equal(idle.images,0);assert.equal(result.images,2)}
+ if(process.env.LB_BAG_CONTROL==="1"){
+   // The predecessor must actually reproduce grid churn for this comparison.
+   assert(!result.kept);assert(result.images>2)
+ }else{
+   assert(result.kept);assert.equal(idle.images,0);assert.equal(result.images,2)
+ }
  await ui("equipmentGrid")
  await owner.locator("aside.compact").waitFor()
  await owner.locator(".tiles-six button").first().click()

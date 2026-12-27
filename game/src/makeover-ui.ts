@@ -25,9 +25,16 @@ export function makeoverControls(send:(key:string)=>void) {
   return function refresh(aside:HTMLElement,clock:SharedClock|undefined,voted:boolean,approvals:number,total:number){
     // Inside Room use its own space, keeping the title, controls and vote reachable.
     const card=aside.hidden?null:aside.querySelector("[data-makeover-help]")
-    const parent=card?.parentElement||document.body
-    if(banner.parentElement!==parent)parent.prepend(banner)
     const phase=clock?.phase||"idle"
+    // The narrow Room catalog can fill the entire viewport. Give the vote its
+    // own row below the close control rather than covering that control.
+    const header=phase!=="idle"&&!aside.hidden&&["catalog","move"].includes(aside.dataset.panel||"")
+      ?aside.querySelector(":scope > header"):null
+    const parent=card?.parentElement||header?.parentElement||document.body
+    if(banner.parentElement!==parent){
+      if(header)header.after(banner)
+      else parent.prepend(banner)
+    }
     const status=phase==="voting"?"Makeover Time?":phase==="active"?"Makeover Time":"Resuming play"
     const reason=clock?.reason||""
     const note=phase==="voting"?(voted?"You voted yes · ":"")+approvals+" of "+total+" · "+clock!.remaining+"s":

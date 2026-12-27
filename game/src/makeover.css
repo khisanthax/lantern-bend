@@ -36,7 +36,7 @@ body.decorating #tracker {visibility:hidden}
 #makeover [hidden], #makeover[hidden], aside [data-do="makeover-request"][hidden] {
   display: none !important;
 }
-aside .makeover-entry #makeover:not([hidden]){
+aside #makeover:not([hidden]){
   position:static;
   transform:none;
   width:100%;
@@ -44,5 +44,5 @@ aside .makeover-entry #makeover:not([hidden]){
   flex-wrap:wrap;
 }
 #makeover > div {flex:1;min-width:0}
-#makeover strong, #makeover small {overflow-wrap:break-word}
+#makeover strong, #makeover small {overflow-wrap:break-word;color:inherit}
 aside .makeover-entry p:empty {display:none}

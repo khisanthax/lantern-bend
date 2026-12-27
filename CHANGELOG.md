@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased · Milestone A
+
+- Keep inventory items in place while other household members move. Preserve
+  equipped items, quick slots and storage.
+- Request Makeover Time in Room. Everyone connected has 30 seconds to agree.
+  Decorate while the clock stays still. Any member can resume after three seconds.
+- Track protected radio completion and held item-art inputs in the
+  [acceptance matrix](docs/playtesting/household-acceptance.md).
+
 ## 2026-12-26 · Milestone A audit candidate
 
 Keep the opening call playing during pickup, retry blocked dialogue without awarding unheard completions, suppress reconnect bursts and reduce competing effects and music together. Clarify five previously prepared household tasks and reduce dense inventory painting. [Verification and limits](docs/playtesting/completeness.md).
